@@ -1,0 +1,23 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { LoreApi, VaultEvent } from '../shared/api'
+
+const api: LoreApi = {
+  current: () => ipcRenderer.invoke('vault:current'),
+  choose: () => ipcRenderer.invoke('vault:choose'),
+  open: (root) => ipcRenderer.invoke('vault:open', root),
+  recent: () => ipcRenderer.invoke('vault:recent'),
+  write: (p, text) => ipcRenderer.invoke('vault:write', p, text),
+  create: (p, text) => ipcRenderer.invoke('vault:create', p, text),
+  mkdir: (p) => ipcRenderer.invoke('vault:mkdir', p),
+  move: (from, to) => ipcRenderer.invoke('vault:move', from, to),
+  trash: (p) => ipcRenderer.invoke('vault:trash', p),
+  reveal: (p) => ipcRenderer.invoke('vault:reveal', p),
+  importFa: () => ipcRenderer.invoke('vault:importFa'),
+  onEvent: (cb) => {
+    const fn = (_: unknown, e: VaultEvent): void => cb(e)
+    ipcRenderer.on('vault:event', fn)
+    return () => ipcRenderer.removeListener('vault:event', fn)
+  }
+}
+
+contextBridge.exposeInMainWorld('lore', api)

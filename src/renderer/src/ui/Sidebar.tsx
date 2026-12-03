@@ -1,0 +1,316 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { TYPE_BY_FOLDER, TypeDef } from '@shared/schema'
+import { baseName, dirName } from '@shared/links'
+import { vault, useVault } from '../store'
+import { TreeNode, buildTree, filterTree } from '../tree'
+import { MenuItem, useDialogs } from './dialogs'
+
+interface Props {
+  activePath: string | null
+  onOpen: (path: string, newTab: boolean) => void
+  onRenamed: (oldPath: string, newPath: string) => void
+}
+
+const EXPANDED_KEY = 'bol-expanded'
+
+export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Element {
+  const version = useVault()
+  const dialogs = useDialogs()
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(`${EXPANDED_KEY}:${vault.root}`) ?? '[]'))
+    } catch {
+      return new Set()
+    }
+  })
+  useEffect(() => {
+    localStorage.setItem(`${EXPANDED_KEY}:${vault.root}`, JSON.stringify([...expanded]))
+  }, [expanded])
+
+  // apre i rami fino alla scheda attiva
+  useEffect(() => {
+    if (!activePath) return
+    let d = dirName(activePath)
+    const add: string[] = []
+    while (d) {
+      if (!expanded.has(d)) add.push(d)
+      d = dirName(d)
+    }
+    if (add.length) setExpanded((s) => new Set([...s, ...add]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePath])
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tree = useMemo(() => buildTree(), [version])
+  const shown = useMemo(() => filterTree(tree, query), [tree, query])
+  const filtering = query.trim().length > 0
+
+  const toggle = (key: string, open?: boolean): void =>
+    setExpanded((s) => {
+      const n = new Set(s)
+      if (open ?? !n.has(key)) n.add(key)
+      else n.delete(key)
+      return n
+    })
+
+  const typeFor = (folder: string): TypeDef | undefined => TYPE_BY_FOLDER.get(folder.split('/')[0].toLowerCase())
+
+  const newNote = async (folder: string): Promise<void> => {
+    const type = typeFor(folder)
+    const name = await dialogs.prompt(`Nuova scheda${type ? ` — ${type.singular}` : ''}`, '', 'Crea')
+    if (!name) return
+    try {
+      const p = await vault.createNote(folder, name, type)
+      toggle(folder, true)
+      onOpen(p, false)
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
+  }
+
+  const newChild = async (node: TreeNode): Promise<void> => {
+    if (node.kind === 'folder') return newNote(node.path)
+    // una scheda semplice diventa nota cartella per poter avere figli
+    try {
+      const np = await vault.makeFolderNote(node.path)
+      onRenamed(node.path, np)
+      await newNote(dirName(np))
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
+  }
+
+  const newFolder = async (parent: string): Promise<void> => {
+    const name = await dialogs.prompt('Nuova cartella', '', 'Crea')
+    if (!name) return
+    try {
+      await vault.createFolder(parent, name)
+      toggle(parent, true)
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
+  }
+
+  const rename = async (node: TreeNode): Promise<void> => {
+    const name = await dialogs.prompt('Rinomina', node.name, 'Rinomina')
+    if (!name || name === node.name) return
+    try {
+      if (node.kind === 'note') onRenamed(node.path, await vault.renameNote(node.path, name))
+      else {
+        const oldNote = node.note?.path
+        const nd = await vault.renameFolder(node.path, name)
+        if (oldNote) onRenamed(oldNote, `${nd}/${baseName(nd)}.md`)
+        // le schede aperte dentro la cartella cambiano percorso
+        onRenamed(node.path + '/', nd + '/')
+      }
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
+  }
+
+  const remove = async (node: TreeNode): Promise<void> => {
+    const what = node.kind === 'folder' ? `la cartella "${node.name}" con tutto il contenuto` : `la scheda "${node.name}"`
+    const ok = await dialogs.confirm('Eliminare?', `Sposto nel Cestino ${what}. Si può recuperare dal Cestino di Windows.`, 'Sposta nel Cestino', true)
+    if (!ok) return
+    try {
+      await vault.trash(node.path)
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
+  }
+
+  const menuFor = (node: TreeNode): MenuItem[] => {
+    const isTypeRoot = node.kind === 'folder' && !dirName(node.path) && !!typeFor(node.path)
+    const items: MenuItem[] = [
+      { label: node.kind === 'folder' ? 'Nuova scheda qui' : 'Nuova scheda figlia', action: () => newChild(node) },
+      { label: 'Nuova cartella', action: () => newFolder(node.kind === 'folder' ? node.path : dirName(node.path)) },
+      { separator: true, label: '' }
+    ]
+    if (node.note || node.kind === 'note') items.push({ label: 'Apri in una nuova scheda', action: () => onOpen(node.note!.path, true) })
+    if (!isTypeRoot) items.push({ label: 'Rinomina…', action: () => rename(node) })
+    items.push({ label: 'Mostra in Esplora risorse', action: () => window.lore.reveal(node.note?.path ?? node.path) })
+    if (!isTypeRoot) items.push({ separator: true, label: '' }, { label: 'Elimina…', danger: true, action: () => remove(node) })
+    return items
+  }
+
+  const listRef = useRef<HTMLUListElement>(null)
+
+  return (
+    <nav className="sidebar" aria-label="Schede del mondo">
+      <div className="sidebar-search">
+        <input
+          type="search"
+          placeholder="Filtra per nome…"
+          aria-label="Filtra le schede per nome"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              listRef.current?.querySelector<HTMLElement>('.tree-row')?.focus()
+            } else if (e.key === 'Escape') setQuery('')
+          }}
+        />
+      </div>
+      <ul className="tree" role="tree" ref={listRef} onKeyDown={(e) => treeKeys(e, listRef.current!)}>
+        {shown.map((n) => (
+          <Row
+            key={n.key}
+            node={n}
+            depth={0}
+            expanded={expanded}
+            forceOpen={filtering}
+            activePath={activePath}
+            toggle={toggle}
+            onOpen={onOpen}
+            onMenu={(x, y, node) => dialogs.menu(x, y, menuFor(node))}
+            onNew={newNote}
+          />
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+function Row({
+  node,
+  depth,
+  expanded,
+  forceOpen,
+  activePath,
+  toggle,
+  onOpen,
+  onMenu,
+  onNew
+}: {
+  node: TreeNode
+  depth: number
+  expanded: Set<string>
+  forceOpen: boolean
+  activePath: string | null
+  toggle: (k: string, open?: boolean) => void
+  onOpen: (path: string, newTab: boolean) => void
+  onMenu: (x: number, y: number, n: TreeNode) => void
+  onNew: (folder: string) => void
+}): React.JSX.Element {
+  const isFolder = node.kind === 'folder'
+  const open = isFolder && (forceOpen || expanded.has(node.key))
+  const notePath = node.note?.path
+  const active = !!notePath && notePath === activePath
+  const typeRoot = isFolder && depth === 0 && TYPE_BY_FOLDER.get(node.path.toLowerCase())
+  const fm = node.note?.fm
+  const style: React.CSSProperties = {
+    paddingLeft: 8 + depth * 14,
+    color: typeof fm?.colore === 'string' && fm.colore.startsWith('#') ? fm.colore : undefined,
+    background: typeof fm?.sfondo === 'string' && fm.sfondo.startsWith('#') ? fm.sfondo : undefined
+  }
+  const activate = (e: React.MouseEvent | React.KeyboardEvent): void => {
+    if (notePath) onOpen(notePath, e.ctrlKey || e.metaKey)
+    else if (isFolder) toggle(node.key)
+  }
+  const count = isFolder ? countNotes(node) : 0
+  return (
+    <li role="treeitem" aria-expanded={isFolder ? open : undefined} aria-selected={active}>
+      <div
+        className={'tree-row' + (active ? ' active' : '') + (typeRoot ? ' type-root' : '') + (fm?.finito ? ' done' : '') + (fm?.morto ? ' dead' : '') + (fm?.minore ? ' minor' : '')}
+        style={style}
+        tabIndex={-1}
+        data-key={node.key}
+        data-folder={isFolder ? '1' : undefined}
+        onClick={activate}
+        onAuxClick={(e) => e.button === 1 && notePath && onOpen(notePath, true)}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          onMenu(e.clientX, e.clientY, node)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') activate(e)
+          else if (e.key === 'ArrowRight' && isFolder && !open) toggle(node.key, true)
+          else if (e.key === 'ArrowLeft' && isFolder && open) toggle(node.key, false)
+          else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+            const r = e.currentTarget.getBoundingClientRect()
+            onMenu(r.left + 24, r.bottom, node)
+          } else return
+          e.preventDefault()
+          e.stopPropagation()
+        }}
+      >
+        {isFolder ? (
+          <span
+            className={'twisty' + (open ? ' open' : '')}
+            onClick={(e) => {
+              e.stopPropagation()
+              toggle(node.key)
+            }}
+            aria-hidden
+          >
+            ▸
+          </span>
+        ) : (
+          <span className="twisty leaf" aria-hidden />
+        )}
+        <span className="tree-icon" aria-hidden>
+          {typeRoot ? typeRoot.icon : isFolder && !node.note ? '📁' : (node.type?.icon ?? '📄')}
+        </span>
+        <span className="tree-name">{typeRoot ? typeRoot.plural : node.name}</span>
+        {isFolder && count > 0 && <span className="tree-count">{count}</span>}
+        {typeRoot && (
+          <button
+            type="button"
+            className="tree-add"
+            title={`Nuova scheda: ${typeRoot.singular}`}
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation()
+              onNew(node.path)
+            }}
+          >
+            +
+          </button>
+        )}
+      </div>
+      {open && node.children.length > 0 && (
+        <ul role="group">
+          {node.children.map((c) => (
+            <Row
+              key={c.key}
+              node={c}
+              depth={depth + 1}
+              expanded={expanded}
+              forceOpen={forceOpen}
+              activePath={activePath}
+              toggle={toggle}
+              onOpen={onOpen}
+              onMenu={onMenu}
+              onNew={onNew}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+function countNotes(n: TreeNode): number {
+  let c = 0
+  for (const k of n.children) c += k.kind === 'note' ? 1 : (k.note ? 1 : 0) + countNotes(k)
+  return c
+}
+
+/** Frecce su e giù tra le righe visibili; sinistra torna al genitore. */
+function treeKeys(e: React.KeyboardEvent, list: HTMLElement): void {
+  const rows = [...list.querySelectorAll<HTMLElement>('.tree-row')]
+  const i = rows.indexOf(document.activeElement as HTMLElement)
+  if (i < 0) return
+  let next: HTMLElement | undefined
+  if (e.key === 'ArrowDown') next = rows[i + 1]
+  else if (e.key === 'ArrowUp') next = rows[i - 1]
+  else if (e.key === 'Home') next = rows[0]
+  else if (e.key === 'End') next = rows[rows.length - 1]
+  else if (e.key === 'ArrowLeft') next = rows[i].closest('ul[role=group]')?.parentElement?.querySelector<HTMLElement>('.tree-row') ?? undefined
+  else if (e.key === 'ArrowRight' && rows[i].dataset.folder) next = rows[i + 1]
+  else return
+  e.preventDefault()
+  next?.focus()
+}

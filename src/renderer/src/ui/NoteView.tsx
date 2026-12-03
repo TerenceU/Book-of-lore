@@ -1,0 +1,205 @@
+import { useEffect, useRef, useState } from 'react'
+import { Frontmatter, serializeNote } from '@shared/note'
+import { TYPES, incomingRelations } from '@shared/schema'
+import { Note, vault } from '../store'
+import { Editor } from '../editor/Editor'
+import { Fields } from './Fields'
+import { useDialogs } from './dialogs'
+
+interface Props {
+  note: Note
+  onOpenLink: (target: string, newTab: boolean) => void
+  onOpenPath: (path: string, newTab: boolean) => void
+  onRenamed: (oldPath: string, newPath: string) => void
+}
+
+const SAVE_DELAY = 700
+
+export function NoteView({ note, onOpenLink, onOpenPath, onRenamed }: Props): React.JSX.Element {
+  const dialogs = useDialogs()
+  const [fm, setFm] = useState<Frontmatter>(note.fm)
+  const [body, setBody] = useState(note.body)
+  const [status, setStatus] = useState<'salvato' | 'modificato' | 'salvataggio' | 'errore'>('salvato')
+  const pending = useRef<{ fm: Frontmatter; body: string } | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const pathRef = useRef(note.path)
+  /** Testo dell'ultimo salvataggio fatto da qui: non va ricaricato. */
+  const mine = useRef(note.text)
+  pathRef.current = note.path
+
+  const flush = async (): Promise<void> => {
+    window.clearTimeout(timer.current)
+    const p = pending.current
+    if (!p) return
+    pending.current = null
+    setStatus('salvataggio')
+    mine.current = serializeNote(p.fm, p.body, note.fmError ? note.rawFm : undefined)
+    try {
+      await vault.save(pathRef.current, p.fm, p.body)
+      if (!pending.current) setStatus('salvato')
+    } catch (e) {
+      setStatus('errore')
+      dialogs.toast(`Salvataggio non riuscito: ${(e as Error).message}`)
+    }
+  }
+
+  const schedule = (nfm: Frontmatter, nbody: string): void => {
+    pending.current = { fm: nfm, body: nbody }
+    setStatus('modificato')
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(flush, SAVE_DELAY)
+  }
+
+  // salva prima di cambiare scheda o chiudere
+  useEffect(() => {
+    const onUnload = (): void => void flush()
+    window.addEventListener('beforeunload', onUnload)
+    return () => {
+      window.removeEventListener('beforeunload', onUnload)
+      void flush()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // modifica arrivata da fuori: si ricarica se non ci sono modifiche in sospeso
+  useEffect(() => {
+    if (pending.current || note.text === mine.current) return
+    mine.current = note.text
+    setFm(note.fm)
+    setBody(note.body)
+  }, [note.text, note.fm, note.body])
+
+  const rename = async (): Promise<void> => {
+    const name = await dialogs.prompt('Rinomina la scheda', note.title, 'Rinomina')
+    if (!name || name === note.title) return
+    await flush()
+    try {
+      const old = note.path
+      const np = await vault.renameNote(old, name)
+      onRenamed(old, np)
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
+  }
+
+  const type = note.type
+  return (
+    <article className="note">
+      <header className="note-head">
+        <div className="note-crumbs" title={note.path}>
+          {note.path.split('/').slice(0, -1).join(' › ')}
+        </div>
+        <h1 className="note-title">
+          <span className="note-icon" aria-hidden>
+            {type?.icon ?? '📄'}
+          </span>
+          <button type="button" className="title-button" title="Rinomina" onClick={rename}>
+            {note.title}
+          </button>
+        </h1>
+        <div className="note-meta">
+          <select
+            aria-label="Tipo di scheda"
+            value={typeof fm.tipo === 'string' ? fm.tipo : (type?.id ?? '')}
+            onChange={(e) => {
+              const nfm = { ...fm, tipo: e.target.value || undefined }
+              setFm(nfm)
+              schedule(nfm, body)
+            }}
+          >
+            <option value="">— nessun tipo —</option>
+            {TYPES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.icon} {t.singular}
+              </option>
+            ))}
+          </select>
+          <span className={'save-status ' + status}>
+            {status === 'salvato' ? 'Salvato' : status === 'salvataggio' ? 'Salvataggio…' : status === 'errore' ? 'Errore!' : 'Modificato'}
+          </span>
+        </div>
+        {note.fmError && (
+          <p className="warning">
+            Il frontmatter di questo file non è YAML valido ({note.fmError}). Il testo viene salvato, i campi no: correggilo
+            con un editor di testo.
+          </p>
+        )}
+      </header>
+      <div className="note-grid">
+        <section className="note-body" aria-label="Testo">
+          <Editor
+            key={note.path}
+            value={body}
+            onChange={(md) => {
+              setBody(md)
+              schedule(fm, md)
+            }}
+            onOpenLink={onOpenLink}
+          />
+        </section>
+        <aside className="note-side">
+          <details open className="panel">
+            <summary>Campi</summary>
+            <Fields
+              type={type}
+              fm={fm}
+              onChange={(nfm) => {
+                setFm(nfm)
+                schedule(nfm, body)
+              }}
+              onOpenLink={onOpenLink}
+            />
+          </details>
+          <Connections note={note} onOpenPath={onOpenPath} />
+        </aside>
+      </div>
+    </article>
+  )
+}
+
+/** Relazioni inverse (calcolate) e menzioni nel testo di altre schede. */
+function Connections({ note, onOpenPath }: { note: Note; onOpenPath: (p: string, newTab: boolean) => void }): React.JSX.Element | null {
+  const refs = vault.incoming(note.path)
+  if (!refs.length) return null
+  const inverse = new Map(
+    incomingRelations(note.type?.id ?? '').map(({ from, field }) => [`${from.id}.${field.key}`, field.inverse ?? field.label])
+  )
+  const groups = new Map<string, string[]>()
+  for (const r of refs) {
+    const from = vault.notes.get(r.from)
+    const label = r.key ? (inverse.get(`${from?.type?.id}.${r.key}`) ?? 'Citato nei campi di') : 'Citato in'
+    const list = groups.get(label) ?? []
+    if (!list.includes(r.from)) list.push(r.from)
+    groups.set(label, list)
+  }
+  const sorted = [...groups.entries()].sort(([a], [b]) => (a === 'Citato in' ? 1 : b === 'Citato in' ? -1 : a.localeCompare(b)))
+  return (
+    <details open className="panel">
+      <summary>Collegamenti</summary>
+      {sorted.map(([label, paths]) => (
+        <div key={label} className="conn-group">
+          <h3>{label}</h3>
+          <ul>
+            {paths.map((p) => {
+              const n = vault.notes.get(p)
+              return (
+                <li key={p}>
+                  <a
+                    href="#"
+                    className="wikilink"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      onOpenPath(p, e.ctrlKey || e.metaKey)
+                    }}
+                  >
+                    {n?.type?.icon} {n?.title ?? p}
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+    </details>
+  )
+}
