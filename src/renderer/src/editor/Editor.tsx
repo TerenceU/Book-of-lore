@@ -4,6 +4,7 @@ import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import Placeholder from '@tiptap/extension-placeholder'
 import { WikiLink } from './wikiLink'
+import { WikiSuggest } from './wikiSuggest'
 import { vault } from '../store'
 
 interface Props {
@@ -29,7 +30,8 @@ export function Editor({ value, onChange, onOpenLink }: Props): React.JSX.Elemen
       WikiLink.configure({
         onOpen: (t, n) => cb.current.onOpenLink(t, n),
         exists: (t) => !!vault.resolve(t)
-      })
+      }),
+      WikiSuggest
     ],
     content: value,
     contentType: 'markdown',
