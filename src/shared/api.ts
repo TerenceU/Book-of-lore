@@ -1,0 +1,54 @@
+// Contratto tra il processo principale (file system) e l'interfaccia.
+
+export interface VaultFile {
+  /** Percorso relativo alla cartella del mondo, con "/" come separatore. */
+  path: string
+  text: string
+  mtime: number
+}
+
+export interface VaultScan {
+  root: string
+  files: VaultFile[]
+  /** Tutte le cartelle, anche vuote. */
+  folders: string[]
+}
+
+export type VaultEvent =
+  | { kind: 'add' | 'change'; path: string; text: string; mtime: number }
+  | { kind: 'unlink'; path: string }
+  | { kind: 'addDir' | 'unlinkDir'; path: string }
+
+export interface ImportReport {
+  root: string
+  files: number
+  warnings: string[]
+  counts: Record<string, number>
+}
+
+export interface LoreApi {
+  /** Cartella aperta all'avvio (l'ultima usata), se esiste ancora. */
+  current(): Promise<string | null>
+  /** Sceglie una cartella con la finestra di sistema e la apre. */
+  choose(): Promise<string | null>
+  open(root: string): Promise<VaultScan>
+  recent(): Promise<string[]>
+  write(path: string, text: string): Promise<number>
+  /** Crea un file nuovo; se il nome esiste aggiunge un numero. Restituisce il percorso usato. */
+  create(path: string, text: string): Promise<string>
+  mkdir(path: string): Promise<void>
+  /** Sposta o rinomina un file o una cartella. */
+  move(from: string, to: string): Promise<void>
+  /** Sposta nel cestino di sistema. */
+  trash(path: string): Promise<void>
+  reveal(path: string): Promise<void>
+  /** Importa un'esportazione di Fantasia Archive in una cartella nuova. */
+  importFa(): Promise<ImportReport | null>
+  onEvent(cb: (e: VaultEvent) => void): () => void
+}
+
+declare global {
+  interface Window {
+    lore: LoreApi
+  }
+}
