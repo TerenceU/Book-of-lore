@@ -194,6 +194,12 @@ function Connections({ note, onOpenPath }: { note: Note; onOpenPath: (p: string,
                   >
                     {n?.type?.icon} {n?.title ?? p}
                   </a>
+                  {label === 'Citato in' &&
+                    vault.mentions(p, note.path).map((segs, i) => (
+                      <div key={i} className="conn-snippet">
+                        {segs.map((s, j) => (s.mark ? <mark key={j}>{s.text}</mark> : <span key={j}>{s.text}</span>))}
+                      </div>
+                    ))}
                 </li>
               )
             })}

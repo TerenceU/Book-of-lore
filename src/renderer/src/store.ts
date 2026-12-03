@@ -16,6 +16,7 @@ import {
   stripMd
 } from '@shared/links'
 import { TypeDef, TYPES, typeOf } from '@shared/schema'
+import { Segment, fold, markdownToText, snippet } from '@shared/search'
 
 export interface Note {
   path: string
@@ -164,6 +165,21 @@ class Vault {
     return this.index().incoming.get(path) ?? []
   }
 
+  /** Le righe del testo di `from` in cui si cita `target`, come testo semplice con il nome evidenziato. */
+  mentions(from: string, target: string): Segment[][] {
+    const n = this.notes.get(from)
+    if (!n) return []
+    const out: Segment[][] = []
+    for (const line of n.body.split('\n')) {
+      const hits = linksInText(line).filter((l) => this.index().resolver.resolve(l.target) === target)
+      if (!hits.length) continue
+      const names = hits.map((l) => fold(l.alias ?? baseName(l.target)))
+      out.push(snippet(markdownToText(line), names, 200))
+      if (out.length >= 3) break
+    }
+    return out
+  }
+
   byId(id: string): Note | undefined {
     for (const n of this.notes.values()) if (n.fm.id === id) return n
     return undefined
@@ -308,6 +324,31 @@ class Vault {
     }
     this.changed()
     await Promise.all(writes)
+  }
+
+  /**
+   * Sposta una scheda o una cartella dentro `dest` (cartella, '' = radice), aggiornando i collegamenti.
+   * Restituisce il nuovo percorso.
+   */
+  async move(path: string, kind: 'note' | 'folder', dest: string): Promise<string> {
+    const join = (d: string, name: string): string => (d ? `${d}/${name}` : name)
+    if (kind === 'folder') {
+      if (dest === path || dest.startsWith(path + '/')) throw new Error('Non si può spostare una cartella dentro sé stessa')
+      const nd = join(dest, baseName(path))
+      if (nd === path) return path
+      if (this.folders.has(nd)) throw new Error(`In "${dest || 'radice'}" esiste già una cartella "${baseName(path)}"`)
+      await this.renameFolderRaw(path, nd, [])
+      this.addParents(nd + '/x')
+      this.changed()
+      return nd
+    }
+    const np = join(dest, `${baseName(path)}.md`)
+    if (np === path) return path
+    if (this.notes.has(np)) throw new Error(`In "${dest || 'radice'}" esiste già una scheda "${baseName(path)}"`)
+    await this.renameFolderRaw(null, null, [[path, np]])
+    this.addParents(np)
+    this.changed()
+    return np
   }
 
   async trash(path: string): Promise<void> {

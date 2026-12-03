@@ -4,6 +4,7 @@ import { vault, useVault } from './store'
 import { Sidebar } from './ui/Sidebar'
 import { NoteView } from './ui/NoteView'
 import { useDialogs, Modal } from './ui/dialogs'
+import { SearchDialog } from './ui/SearchDialog'
 import type { ImportReport } from '@shared/api'
 
 interface Tabs {
@@ -129,6 +130,7 @@ function Workspace(): React.JSX.Element {
     }
   })
   const [sideOpen, setSideOpen] = useState(() => window.innerWidth > 900)
+  const [searchOpen, setSearchOpen] = useState(false)
   useVault()
 
   useEffect(() => localStorage.setItem(tabsKey(), JSON.stringify(tabs)), [tabs])
@@ -186,8 +188,14 @@ function Workspace(): React.JSX.Element {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'F6' && !document.querySelector('.modal-back')) {
+        e.preventDefault()
+        cycleZone(e.shiftKey ? -1 : 1, () => setSideOpen(true))
+        return
+      }
       if (!e.ctrlKey) return
-      if (e.key === 'w' || e.key === 'W') {
+      if (e.code === 'Space' || (e.shiftKey && (e.key === 'f' || e.key === 'F'))) setSearchOpen((o) => !o)
+      else if (e.key === 'w' || e.key === 'W') {
         if (tabs.active) close(tabs.active)
       } else if (e.key === 'Tab' && tabs.list.length > 1) {
         const i = tabs.list.indexOf(tabs.active ?? '')
@@ -229,7 +237,33 @@ function Workspace(): React.JSX.Element {
         <span className="world-name" title={vault.root ?? ''}>
           {rootName}
         </span>
-        <div className="tabs" role="tablist">
+        <div
+          className="tabs"
+          role="tablist"
+          aria-label="Schede aperte"
+          onKeyDown={(e) => {
+            // frecce tra le schede aperte, Canc per chiuderle
+            const btns = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.tab-label')]
+            const i = btns.indexOf(document.activeElement as HTMLButtonElement)
+            if (i < 0) return
+            let j = i
+            if (e.key === 'ArrowRight') j = (i + 1) % btns.length
+            else if (e.key === 'ArrowLeft') j = (i - 1 + btns.length) % btns.length
+            else if (e.key === 'Home') j = 0
+            else if (e.key === 'End') j = btns.length - 1
+            else if (e.key === 'Delete') {
+              close(tabs.list[i])
+              setTimeout(() => document.querySelector<HTMLElement>('.tab.active .tab-label')?.focus())
+            } else if (e.key === 'ArrowDown') {
+              document.querySelector<HTMLElement>('.note .ProseMirror')?.focus()
+            } else return
+            e.preventDefault()
+            if (j !== i) {
+              btns[j].focus()
+              setTabs({ ...tabs, active: tabs.list[j] })
+            }
+          }}
+        >
           {tabs.list.map((p) => {
             const n = vault.notes.get(p)
             return (
@@ -238,6 +272,7 @@ function Workspace(): React.JSX.Element {
                   type="button"
                   role="tab"
                   aria-selected={p === tabs.active}
+                  tabIndex={p === tabs.active ? 0 : -1}
                   className="tab-label"
                   title={p}
                   onClick={() => setTabs({ ...tabs, active: p })}
@@ -245,13 +280,22 @@ function Workspace(): React.JSX.Element {
                 >
                   {n?.type?.icon} {n?.title ?? baseName(p)}
                 </button>
-                <button type="button" className="tab-close" aria-label={`Chiudi ${n?.title ?? p}`} onClick={() => close(p)}>
+                <button type="button" className="tab-close" tabIndex={-1} aria-label={`Chiudi ${n?.title ?? p}`} onClick={() => close(p)}>
                   ×
                 </button>
               </div>
             )
           })}
         </div>
+        <button
+          type="button"
+          className="icon-button"
+          title="Cerca (Ctrl+Spazio)"
+          aria-label="Cerca"
+          onClick={() => setSearchOpen(true)}
+        >
+          🔍
+        </button>
         <button
           type="button"
           className="icon-button"
@@ -271,11 +315,39 @@ function Workspace(): React.JSX.Element {
           ) : (
             <div className="empty">
               <p>Scegli una scheda dall'elenco, oppure creane una nuova con il pulsante + accanto a un tipo.</p>
-              <p className="hint">Ctrl+T passa dall'elenco al testo · Ctrl+Tab cambia scheda · Ctrl+W la chiude</p>
+              <p className="hint">Ctrl+Spazio cerca · F6 passa da una zona all'altra · Ctrl+T dall'elenco al testo · Ctrl+Tab cambia scheda · Ctrl+W la chiude</p>
             </div>
           )}
         </main>
       </div>
+      {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} onOpen={openPath} />}
     </div>
   )
+}
+
+/** Zone dell'interfaccia raggiungibili con F6 / Maiusc+F6, nell'ordine in cui compaiono. */
+const ZONES: { box: string; target: string[] }[] = [
+  { box: '.sidebar', target: ['.tree-row[tabindex="0"]', '.sidebar-search input'] },
+  { box: '.tabs', target: ['.tab.active .tab-label', '.tab-label'] },
+  { box: '.note-body', target: ['.note .ProseMirror'] },
+  { box: '.note-side', target: ['.fields input, .fields select, .fields button', '.note-side summary'] }
+]
+
+function cycleZone(dir: 1 | -1, openSidebar: () => void): void {
+  const here = ZONES.findIndex((z) => (document.activeElement as HTMLElement | null)?.closest(z.box))
+  for (let step = 1; step <= ZONES.length; step++) {
+    const z = ZONES[(((here < 0 ? (dir > 0 ? -1 : 0) : here) + dir * step) % ZONES.length + ZONES.length) % ZONES.length]
+    if (z.box === '.sidebar' && !document.querySelector('.side-open')) {
+      openSidebar()
+      setTimeout(() => document.querySelector<HTMLElement>(z.target[0])?.focus())
+      return
+    }
+    for (const sel of z.target) {
+      const el = document.querySelector<HTMLElement>(sel)
+      if (el && el.offsetParent !== null) {
+        el.focus()
+        return
+      }
+    }
+  }
 }

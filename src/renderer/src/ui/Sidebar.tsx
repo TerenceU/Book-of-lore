@@ -11,6 +11,12 @@ interface Props {
   onRenamed: (oldPath: string, newPath: string) => void
 }
 
+interface DragItem {
+  path: string
+  kind: "note" | "folder"
+}
+const DRAG_TYPE = "application/x-bookoflore"
+
 const EXPANDED_KEY = 'bol-expanded'
 
 export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Element {
@@ -44,6 +50,18 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const tree = useMemo(() => buildTree(), [version])
   const shown = useMemo(() => filterTree(tree, query), [tree, query])
+  // la riga raggiungibile con Tab: quella della scheda aperta, altrimenti la prima
+  const focusKey = useMemo(() => {
+    const find = (list: TreeNode[]): string | undefined => {
+      for (const n of list) {
+        if (activePath && n.note?.path === activePath) return n.key
+        const k = find(n.children)
+        if (k) return k
+      }
+      return undefined
+    }
+    return find(shown) ?? shown[0]?.key
+  }, [shown, activePath])
   const filtering = query.trim().length > 0
 
   const toggle = (key: string, open?: boolean): void =>
@@ -134,6 +152,19 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
     return items
   }
 
+  const moveTo = async (drag: DragItem, dest: string): Promise<void> => {
+    try {
+      const np = await vault.move(drag.path, drag.kind, dest)
+      if (np === drag.path) return
+      if (drag.kind === "folder") {
+        onRenamed(drag.path + "/", np + "/")
+      } else onRenamed(drag.path, np)
+      if (dest) toggle(dest, true)
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
+  }
+
   const listRef = useRef<HTMLUListElement>(null)
 
   return (
@@ -162,10 +193,12 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
             expanded={expanded}
             forceOpen={filtering}
             activePath={activePath}
+            focusKey={focusKey}
             toggle={toggle}
             onOpen={onOpen}
             onMenu={(x, y, node) => dialogs.menu(x, y, menuFor(node))}
             onNew={newNote}
+            onMove={moveTo}
           />
         ))}
       </ul>
@@ -179,20 +212,24 @@ function Row({
   expanded,
   forceOpen,
   activePath,
+  focusKey,
   toggle,
   onOpen,
   onMenu,
-  onNew
+  onNew,
+  onMove
 }: {
   node: TreeNode
   depth: number
   expanded: Set<string>
   forceOpen: boolean
   activePath: string | null
+  focusKey: string | undefined
   toggle: (k: string, open?: boolean) => void
   onOpen: (path: string, newTab: boolean) => void
   onMenu: (x: number, y: number, n: TreeNode) => void
   onNew: (folder: string) => void
+  onMove: (drag: DragItem, dest: string) => void
 }): React.JSX.Element {
   const isFolder = node.kind === 'folder'
   const open = isFolder && (forceOpen || expanded.has(node.key))
@@ -215,11 +252,32 @@ function Row({
       <div
         className={'tree-row' + (active ? ' active' : '') + (typeRoot ? ' type-root' : '') + (fm?.finito ? ' done' : '') + (fm?.morto ? ' dead' : '') + (fm?.minore ? ' minor' : '')}
         style={style}
-        tabIndex={-1}
+        tabIndex={node.key === focusKey ? 0 : -1}
         data-key={node.key}
         data-folder={isFolder ? '1' : undefined}
         onClick={activate}
         onAuxClick={(e) => e.button === 1 && notePath && onOpen(notePath, true)}
+        draggable={!typeRoot}
+        onDragStart={(e) => {
+          const item: DragItem = { path: node.path, kind: node.kind }
+          e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(item))
+          e.dataTransfer.effectAllowed = "move"
+        }}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = "move"
+          e.currentTarget.classList.add("drop")
+        }}
+        onDragLeave={(e) => e.currentTarget.classList.remove("drop")}
+        onDrop={(e) => {
+          e.currentTarget.classList.remove("drop")
+          const raw = e.dataTransfer.getData(DRAG_TYPE)
+          if (!raw) return
+          e.preventDefault()
+          // su una cartella si entra; su una scheda si finisce accanto a lei
+          onMove(JSON.parse(raw) as DragItem, isFolder ? node.path : dirName(node.path))
+        }}
         onContextMenu={(e) => {
           e.preventDefault()
           onMenu(e.clientX, e.clientY, node)
@@ -280,10 +338,12 @@ function Row({
               expanded={expanded}
               forceOpen={forceOpen}
               activePath={activePath}
+            focusKey={focusKey}
               toggle={toggle}
               onOpen={onOpen}
               onMenu={onMenu}
               onNew={onNew}
+              onMove={onMove}
             />
           ))}
         </ul>

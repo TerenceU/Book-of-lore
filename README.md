@@ -8,17 +8,31 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - Rinominare una scheda aggiorna tutti i collegamenti che la raggiungono.
 - Relazioni salvate da un solo lato; l'altro lato le mostra calcolate (es. "Figli", "Abitanti").
 - Importazione dei dati di Fantasia Archive (cartella esportata con i file `.txt`).
+- Ricerca in titoli, altri nomi, campi e testo, senza badare ad accenti e maiuscole (Ctrl+Spazio).
+- Scrivendo `[[` compare l'elenco delle schede da collegare.
+- Pannello "Collegamenti": relazioni inverse e "Citato in" con la frase in cui la scheda è nominata.
+- Schede e cartelle si spostano trascinandole nell'elenco; i collegamenti restano validi.
 - Tema pergamena, interfaccia che si adatta alle finestre strette.
+
+## Tasti
+
+| Tasti | Azione |
+|---|---|
+| Ctrl+Spazio / Ctrl+Maiusc+F | cerca |
+| F6 / Maiusc+F6 | passa tra elenco, schede aperte, testo e campi |
+| Ctrl+T | dall'elenco al testo e ritorno |
+| Frecce | si muovono nell'elenco (destra/sinistra aprono e chiudono) e tra le schede aperte |
+| Ctrl+Tab / Ctrl+W | scheda successiva / chiudi scheda |
+| Ctrl+clic | apre in una nuova scheda |
 
 Il formato dei file è descritto in [docs/FORMATO.md](docs/FORMATO.md).
 
 ## Prossimi passi
 
-1. Ricerca nel contenuto, suggerimenti mentre si scrive `[[`, navigazione da tastiera completa.
-2. Linea del tempo degli eventi con calendario del mondo.
-3. Mappe di [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) incorporate,
+1. Linea del tempo degli eventi con calendario del mondo.
+2. Mappe di [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) incorporate,
    con importazione del file `.map`.
-4. Stemmi con [Armoria](https://github.com/Azgaar/armoria).
+3. Stemmi con [Armoria](https://github.com/Azgaar/armoria).
 
 ## Sviluppo
 

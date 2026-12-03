@@ -915,3 +915,127 @@ textarea:focus {
     display: none;
   }
 }
+
+/* ---------- ricerca ---------- */
+
+.search-bar {
+  display: flex;
+  gap: 0.5rem;
+}
+.search-bar input {
+  flex: 1;
+  font-size: 1.1rem;
+}
+.search-count {
+  margin: 0.5rem 0 0.3rem;
+  font-size: 0.85rem;
+  color: var(--ink-faint);
+  font-style: italic;
+}
+.search-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 55vh;
+  overflow: auto;
+  border-top: 1px solid var(--edge);
+}
+.search-results li {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid rgba(201, 171, 110, 0.4);
+  cursor: pointer;
+}
+.search-results li.sel {
+  background: rgba(232, 196, 92, 0.3);
+}
+.hit-head {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.hit-where {
+  font-size: 0.8rem;
+  color: var(--ink-faint);
+  font-style: italic;
+}
+.hit-path {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--ink-faint);
+}
+.hit-snippet {
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+  margin-top: 0.15rem;
+  line-height: 1.4;
+}
+.hit-snippet mark,
+.conn-snippet mark {
+  background: var(--gold-pale);
+  color: var(--ink);
+  padding: 0 0.1em;
+  border-radius: 2px;
+}
+
+/* ---------- suggerimenti [[ ---------- */
+
+.suggest {
+  position: fixed;
+  z-index: 80;
+  min-width: 18rem;
+  max-width: 28rem;
+  max-height: 18rem;
+  overflow: auto;
+  background: var(--parchment);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  padding: 0.2rem;
+}
+.suggest-item {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.suggest-item.sel {
+  background: var(--gold-pale);
+}
+.suggest-item.new .suggest-label {
+  font-style: italic;
+}
+.suggest-label {
+  white-space: nowrap;
+}
+.suggest-item small {
+  color: var(--ink-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggest-empty {
+  padding: 0.3rem 0.5rem;
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
+.conn-snippet {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  line-height: 1.35;
+  margin: 0.1rem 0 0.35rem 1.4rem;
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--edge);
+}
+.conn-group li {
+  padding: 0.1rem 0;
+}
+
+.tree-row.drop {
+  outline: 2px dashed var(--gold-bright);
+  outline-offset: -2px;
+  background: rgba(232, 196, 92, 0.18);
+}
