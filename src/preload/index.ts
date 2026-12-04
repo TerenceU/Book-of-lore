@@ -13,6 +13,8 @@ const api: LoreApi = {
   trash: (p) => ipcRenderer.invoke('vault:trash', p),
   reveal: (p) => ipcRenderer.invoke('vault:reveal', p),
   importFa: () => ipcRenderer.invoke('vault:importFa'),
+  readSetting: (name) => ipcRenderer.invoke('vault:readSetting', name),
+  writeSetting: (name, data) => ipcRenderer.invoke('vault:writeSetting', name, data),
   onEvent: (cb) => {
     const fn = (_: unknown, e: VaultEvent): void => cb(e)
     ipcRenderer.on('vault:event', fn)

@@ -44,6 +44,9 @@ export interface LoreApi {
   reveal(path: string): Promise<void>
   /** Importa un'esportazione di Fantasia Archive in una cartella nuova. */
   importFa(): Promise<ImportReport | null>
+  /** Impostazioni del mondo in .bookoflore/<nome>.json (null se non esiste). */
+  readSetting(name: string): Promise<unknown>
+  writeSetting(name: string, data: unknown): Promise<void>
   onEvent(cb: (e: VaultEvent) => void): () => void
 }
 

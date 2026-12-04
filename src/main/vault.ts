@@ -177,6 +177,21 @@ export function registerVault(getWin: () => BrowserWindow): void {
   ipcMain.handle('vault:reveal', (_e, rel: string) => {
     shell.showItemInFolder(rel ? toAbs(rel) : root!)
   })
+  const settingFile = (name: string): string => {
+    if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`Nome di impostazione non valido: ${name}`)
+    if (!root) throw new Error('Nessuna cartella aperta')
+    return path.join(root, '.bookoflore', `${name}.json`)
+  }
+  ipcMain.handle('vault:readSetting', async (_e, name: string) => {
+    try {
+      return JSON.parse(await fs.readFile(settingFile(name), 'utf8'))
+    } catch {
+      return null
+    }
+  })
+  ipcMain.handle('vault:writeSetting', async (_e, name: string, data: unknown) => {
+    await writeAtomic(settingFile(name), JSON.stringify(data, null, 2) + '\n')
+  })
   ipcMain.handle('vault:importFa', async () => {
     const win = getWin()
     const src = await dialog.showOpenDialog(win, {
