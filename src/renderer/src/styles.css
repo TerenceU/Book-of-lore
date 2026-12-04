@@ -1246,8 +1246,9 @@ textarea:focus {
   position: relative;
 }
 .event-date .date-editor {
+  /* parte dal bordo sinistro della colonna e si allarga verso destra, sopra la scheda */
   position: absolute;
-  right: 0.3rem;
+  left: 0;
   top: 0.2rem;
   z-index: 5;
   padding: 0.35rem;
