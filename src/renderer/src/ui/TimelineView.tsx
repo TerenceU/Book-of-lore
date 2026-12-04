@@ -1,23 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Calendar, eraLabel, eraOf, formatDate, parseDate } from '@shared/calendar'
+import { Calendar, Month, eraLabel, eraOf, formatDate, monthsFor, parseDate, withEra } from '@shared/calendar'
 import { useDialogs } from './dialogs'
 import { DATE_PAIRS, TimelineItem, buildTimeline, groupByEra } from '@shared/timeline'
 import { TYPE_BY_ID } from '@shared/schema'
 import { fold } from '@shared/search'
 import { vault, useVault } from '../store'
-import { useCalendar } from '../calendarStore'
+import { saveCalendar, useCalendar } from '../calendarStore'
+
+const toNum = (s: string): number | undefined => (s.trim() === '' || !Number.isFinite(Number(s)) ? undefined : Number(s))
 
 export const TIMELINE_TAB = '::linea-del-tempo'
 
 const SHOWN_KEY = 'bol-timeline-types'
 
-export function TimelineView({
-  onOpen,
-  onEditCalendar
-}: {
-  onOpen: (path: string, newTab: boolean) => void
-  onEditCalendar: () => void
-}): React.JSX.Element {
+export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolean) => void }): React.JSX.Element {
   const version = useVault()
   const cal = useCalendar()
   const [shown, setShown] = useState<Set<string>>(() => {
@@ -60,6 +56,20 @@ export function TimelineView({
   const f = fold(filter.trim())
   const items = f ? timeline.items.filter((i) => fold(i.title).includes(f)) : timeline.items
   const groups = groupByEra(items)
+  // tutte le ere del calendario, anche vuote, più quelle usate dalle date ma non ancora descritte
+  const byEra = new Map(groups.map((g) => [g.era, g.items]))
+  const eraNums = [...new Set([...cal.ere.map((e) => e.numero), ...groups.map((g) => g.era).filter((n): n is number => n !== undefined)])].sort(
+    (a, b) => a - b
+  )
+  const sections: { era: number | undefined; items: TimelineItem[] }[] = [
+    ...(byEra.has(undefined) ? [{ era: undefined, items: byEra.get(undefined)! }] : []),
+    ...eraNums.map((n) => ({ era: n, items: byEra.get(n) ?? [] }))
+  ]
+
+  const dialogs = useDialogs()
+  const save = (c: Calendar): void => {
+    saveCalendar(c).catch((e) => dialogs.toast(`Calendario non salvato: ${(e as Error).message}`))
+  }
 
   const open = (e: React.MouseEvent, path: string): void => {
     e.preventDefault()
@@ -93,9 +103,17 @@ export function TimelineView({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
-          <button type="button" onClick={onEditCalendar}>
-            📅 Calendario…
-          </button>
+          <label className="era-default">
+            Date senza era:{' '}
+            <select value={cal.eraPredefinita ?? ''} onChange={(e) => save({ ...cal, eraPredefinita: toNum(e.target.value) })}>
+              <option value="">restano senza era</option>
+              {cal.ere.map((e) => (
+                <option key={e.numero} value={e.numero}>
+                  {eraLabel(cal, e.numero)}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </header>
 
@@ -108,26 +126,43 @@ export function TimelineView({
         </p>
       )}
 
-      {groups.map((g, gi) => (
-        <section key={gi} className="era" id={g.era !== undefined ? `era-${g.era}` : 'era-nessuna'}>
-          <h2 className="era-title">
-            {eraLabel(cal, g.era)}
-            <EraRange cal={cal} era={g.era} />
-          </h2>
-          <ol className="events">
-            {g.items.map((it, i) => (
-              <Entry
-                key={`${it.path}-${it.field}-${i}`}
-                it={it}
-                cal={cal}
-                open={open}
-                flash={flash === entryId(it.path, it.field)}
-                onSaved={onSaved}
-              />
-            ))}
-          </ol>
+      {sections.map((s) => (
+        <section key={s.era ?? 'nessuna'} className="era" id={s.era !== undefined ? `era-${s.era}` : 'era-nessuna'}>
+          {s.era === undefined ? (
+            <h2 className="era-title">{eraLabel(cal, undefined)}</h2>
+          ) : (
+            <EraHead cal={cal} numero={s.era} count={s.items.length} save={save} />
+          )}
+          {s.items.length > 0 ? (
+            <ol className="events">
+              {s.items.map((it, i) => (
+                <Entry
+                  key={`${it.path}-${it.field}-${i}`}
+                  it={it}
+                  cal={cal}
+                  open={open}
+                  flash={flash === entryId(it.path, it.field)}
+                  onSaved={onSaved}
+                />
+              ))}
+            </ol>
+          ) : (
+            <p className="era-empty">Nessuna voce in quest'era.</p>
+          )}
         </section>
       ))}
+
+      <button
+        type="button"
+        className="era-add"
+        onClick={() => {
+          const next = Math.max(0, ...sections.map((s) => s.era ?? 0)) + 1
+          const prev = eraOf(cal, next - 1)
+          save(withEra(cal, next, { nome: '', inizio: prev?.fine !== undefined ? prev.fine + 1 : 0 }))
+        }}
+      >
+        + Aggiungi un'era
+      </button>
 
       {timeline.undated.length > 0 && (
         <details className="panel timeline-extra">
@@ -311,14 +346,201 @@ export function DateEdit({
   )
 }
 
-function EraRange({ cal, era }: { cal: Calendar; era: number | undefined }): React.JSX.Element | null {
-  const e = eraOf(cal, era)
-  if (!e || (e.inizio === undefined && e.fine === undefined)) return null
+/** Intestazione di un'era, con nome, anni e mesi modificabili sul posto. */
+function EraHead({
+  cal,
+  numero,
+  count,
+  save
+}: {
+  cal: Calendar
+  numero: number
+  count: number
+  save: (c: Calendar) => void
+}): React.JSX.Element {
+  const dialogs = useDialogs()
+  const era = eraOf(cal, numero)
+  const len = era?.fine !== undefined ? era.fine - (era.inizio ?? 0) + 1 : undefined
+  const remove = async (): Promise<void> => {
+    const ok = await dialogs.confirm(
+      `Togliere l'era ${numero}?`,
+      `Si tolgono dal calendario il nome, gli anni e i mesi dell'era. Le date scritte nelle schede non cambiano${count ? ` (${count} voci restano in «Era ${numero}»)` : ''}.`,
+      'Togli',
+      true
+    )
+    if (ok) save({ ...cal, ere: cal.ere.filter((e) => e.numero !== numero), eraPredefinita: cal.eraPredefinita === numero ? undefined : cal.eraPredefinita })
+  }
   return (
-    <small>
-      {' '}
-      anni {e.inizio ?? 0}–{e.fine ?? '…'}
-    </small>
+    <header className="era-head">
+      <h2 className="era-title">
+        <span className="era-num">Era {numero}</span>
+        <Inline value={era?.nome} placeholder="dai un nome a quest'era" label={`Nome dell'era ${numero}`} onCommit={(v) => save(withEra(cal, numero, { nome: v }))} />
+      </h2>
+      <div className="era-meta">
+        <span>
+          anni{' '}
+          <Inline numeric value={era?.inizio} placeholder="0" label={`Primo anno dell'era ${numero}`} onCommit={(v) => save(withEra(cal, numero, { inizio: toNum(v) }))} />
+          {' – '}
+          <Inline numeric value={era?.fine} placeholder="in corso" label={`Ultimo anno dell'era ${numero}`} onCommit={(v) => save(withEra(cal, numero, { fine: toNum(v) }))} />
+          {len !== undefined && len > 0 && <span className="era-len"> · {len} anni</span>}
+        </span>
+        {era && (
+          <button type="button" className="link-button era-remove" onClick={remove}>
+            togli l'era
+          </button>
+        )}
+      </div>
+      <Months cal={cal} numero={numero} save={save} />
+    </header>
+  )
+}
+
+/** Mesi dell'era. Se l'era usa quelli comuni, la prima modifica le dà una copia tutta sua. */
+function Months({ cal, numero, save }: { cal: Calendar; numero: number; save: (c: Calendar) => void }): React.JSX.Element {
+  const own = eraOf(cal, numero)?.mesi
+  const list = monthsFor(cal, numero)
+  const common = !own?.length && list.length > 0
+  const setList = (mesi: Month[]): void => save(withEra(cal, numero, { mesi }))
+  const setMonth = (i: number, patch: Partial<Month>): void => setList(list.map((m, j) => (j === i ? { ...m, ...patch } : m)))
+  return (
+    <div className="era-months">
+      <span className="era-months-label" title={common ? 'Mesi comuni a tutte le ere che non hanno i propri' : undefined}>
+        Mesi{common ? ' (comuni)' : ''}
+      </span>
+      {list.map((m, i) => (
+        <span key={i} className="month">
+          <span className="month-n">{i + 1}</span>
+          <Inline
+            value={m.nome}
+            placeholder="nome"
+            label={`Nome del mese ${i + 1}`}
+            onCommit={(v) => (v ? setMonth(i, { nome: v }) : setList(list.filter((_, j) => j !== i)))}
+          />
+          <Inline
+            numeric
+            value={m.giorni}
+            placeholder="30"
+            suffix=" g"
+            label={`Giorni di ${m.nome}`}
+            onCommit={(v) => setMonth(i, { giorni: toNum(v) ?? m.giorni })}
+          />
+          <button type="button" className="chip-x" aria-label={`Togli il mese ${m.nome}`} onClick={() => setList(list.filter((_, j) => j !== i))}>
+            ×
+          </button>
+        </span>
+      ))}
+      <AddMonths onAdd={(names) => setList([...list, ...names.map((nome) => ({ nome, giorni: list[list.length - 1]?.giorni ?? 30 }))])} />
+    </div>
+  )
+}
+
+/** "+ mese": si scrive un nome (o più, separati da virgola) e Invio; resta aperto per il successivo. */
+function AddMonths({ onAdd }: { onAdd: (names: string[]) => void }): React.JSX.Element {
+  const [text, setText] = useState<string | null>(null)
+  const add = (): void => {
+    const names = (text ?? '')
+      .split(/[,;]/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (names.length) onAdd(names)
+    setText('')
+  }
+  if (text === null)
+    return (
+      <button type="button" className="month-add" onClick={() => setText('')}>
+        + mese
+      </button>
+    )
+  return (
+    <input
+      autoFocus
+      className="month-input"
+      aria-label="Nuovo mese (più nomi separati da virgola)"
+      placeholder="nome del mese, Invio"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          add()
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          setText(null)
+        }
+      }}
+      onBlur={() => {
+        if (text.trim()) add()
+        setText(null)
+      }}
+    />
+  )
+}
+
+/** Testo che diventa un campo al clic: Invio o clic fuori salva, Esc annulla. */
+function Inline({
+  value,
+  placeholder,
+  label,
+  numeric,
+  suffix,
+  onCommit
+}: {
+  value: string | number | undefined
+  placeholder: string
+  label: string
+  numeric?: boolean
+  suffix?: string
+  onCommit: (v: string) => void
+}): React.JSX.Element {
+  const [text, setText] = useState<string | null>(null)
+  const done = useRef(false)
+  const shown = value === undefined || value === '' ? undefined : String(value)
+  if (text === null)
+    return (
+      <button
+        type="button"
+        className={'inline-edit' + (shown ? '' : ' empty')}
+        aria-label={`${label}: ${shown ?? 'vuoto'}. Modifica`}
+        onClick={() => {
+          done.current = false
+          setText(shown ?? '')
+        }}
+      >
+        {shown !== undefined ? shown + (suffix ?? '') : placeholder}
+      </button>
+    )
+  const commit = (): void => {
+    if (done.current) return
+    done.current = true
+    const v = text.trim()
+    setText(null)
+    if (v !== (shown ?? '')) onCommit(v)
+  }
+  return (
+    <input
+      autoFocus
+      className="inline-input"
+      inputMode={numeric ? 'numeric' : undefined}
+      size={Math.max(text.length, placeholder.length, numeric ? 4 : 8) + 1}
+      aria-label={label}
+      placeholder={placeholder}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onFocus={(e) => e.target.select()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          commit()
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          done.current = true
+          setText(null)
+        }
+      }}
+      onBlur={commit}
+    />
   )
 }
 

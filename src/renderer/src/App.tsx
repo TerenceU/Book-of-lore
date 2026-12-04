@@ -6,7 +6,6 @@ import { NoteView } from './ui/NoteView'
 import { useDialogs, Modal } from './ui/dialogs'
 import { SearchDialog } from './ui/SearchDialog'
 import { TimelineView, TIMELINE_TAB } from './ui/TimelineView'
-import { CalendarDialog } from './ui/CalendarDialog'
 import { loadCalendar } from './calendarStore'
 
 /** Schede che non sono file (es. la linea del tempo). */
@@ -137,7 +136,6 @@ function Workspace(): React.JSX.Element {
   })
   const [sideOpen, setSideOpen] = useState(() => window.innerWidth > 900)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [calendarOpen, setCalendarOpen] = useState(false)
   useEffect(() => {
     void loadCalendar(vault.root)
   }, [])
@@ -331,7 +329,7 @@ function Workspace(): React.JSX.Element {
         <Sidebar activePath={tabs.active} onOpen={openPath} onRenamed={renamed} />
         <main className="content">
           {tabs.active === TIMELINE_TAB ? (
-            <TimelineView onOpen={openPath} onEditCalendar={() => setCalendarOpen(true)} />
+            <TimelineView onOpen={openPath} />
           ) : active ? (
             <NoteView key={active.path} note={active} onOpenLink={openLink} onOpenPath={openPath} onRenamed={renamed} />
           ) : (
@@ -342,7 +340,6 @@ function Workspace(): React.JSX.Element {
           )}
         </main>
       </div>
-      {calendarOpen && <CalendarDialog onClose={() => setCalendarOpen(false)} />}
       {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} onOpen={openPath} />}
     </div>
   )

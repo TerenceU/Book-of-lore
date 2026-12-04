@@ -7,6 +7,8 @@ export interface Era {
   inizio?: number
   /** Ultimo anno dell'era; vuoto se è quella in corso o non si sa. */
   fine?: number
+  /** Mesi propri dell'era; se mancano valgono quelli comuni del calendario. */
+  mesi?: Month[]
 }
 
 export interface Month {
@@ -16,6 +18,7 @@ export interface Month {
 
 export interface Calendar {
   ere: Era[]
+  /** Mesi comuni, per le ere che non hanno i propri. */
   mesi: Month[]
   /** Era da usare per le date che non la indicano. */
   eraPredefinita?: number
@@ -77,8 +80,8 @@ export function parseDate(text: unknown, cal: Calendar = EMPTY_CALENDAR): WorldD
     if (dmy[3] !== undefined && d.year === undefined && !(Number(dmy[3]) === 0 && !d.day && !d.month)) d.year = Number(dmy[3])
     s = s.replace(dmy[0], ' ')
   } else {
-    // nome del mese, con giorno davanti: "12 Gero"
-    const months = cal.mesi.map((m, i) => ({ k: fold(m.nome), i })).filter((m) => m.k).sort((a, b) => b.k.length - a.k.length)
+    // nome del mese, con giorno davanti: "12 Gero" (mesi dell'era indicata)
+    const months = monthsFor(cal, d.era ?? cal.eraPredefinita).map((m, i) => ({ k: fold(m.nome), i })).filter((m) => m.k).sort((a, b) => b.k.length - a.k.length)
     for (const m of months) {
       const re = new RegExp(`(?:\\b(\\d{1,3})\\s+(?:di\\s+)?)?\\b${m.k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)
       const mm = re.exec(s)
@@ -114,6 +117,21 @@ export function compareDates(a: WorldDate, b: WorldDate): number {
 
 export function eraOf(cal: Calendar, n: number | undefined): Era | undefined {
   return n === undefined ? undefined : cal.ere.find((e) => e.numero === n)
+}
+
+/** Mesi in uso in un'era: i suoi, o quelli comuni. */
+export function monthsFor(cal: Calendar, era: number | undefined): Month[] {
+  const own = eraOf(cal, era)?.mesi
+  return own && own.length ? own : cal.mesi
+}
+
+/** Calendario con un'era cambiata (o aggiunta, se non c'era). */
+export function withEra(cal: Calendar, numero: number, patch: Partial<Era>): Calendar {
+  const exists = cal.ere.some((e) => e.numero === numero)
+  const ere = exists
+    ? cal.ere.map((e) => (e.numero === numero ? { ...e, ...patch, numero } : e))
+    : [...cal.ere, { nome: '', ...patch, numero }]
+  return { ...cal, ere: ere.sort((a, b) => a.numero - b.numero) }
 }
 
 /**
@@ -152,11 +170,12 @@ export function yearsBetween(a: WorldDate, b: WorldDate, cal: Calendar): number 
 export function formatDate(d: WorldDate, cal: Calendar = EMPTY_CALENDAR, opts: { eraName?: boolean } = {}): string {
   if (d.ongoing) return 'in corso'
   const parts: string[] = []
+  const mesi = monthsFor(cal, d.era)
   if (d.month) {
-    const m = cal.mesi[d.month - 1]
+    const m = mesi[d.month - 1]
     parts.push(m ? `${d.day ? d.day + ' ' : ''}${m.nome}` : `${d.day ? d.day + '/' : ''}${d.month}`)
   }
-  if (d.year !== undefined) parts.push(d.month && !cal.mesi[d.month - 1] ? `/${d.year}` : `${parts.length ? '' : 'Anno '}${d.year}`)
+  if (d.year !== undefined) parts.push(d.month && !mesi[d.month - 1] ? `/${d.year}` : `${parts.length ? '' : 'Anno '}${d.year}`)
   let s = parts.join(' ').replace(' /', '/')
   if (d.era !== undefined) {
     const e = eraOf(cal, d.era)
@@ -175,16 +194,21 @@ export function eraLabel(cal: Calendar, n: number | undefined): string {
 export function cleanCalendar(raw: unknown): Calendar {
   const r = (raw ?? {}) as Partial<Calendar>
   const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+  const months = (v: unknown): Month[] =>
+    Array.isArray(v) ? v.filter((m) => m && m.nome).map((m) => ({ nome: String(m.nome), giorni: num(m.giorni) ?? 30 })) : []
   return {
     ere: Array.isArray(r.ere)
       ? r.ere
           .filter((e) => e && num(e.numero) !== undefined)
-          .map((e) => ({ numero: e.numero, nome: String(e.nome ?? ''), inizio: num(e.inizio), fine: num(e.fine) }))
+          .map((e) => {
+            const era: Era = { numero: e.numero, nome: String(e.nome ?? ''), inizio: num(e.inizio), fine: num(e.fine) }
+            const mesi = months(e.mesi)
+            if (mesi.length) era.mesi = mesi
+            return era
+          })
           .sort((a, b) => a.numero - b.numero)
       : [],
-    mesi: Array.isArray(r.mesi)
-      ? r.mesi.filter((m) => m && m.nome).map((m) => ({ nome: String(m.nome), giorni: num(m.giorni) ?? 30 }))
-      : [],
+    mesi: months(r.mesi),
     eraPredefinita: num(r.eraPredefinita)
   }
 }

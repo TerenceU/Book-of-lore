@@ -91,7 +91,7 @@ textarea {
 .field-label,
 .panel > summary,
 .conn-group h3,
-.cal-table th,
+.era-months-label,
 .event-label,
 .tree-row.type-root .tree-name {
   font-family: var(--serif);
@@ -1253,12 +1253,120 @@ input[type='checkbox'] {
   padding-bottom: 0.2rem;
   margin: 0 0 0.7rem;
 }
-.era-title small {
-  font-family: var(--serif);
-  font-weight: 400;
+.era-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.8rem;
+}
+.era-head .era-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0.1rem;
+}
+.era-num {
+  color: var(--ink-faint);
+  font-weight: 500;
+}
+.era-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--ink-faint);
+}
+.era-len {
   font-style: italic;
+}
+.era-remove {
+  margin-left: auto;
   font-size: 0.85rem;
   color: var(--ink-faint);
+}
+.era-empty {
+  color: var(--ink-faint);
+  font-style: italic;
+  margin: 0.2rem 0 0;
+}
+.era-add {
+  margin-top: 1.6rem;
+}
+.era-default {
+  font-size: 0.9rem;
+  color: var(--ink-faint);
+}
+
+/* testo che si modifica al clic */
+.inline-edit {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-bottom: 1px dotted transparent;
+  border-radius: 0;
+  padding: 0 0.1rem;
+  cursor: text;
+}
+.inline-edit:hover,
+.inline-edit:focus-visible {
+  background: var(--wash);
+  border-bottom-color: var(--ink-faint);
+}
+.inline-edit.empty {
+  color: var(--ink-faint);
+  font-style: italic;
+  font-weight: 400;
+}
+.inline-input {
+  font: inherit;
+  padding: 0 0.1rem;
+  width: auto;
+  background: var(--page-2);
+  border-bottom-color: var(--gilt);
+}
+
+.era-months {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+  font-size: 0.92rem;
+}
+.era-months-label {
+  color: var(--ink-faint);
+  margin-right: 0.2rem;
+}
+.month {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.15rem;
+  background: var(--page-2);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 0 0 0.4rem;
+}
+.month-n {
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+}
+.month .inline-edit:nth-of-type(2) {
+  color: var(--ink-faint);
+  font-size: 0.85em;
+}
+.month-add {
+  border-style: dashed;
+  padding: 0 0.6rem;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+  background: transparent;
+}
+.month-input {
+  width: 12rem;
+  font-size: 0.92rem;
 }
 
 .events {
@@ -1405,48 +1513,6 @@ input[type='checkbox'] {
   .event::before {
     left: calc(5.5rem + 0.6rem - 1px);
   }
-}
-
-/* ---------- calendario ---------- */
-
-.calendar-form h3 {
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 1.3rem;
-  color: var(--ink);
-  margin: 1.1rem 0 0.4rem;
-}
-.cal-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin-bottom: 0.5rem;
-}
-.cal-table th {
-  text-align: left;
-  color: var(--ink-faint);
-  padding: 0 0.3rem 0.25rem;
-  border-bottom: 1px solid var(--line);
-}
-.cal-table td {
-  padding: 0.15rem 0.3rem;
-}
-.cal-table input {
-  width: 100%;
-}
-.cal-table input.n {
-  width: 6rem;
-}
-.cal-default {
-  display: block;
-  margin-top: 0.7rem;
-}
-.cal-bulk {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.3rem;
-}
-.cal-bulk input {
-  flex: 1;
 }
 
 .date-hint {

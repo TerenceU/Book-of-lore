@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Calendar, absoluteYear, compareDates, formatDate, parseDate, yearsBetween } from './calendar'
+import { Calendar, absoluteYear, cleanCalendar, compareDates, formatDate, monthsFor, parseDate, withEra, yearsBetween } from './calendar'
 
 const cal: Calendar = {
   ere: [
@@ -70,5 +70,27 @@ describe('ordine, durate e scrittura', () => {
   it('scrive con il nome dell\'era', () => {
     expect(formatDate({ era: 4, year: 1441 }, cal, { eraName: true })).toBe('Anno 1441, Era 4 (Era delle sottospecie)')
     expect(formatDate({ day: 1, month: 10, year: 1995 })).toBe('1/10/1995')
+  })
+})
+
+describe('mesi per era', () => {
+  const c: Calendar = cleanCalendar({
+    ere: [
+      { numero: 1, nome: 'Antica', mesi: [{ nome: 'Brina', giorni: 50 }, { nome: 'Fiore', giorni: 50 }] },
+      { numero: 2, nome: 'Nuova' }
+    ],
+    mesi: [{ nome: 'Gero', giorni: 40 }]
+  })
+
+  it("ogni era legge e scrive i propri mesi, le altre quelli comuni", () => {
+    expect(parseDate('3 Fiore 100 Era 1', c)).toEqual({ era: 1, year: 100, month: 2, day: 3 })
+    expect(parseDate('3 Gero 100 Era 2', c)).toEqual({ era: 2, year: 100, month: 1, day: 3 })
+    expect(formatDate({ era: 1, year: 100, month: 2, day: 3 }, c)).toBe('3 Fiore 100, Era 1')
+    expect(monthsFor(c, 2).map((m) => m.nome)).toEqual(['Gero'])
+  })
+
+  it('withEra cambia o aggiunge', () => {
+    expect(withEra(c, 2, { fine: 99 }).ere[1].fine).toBe(99)
+    expect(withEra(c, 5, { nome: 'Tarda' }).ere.map((e) => e.numero)).toEqual([1, 2, 5])
   })
 })

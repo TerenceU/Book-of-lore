@@ -12,7 +12,13 @@ const emit = (): void => listeners.forEach((fn) => fn())
 export async function loadCalendar(root: string | null): Promise<void> {
   if (!root || loadedFor === root) return
   loadedFor = root
-  current = cleanCalendar(await window.lore.readSetting('calendario'))
+  try {
+    current = cleanCalendar(await window.lore.readSetting('calendario'))
+  } catch (e) {
+    // si riproverà alla prossima apertura
+    loadedFor = null
+    console.error('Calendario non letto', e)
+  }
   emit()
 }
 
