@@ -17,11 +17,14 @@ export interface TimelineItem {
   type?: string
   /** "Nascita", "Inizio", "Fondazione"… */
   label: string
+  /** Campo del frontmatter da cui viene la data. */
+  field: string
   date: WorldDate
   raw: string
   /** Per le voci d'inizio: la fine e quanti anni sono passati. */
   end?: WorldDate
   endRaw?: string
+  endField?: string
   years?: number
   /** Voce che segna la fine di qualcosa iniziato prima. */
   isEnd?: boolean
@@ -30,7 +33,7 @@ export interface TimelineItem {
 export interface Timeline {
   items: TimelineItem[]
   /** Eventi senza una data leggibile. */
-  undated: { path: string; title: string; type?: string; raw?: string }[]
+  undated: { path: string; title: string; type?: string; field: string; raw?: string }[]
   /** Date scritte ma non comprese: da correggere. */
   unreadable: { path: string; title: string; type?: string; field: string; raw: string }[]
 }
@@ -68,17 +71,19 @@ export function buildTimeline(notes: TimelineSource[], cal: Calendar, types?: Se
         items.push({
           ...base,
           label: e ? pair.startLabel : pair.single,
+          field: pair.start,
           date: s,
           raw: sRaw,
           end: e,
           endRaw: e ? eRaw : undefined,
+          endField: pair.end,
           years: e ? yearsBetween(s, e, cal) : undefined
         })
-        if (e && !e.ongoing) items.push({ ...base, label: pair.endLabel, date: e, raw: eRaw, isEnd: true })
+        if (e && !e.ongoing) items.push({ ...base, label: pair.endLabel, field: pair.end, date: e, raw: eRaw, isEnd: true })
       } else if (e && !e.ongoing) {
-        items.push({ ...base, label: pair.endLabel, date: e, raw: eRaw, isEnd: true })
+        items.push({ ...base, label: pair.endLabel, field: pair.end, date: e, raw: eRaw, isEnd: true })
       } else if (n.type === 'eventi') {
-        undated.push({ ...base, raw: sRaw || undefined })
+        undated.push({ ...base, field: pair.start, raw: sRaw || undefined })
       }
     }
     // altri campi data del tipo (es. aggiunti in futuro): un punto ciascuno
@@ -88,7 +93,7 @@ export function buildTimeline(notes: TimelineSource[], cal: Calendar, types?: Se
       const raw = text(n.fm[f.key])
       const d = parseDate(raw, cal)
       check(n, f.key, raw, d)
-      if (d && !d.ongoing) items.push({ ...base, label: f.label, date: d, raw })
+      if (d && !d.ongoing) items.push({ ...base, label: f.label, field: f.key, date: d, raw })
     }
   }
   items.sort((a, b) => compareDates(a.date, b.date) || Number(!!a.isEnd) - Number(!!b.isEnd) || a.title.localeCompare(b.title, 'it'))

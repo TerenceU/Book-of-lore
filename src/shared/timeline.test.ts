@@ -26,7 +26,10 @@ describe('linea del tempo', () => {
     ])
     expect(t.items[1].years).toBe(600)
     expect(t.items[0].end?.ongoing).toBe(true)
-    expect(t.undated.map((u) => u.title)).toEqual(['Senza data'])
+    // ogni voce sa da quale campo viene, per poterla correggere dalla linea del tempo
+    expect(t.items.map((i) => i.field)).toEqual(['inizio', 'inizio', 'morte', 'nascita', 'fine'])
+    expect(t.items[1].endField).toBe('fine')
+    expect(t.undated.map((u) => `${u.title}.${u.field}`)).toEqual(['Senza data.inizio'])
     expect(t.unreadable.map((u) => `${u.title}.${u.field}`)).toEqual(['Fertin.fondazione'])
   })
 

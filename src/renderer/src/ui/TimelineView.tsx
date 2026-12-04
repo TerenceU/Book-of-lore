@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
-import { Calendar, eraLabel, eraOf, formatDate } from '@shared/calendar'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Calendar, eraLabel, eraOf, formatDate, parseDate } from '@shared/calendar'
+import { useDialogs } from './dialogs'
 import { DATE_PAIRS, TimelineItem, buildTimeline, groupByEra } from '@shared/timeline'
 import { TYPE_BY_ID } from '@shared/schema'
 import { fold } from '@shared/search'
@@ -27,6 +28,15 @@ export function TimelineView({
     }
   })
   const [filter, setFilter] = useState('')
+  /** Voce appena corretta: dopo il riordino la si porta in vista e la si evidenzia. */
+  const [flash, setFlash] = useState<string | null>(null)
+  const onSaved = (path: string, field: string): void => setFlash(entryId(path, field))
+  useEffect(() => {
+    if (!flash) return
+    document.getElementById(flash)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const t = window.setTimeout(() => setFlash(null), 1800)
+    return () => window.clearTimeout(t)
+  }, [flash, version])
 
   const toggle = (t: string): void =>
     setShown((s) => {
@@ -106,7 +116,14 @@ export function TimelineView({
           </h2>
           <ol className="events">
             {g.items.map((it, i) => (
-              <Entry key={`${it.path}-${it.label}-${i}`} it={it} cal={cal} open={open} />
+              <Entry
+                key={`${it.path}-${it.field}-${i}`}
+                it={it}
+                cal={cal}
+                open={open}
+                flash={flash === entryId(it.path, it.field)}
+                onSaved={onSaved}
+              />
             ))}
           </ol>
         </section>
@@ -120,7 +137,11 @@ export function TimelineView({
               <li key={u.path}>
                 <a href="#" className="wikilink" onClick={(e) => open(e, u.path)}>
                   {u.title}
-                </a>
+                </a>{' '}
+                —{' '}
+                <DateEdit path={u.path} field={u.field} raw={u.raw ?? ''} label={`Inizio di ${u.title}`} cal={cal} onSaved={onSaved}>
+                  {u.raw ? `«${u.raw}»` : 'aggiungi una data'}
+                </DateEdit>
               </li>
             ))}
           </ul>
@@ -135,7 +156,10 @@ export function TimelineView({
                 <a href="#" className="wikilink" onClick={(e) => open(e, u.path)}>
                   {u.title}
                 </a>{' '}
-                — {u.field}: «{u.raw}»
+                — {u.field}:{' '}
+                <DateEdit path={u.path} field={u.field} raw={u.raw} label={`${u.field} di ${u.title}`} cal={cal} onSaved={onSaved}>
+                  «{u.raw}»
+                </DateEdit>
               </li>
             ))}
           </ul>
@@ -145,21 +169,33 @@ export function TimelineView({
   )
 }
 
+const entryId = (path: string, field: string): string => `ev:${path}|${field}`
+
 function Entry({
   it,
   cal,
-  open
+  open,
+  flash,
+  onSaved
 }: {
   it: TimelineItem
   cal: Calendar
   open: (e: React.MouseEvent, p: string) => void
+  flash: boolean
+  onSaved: (path: string, field: string) => void
 }): React.JSX.Element {
   const icon = it.type ? TYPE_BY_ID.get(it.type)?.icon : '📄'
   const when = formatDate({ ...it.date, era: undefined }, cal) || '—'
+  const label = `${it.label} di ${it.title}`
   return (
-    <li className={'event' + (it.isEnd ? ' is-end' : '') + (it.type ? ` t-${it.type}` : '')}>
-      <div className="event-date" title={it.raw}>
-        {when}
+    <li
+      id={entryId(it.path, it.field)}
+      className={'event' + (it.isEnd ? ' is-end' : '') + (it.type ? ` t-${it.type}` : '') + (flash ? ' flash' : '')}
+    >
+      <div className="event-date">
+        <DateEdit path={it.path} field={it.field} raw={it.raw} label={label} cal={cal} onSaved={onSaved}>
+          {when}
+        </DateEdit>
       </div>
       <div className="event-dot" aria-hidden />
       <div className="event-card">
@@ -167,14 +203,111 @@ function Entry({
         <a href="#" className="wikilink event-title" onClick={(e) => open(e, it.path)}>
           {icon} {it.title}
         </a>
-        {it.end && (
+        {it.end && it.endField && (
           <div className="event-span">
-            → {formatDate(it.end, cal)}
+            →{' '}
+            <DateEdit
+              path={it.path}
+              field={it.endField}
+              raw={it.endRaw ?? ''}
+              label={`Fine di ${it.title}`}
+              cal={cal}
+              onSaved={onSaved}
+            >
+              {it.end.ongoing ? 'in corso' : formatDate(it.end, cal)}
+            </DateEdit>
             {it.years !== undefined && ` · ${it.years} ${it.years === 1 ? 'anno' : 'anni'}`}
           </div>
         )}
       </div>
     </li>
+  )
+}
+
+/** Data che si corregge sul posto: clic, si scrive, Invio salva nella scheda, Esc annulla. */
+export function DateEdit({
+  path,
+  field,
+  raw,
+  label,
+  cal,
+  onSaved,
+  children
+}: {
+  path: string
+  field: string
+  raw: string
+  label: string
+  cal: Calendar
+  onSaved: (path: string, field: string) => void
+  children: React.ReactNode
+}): React.JSX.Element {
+  const dialogs = useDialogs()
+  const [text, setText] = useState<string | null>(null)
+  const done = useRef(false)
+
+  const start = (): void => {
+    done.current = false
+    setText(raw)
+  }
+  const save = async (): Promise<void> => {
+    if (done.current || text === null) return
+    done.current = true
+    const value = text.trim()
+    setText(null)
+    if (value === raw.trim()) return
+    const n = vault.notes.get(path)
+    if (!n) return
+    const fm = { ...n.fm }
+    if (value) fm[field] = value
+    else delete fm[field]
+    try {
+      await vault.save(path, fm, n.body)
+      onSaved(path, field)
+    } catch (e) {
+      dialogs.toast(`Data non salvata: ${(e as Error).message}`)
+    }
+  }
+
+  if (text === null)
+    return (
+      <button type="button" className="date-edit" title={`${raw || 'nessuna data'} — clic per correggere`} aria-label={`${label}: ${raw || 'nessuna data'}. Modifica`} onClick={start}>
+        {children}
+      </button>
+    )
+
+  const parsed = text.trim() ? parseDate(text, cal) : undefined
+  const hint = !text.trim()
+    ? 'vuoto: la data verrà tolta'
+    : !parsed
+      ? 'data non compresa'
+      : parsed.ongoing
+        ? 'in corso'
+        : formatDate(parsed, cal, { eraName: true })
+  return (
+    <span className="date-editor">
+      <input
+        autoFocus
+        aria-label={label}
+        value={text}
+        placeholder="es. 12 Gero 1441 Era 4"
+        onChange={(e) => setText(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            void save()
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            done.current = true
+            setText(null)
+          }
+        }}
+        onBlur={() => void save()}
+      />
+      <small className={'date-hint' + (text.trim() && !parsed ? ' bad' : '')}>{hint}</small>
+    </span>
   )
 }
 

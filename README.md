@@ -12,7 +12,7 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - Scrivendo `[[` compare l'elenco delle schede da collegare; `[[Nome completo|Nome]]` mostra solo il nome abbreviato. Backspace subito dopo un collegamento lo riapre per modificarlo.
 - Pannello "Collegamenti": relazioni inverse e "Citato in" con la frase in cui la scheda è nominata.
 - Schede e cartelle si spostano trascinandole nell'elenco; i collegamenti restano validi.
-- Linea del tempo (Ctrl+L o ⏳): eventi, nascite e morti, fondazioni, ordinati per era e anno, con le durate. Il calendario del mondo (ere, mesi) si imposta da lì e sta in `.bookoflore/calendario.json`.
+- Linea del tempo (Ctrl+L o ⏳): eventi, nascite e morti, fondazioni, ordinati per era e anno, con le durate. Le date si correggono direttamente lì: clic sulla data, Invio salva nella scheda. Il calendario del mondo (ere, mesi) si imposta da lì e sta in `.bookoflore/calendario.json`.
 - Le date si scrivono liberamente («Anno 1441, Era 4», «12 Gero 1441 Era 4», «1441 E4»); sotto il campo si vede come sono state capite, e l'età alla morte.
 - Tema pergamena, interfaccia che si adatta alle finestre strette.
 
