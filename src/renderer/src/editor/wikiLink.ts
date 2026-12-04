@@ -96,8 +96,8 @@ export const WikiLink = Node.create<WikiLinkOptions>({
         type: 'wikiLink',
         raw: m[0],
         target: m[1].trim(),
-        heading: m[2]?.slice(1) || null,
-        alias: m[3]?.slice(1) || null
+        heading: m[2]?.slice(1).trim() || null,
+        alias: m[3]?.slice(1).trim() || null
       }
     }
   },
@@ -112,6 +112,25 @@ export const WikiLink = Node.create<WikiLinkOptions>({
     return formatWikiLink({ target: a.target, heading: a.heading ?? undefined, alias: a.alias ?? undefined })
   },
 
+  addKeyboardShortcuts() {
+    return {
+      // come in Obsidian: cancellando la fine di un collegamento lo si riapre come testo da modificare
+      Backspace: ({ editor }) => {
+        const { selection } = editor.state
+        if (!selection.empty) return false
+        const before = selection.$from.nodeBefore
+        if (!before || before.type !== this.type) return false
+        const a = before.attrs as { target: string; heading: string | null; alias: string | null }
+        const text = `[[${a.target}${a.heading ? '#' + a.heading : ''}${a.alias ? '|' + a.alias : ''}`
+        const to = selection.from
+        return editor
+          .chain()
+          .insertContentAt({ from: to - before.nodeSize, to }, { type: 'text', text })
+          .run()
+      }
+    }
+  },
+
   addPasteRules() {
     return [
       nodePasteRule({
@@ -119,8 +138,8 @@ export const WikiLink = Node.create<WikiLinkOptions>({
         type: this.type,
         getAttributes: (match) => ({
           target: match[1].trim(),
-          heading: match[2]?.slice(1) || null,
-          alias: match[3]?.slice(1) || null
+          heading: match[2]?.slice(1).trim() || null,
+          alias: match[3]?.slice(1).trim() || null
         })
       })
     ]
@@ -133,8 +152,8 @@ export const WikiLink = Node.create<WikiLinkOptions>({
         handler: ({ state, range, match }) => {
           const node = this.type.create({
             target: match[1].trim(),
-            heading: match[2]?.slice(1) || null,
-            alias: match[3]?.slice(1) || null
+            heading: match[2]?.slice(1).trim() || null,
+            alias: match[3]?.slice(1).trim() || null
           })
           state.tr.replaceWith(range.from, range.to, node)
         }

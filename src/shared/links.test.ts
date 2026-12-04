@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LinkResolver, linksInText, linksInValue, replaceLinks, safeFileName } from './links'
+import { LinkResolver, linksInText, linksInValue, parseWikiLink, replaceLinks, safeFileName, splitLinkQuery } from './links'
 
 describe('collegamenti', () => {
   it('trova i link con alias e sezione', () => {
@@ -34,5 +34,18 @@ describe('collegamenti', () => {
     expect(safeFileName('Lara (orchessa)')).toBe('Lara (orchessa)')
     expect(safeFileName('Cap. 1: L\'inizio?')).toBe("Cap. 1꞉ L'inizio")
     expect(safeFileName('  ')).toBe('Senza nome')
+  })
+})
+
+
+describe('nomi abbreviati', () => {
+  it('Nome|testo mentre si scrive', () => {
+    expect(splitLinkQuery('Alfred Cos')).toEqual({ name: 'Alfred Cos' })
+    expect(splitLinkQuery('Alfred Cosimof | Alfred')).toEqual({ name: 'Alfred Cosimof', alias: 'Alfred' })
+    expect(splitLinkQuery('Alfred Cosimof|')).toEqual({ name: 'Alfred Cosimof', alias: undefined })
+    expect(splitLinkQuery('Alfred|Al]]')).toEqual({ name: 'Alfred', alias: 'Al' })
+  })
+  it('spazi attorno a | ignorati', () => {
+    expect(parseWikiLink('[[Alfred Cosimof | Alfred]]')).toEqual({ target: 'Alfred Cosimof', heading: undefined, alias: 'Alfred' })
   })
 })

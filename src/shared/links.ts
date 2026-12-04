@@ -11,7 +11,7 @@ export const WIKILINK_RE = /\[\[([^[\]|#\n]+)(#[^[\]|\n]*)?(\|[^[\]\n]*)?\]\]/g
 export function parseWikiLink(raw: string): WikiLink | undefined {
   const m = /^\[\[([^[\]|#\n]+)(#[^[\]|\n]*)?(\|[^[\]\n]*)?\]\]$/.exec(raw.trim())
   if (!m) return undefined
-  return { target: m[1].trim(), heading: m[2]?.slice(1) || undefined, alias: m[3]?.slice(1) || undefined }
+  return { target: m[1].trim(), heading: m[2]?.slice(1).trim() || undefined, alias: m[3]?.slice(1).trim() || undefined }
 }
 
 export function formatWikiLink(l: WikiLink): string {
@@ -136,4 +136,16 @@ export class LinkResolver {
     }
     return stripMd(path)
   }
+}
+
+/**
+ * Testo scritto dopo [[ mentre si cerca una scheda: "Nome|testo mostrato" (come Obsidian).
+ * Gli spazi attorno a | e le ]] finali non contano.
+ */
+export function splitLinkQuery(q: string): { name: string; alias?: string } {
+  const clean = q.replace(/\]+$/, '')
+  const i = clean.indexOf('|')
+  if (i < 0) return { name: clean.trim() }
+  const alias = clean.slice(i + 1).trim()
+  return { name: clean.slice(0, i).trim(), alias: alias || undefined }
 }

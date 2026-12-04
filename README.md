@@ -9,7 +9,7 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - Relazioni salvate da un solo lato; l'altro lato le mostra calcolate (es. "Figli", "Abitanti").
 - Importazione dei dati di Fantasia Archive (cartella esportata con i file `.txt`).
 - Ricerca in titoli, altri nomi, campi e testo, senza badare ad accenti e maiuscole (Ctrl+Spazio).
-- Scrivendo `[[` compare l'elenco delle schede da collegare.
+- Scrivendo `[[` compare l'elenco delle schede da collegare; `[[Nome completo|Nome]]` mostra solo il nome abbreviato. Backspace subito dopo un collegamento lo riapre per modificarlo.
 - Pannello "Collegamenti": relazioni inverse e "Citato in" con la frase in cui la scheda è nominata.
 - Schede e cartelle si spostano trascinandole nell'elenco; i collegamenti restano validi.
 - Tema pergamena, interfaccia che si adatta alle finestre strette.

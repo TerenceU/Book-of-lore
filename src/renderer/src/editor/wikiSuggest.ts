@@ -4,6 +4,7 @@ import { Extension } from '@tiptap/core'
 import Suggestion from '@tiptap/suggestion'
 import { PluginKey } from '@tiptap/pm/state'
 import { NameMatch, suggestNames } from '@shared/search'
+import { splitLinkQuery } from '@shared/links'
 import { vault } from '../store'
 
 interface Item {
@@ -17,23 +18,37 @@ interface Item {
 }
 
 function itemsFor(query: string): Item[] {
-  const q = query.replace(/\]+$/, '')
+  // "Alfred Cosimof|Alfred": si cerca con la parte prima di |, quella dopo è il testo mostrato
+  const { name, alias: typedAlias } = splitLinkQuery(query)
   const list = [...vault.notes.values()].map((n) => ({
     path: n.path,
     title: n.title,
     aliases: Array.isArray(n.fm.aliases) ? n.fm.aliases.map(String) : [],
     type: n.type?.icon
   }))
-  const matches: NameMatch[] = suggestNames(q, list, 10)
-  const items: Item[] = matches.map((m) => ({
-    label: m.alias ?? m.candidate.title,
-    detail: m.alias ? `→ ${m.candidate.title}` : m.candidate.path.split('/').slice(0, -1).join(' › '),
-    icon: m.candidate.type ?? '📄',
-    target: vault.linkTextFor(m.candidate.path),
-    alias: m.alias
-  }))
+  const matches: NameMatch[] = suggestNames(name, list, 10)
+  const items: Item[] = matches.map((m) => {
+    const alias = typedAlias ?? m.alias
+    return {
+      label: m.alias ?? m.candidate.title,
+      detail: alias
+        ? `mostrato come «${alias}»${m.alias ? ` → ${m.candidate.title}` : ''}`
+        : m.candidate.path.split('/').slice(0, -1).join(' › '),
+      icon: m.candidate.type ?? '📄',
+      target: vault.linkTextFor(m.candidate.path),
+      alias
+    }
+  })
   const exact = matches.some((m) => m.score >= 100)
-  if (q.trim() && !exact) items.push({ label: q.trim(), detail: 'scheda non ancora creata', icon: '✚', target: q.trim(), isNew: true })
+  if (name && !exact)
+    items.push({
+      label: name,
+      detail: typedAlias ? `scheda non ancora creata, mostrata come «${typedAlias}»` : 'scheda non ancora creata',
+      icon: '✚',
+      target: name,
+      alias: typedAlias,
+      isNew: true
+    })
   return items
 }
 
