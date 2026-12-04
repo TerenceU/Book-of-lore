@@ -12,6 +12,8 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - Scrivendo `[[` compare l'elenco delle schede da collegare; `[[Nome completo|Nome]]` mostra solo il nome abbreviato. Backspace subito dopo un collegamento lo riapre per modificarlo.
 - Pannello "Collegamenti": relazioni inverse e "Citato in" con la frase in cui la scheda è nominata.
 - Schede e cartelle si spostano trascinandole nell'elenco; i collegamenti restano validi.
+- Linea del tempo (Ctrl+L o ⏳): eventi, nascite e morti, fondazioni, ordinati per era e anno, con le durate. Il calendario del mondo (ere, mesi) si imposta da lì e sta in `.bookoflore/calendario.json`.
+- Le date si scrivono liberamente («Anno 1441, Era 4», «12 Gero 1441 Era 4», «1441 E4»); sotto il campo si vede come sono state capite, e l'età alla morte.
 - Tema pergamena, interfaccia che si adatta alle finestre strette.
 
 ## Tasti
@@ -19,6 +21,7 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 | Tasti | Azione |
 |---|---|
 | Ctrl+Spazio / Ctrl+Maiusc+F | cerca |
+| Ctrl+L | linea del tempo |
 | F6 / Maiusc+F6 | passa tra elenco, schede aperte, testo e campi |
 | Ctrl+T | dall'elenco al testo e ritorno |
 | Frecce | si muovono nell'elenco (destra/sinistra aprono e chiudono) e tra le schede aperte |
@@ -29,10 +32,9 @@ Il formato dei file è descritto in [docs/FORMATO.md](docs/FORMATO.md).
 
 ## Prossimi passi
 
-1. Linea del tempo degli eventi con calendario del mondo.
-2. Mappe di [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) incorporate,
+1. Mappe di [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) incorporate,
    con importazione del file `.map`.
-3. Stemmi con [Armoria](https://github.com/Azgaar/armoria).
+2. Stemmi con [Armoria](https://github.com/Azgaar/armoria).
 
 ## Sviluppo
 

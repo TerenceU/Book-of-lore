@@ -1039,3 +1039,239 @@ textarea:focus {
   outline-offset: -2px;
   background: rgba(232, 196, 92, 0.18);
 }
+
+/* ---------- linea del tempo ---------- */
+
+.timeline-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--edge);
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 0.15rem 0.7rem;
+  cursor: pointer;
+  background: rgba(255, 250, 235, 0.5);
+  user-select: none;
+}
+.toggle input {
+  accent-color: var(--gold);
+}
+.toggle.on {
+  background: var(--gold-pale);
+  border-color: var(--gold);
+}
+.timeline-filter {
+  flex: 1;
+  min-width: 10rem;
+}
+.empty-note {
+  color: var(--ink-soft);
+  font-style: italic;
+  margin: 2rem 0;
+}
+
+.era-band {
+  display: flex;
+  gap: 3px;
+  margin: 1rem 0 0.5rem;
+  overflow-x: auto;
+}
+.era-chip {
+  min-width: 3.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  background: linear-gradient(#e7cf8a, #d2b062);
+  border: 1px solid #a8852f;
+  text-align: left;
+  overflow: hidden;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+.era-chip:nth-child(even) {
+  background: linear-gradient(#dcc07a, #c49f50);
+}
+.era-chip.empty {
+  opacity: 0.55;
+}
+.era-chip b {
+  font-family: var(--display);
+}
+.era-chip span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.era-chip small {
+  color: var(--leather-3);
+}
+
+.era {
+  margin-top: 1.6rem;
+  scroll-margin-top: 1rem;
+}
+.era-title {
+  font-family: var(--display);
+  color: var(--leather-3);
+  font-size: 1.25rem;
+  border-bottom: 2px solid var(--gold);
+  padding-bottom: 0.2rem;
+  margin: 0 0 0.6rem;
+}
+.era-title small {
+  font-family: var(--serif);
+  font-size: 0.85rem;
+  color: var(--ink-faint);
+  font-weight: 400;
+}
+
+.events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+.event {
+  display: grid;
+  grid-template-columns: 8rem 1.4rem minmax(0, 1fr);
+  align-items: start;
+  position: relative;
+}
+.event::before {
+  /* la linea verticale */
+  content: '';
+  position: absolute;
+  left: calc(8rem + 0.7rem - 1px);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--edge);
+}
+.event-date {
+  text-align: right;
+  padding: 0.45rem 0.4rem 0 0;
+  font-weight: 600;
+  color: var(--leather-3);
+  font-variant-numeric: tabular-nums;
+}
+.event-dot {
+  width: 0.85rem;
+  height: 0.85rem;
+  margin: 0.65rem auto 0;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 2px solid var(--leather-3);
+  position: relative;
+  z-index: 1;
+}
+.event.is-end .event-dot {
+  background: var(--parchment);
+  border-style: dashed;
+}
+.event.t-personaggi .event-dot {
+  background: #b5683a;
+}
+.event.t-luoghi .event-dot {
+  background: #6f8a3d;
+}
+.event-card {
+  margin: 0.2rem 0 0.5rem 0.3rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: rgba(255, 248, 228, 0.6);
+}
+.event.is-end .event-card {
+  background: transparent;
+  border-style: dashed;
+}
+.event-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+.event-title {
+  font-weight: 600;
+}
+.event-span {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+.timeline-extra {
+  margin-top: 1.5rem;
+}
+.timeline-extra ul {
+  margin: 0.4rem 0 0.6rem;
+}
+
+@media (max-width: 700px) {
+  .event {
+    grid-template-columns: 5.5rem 1.2rem minmax(0, 1fr);
+  }
+  .event::before {
+    left: calc(5.5rem + 0.6rem - 1px);
+  }
+}
+
+/* ---------- calendario ---------- */
+
+.calendar-form h3 {
+  font-family: var(--display);
+  font-size: 1rem;
+  color: var(--leather-3);
+  margin: 1rem 0 0.4rem;
+}
+.cal-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 0.4rem;
+}
+.cal-table th {
+  text-align: left;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+  padding: 0 0.3rem;
+}
+.cal-table td {
+  padding: 0.15rem 0.3rem;
+}
+.cal-table input {
+  width: 100%;
+}
+.cal-table input.n {
+  width: 6rem;
+}
+.cal-default {
+  display: block;
+  margin-top: 0.6rem;
+}
+.cal-bulk {
+  display: flex;
+  gap: 0.4rem;
+}
+.cal-bulk input {
+  flex: 1;
+}
+
+.date-hint {
+  font-size: 0.8rem;
+  color: var(--ink-faint);
+  font-style: italic;
+}
+.date-hint.bad {
+  color: var(--missing);
+}

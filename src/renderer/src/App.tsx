@@ -5,6 +5,12 @@ import { Sidebar } from './ui/Sidebar'
 import { NoteView } from './ui/NoteView'
 import { useDialogs, Modal } from './ui/dialogs'
 import { SearchDialog } from './ui/SearchDialog'
+import { TimelineView, TIMELINE_TAB } from './ui/TimelineView'
+import { CalendarDialog } from './ui/CalendarDialog'
+import { loadCalendar } from './calendarStore'
+
+/** Schede che non sono file (es. la linea del tempo). */
+const isVirtual = (p: string): boolean => p.startsWith("::")
 import type { ImportReport } from '@shared/api'
 
 interface Tabs {
@@ -123,7 +129,7 @@ function Workspace(): React.JSX.Element {
   const [tabs, setTabs] = useState<Tabs>(() => {
     try {
       const t = JSON.parse(localStorage.getItem(tabsKey()) ?? '') as Tabs
-      const list = t.list.filter((p) => vault.notes.has(p))
+      const list = t.list.filter((p) => isVirtual(p) || vault.notes.has(p))
       return { list, active: t.active && list.includes(t.active) ? t.active : (list[0] ?? null) }
     } catch {
       return { list: [], active: null }
@@ -131,16 +137,20 @@ function Workspace(): React.JSX.Element {
   })
   const [sideOpen, setSideOpen] = useState(() => window.innerWidth > 900)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [calendarOpen, setCalendarOpen] = useState(false)
+  useEffect(() => {
+    void loadCalendar(vault.root)
+  }, [])
   useVault()
 
   useEffect(() => localStorage.setItem(tabsKey(), JSON.stringify(tabs)), [tabs])
 
   // schede spostate seguono il file; quelle eliminate si chiudono
-  const missing = tabs.list.filter((p) => !vault.notes.has(p))
+  const missing = tabs.list.filter((p) => !isVirtual(p) && !vault.notes.has(p))
   useEffect(() => {
     if (!missing.length) return
     setTabs((t) => {
-      const map = (p: string | null): string | null => (p ? (vault.currentPath(p) ?? null) : null)
+      const map = (p: string | null): string | null => (p ? (isVirtual(p) ? p : (vault.currentPath(p) ?? null)) : null)
       const list = [...new Set(t.list.map(map).filter((p): p is string => !!p))]
       const active = map(t.active)
       return { list, active: active && list.includes(active) ? active : (list[list.length - 1] ?? null) }
@@ -195,6 +205,7 @@ function Workspace(): React.JSX.Element {
       }
       if (!e.ctrlKey) return
       if (e.code === 'Space' || (e.shiftKey && (e.key === 'f' || e.key === 'F'))) setSearchOpen((o) => !o)
+      else if (e.key === 'l' || e.key === 'L') openPath(TIMELINE_TAB, true)
       else if (e.key === 'w' || e.key === 'W') {
         if (tabs.active) close(tabs.active)
       } else if (e.key === 'Tab' && tabs.list.length > 1) {
@@ -278,7 +289,7 @@ function Workspace(): React.JSX.Element {
                   onClick={() => setTabs({ ...tabs, active: p })}
                   onAuxClick={(e) => e.button === 1 && close(p)}
                 >
-                  {n?.type?.icon} {n?.title ?? baseName(p)}
+                  {p === TIMELINE_TAB ? "⏳ Linea del tempo" : <>{n?.type?.icon} {n?.title ?? baseName(p)}</>}
                 </button>
                 <button type="button" className="tab-close" tabIndex={-1} aria-label={`Chiudi ${n?.title ?? p}`} onClick={() => close(p)}>
                   ×
@@ -287,6 +298,15 @@ function Workspace(): React.JSX.Element {
             )
           })}
         </div>
+        <button
+          type="button"
+          className="icon-button"
+          title="Linea del tempo (Ctrl+L)"
+          aria-label="Linea del tempo"
+          onClick={() => openPath(TIMELINE_TAB, true)}
+        >
+          ⏳
+        </button>
         <button
           type="button"
           className="icon-button"
@@ -310,16 +330,19 @@ function Workspace(): React.JSX.Element {
         {sideOpen && <div className="side-backdrop" onClick={() => setSideOpen(false)} />}
         <Sidebar activePath={tabs.active} onOpen={openPath} onRenamed={renamed} />
         <main className="content">
-          {active ? (
+          {tabs.active === TIMELINE_TAB ? (
+            <TimelineView onOpen={openPath} onEditCalendar={() => setCalendarOpen(true)} />
+          ) : active ? (
             <NoteView key={active.path} note={active} onOpenLink={openLink} onOpenPath={openPath} onRenamed={renamed} />
           ) : (
             <div className="empty">
               <p>Scegli una scheda dall'elenco, oppure creane una nuova con il pulsante + accanto a un tipo.</p>
-              <p className="hint">Ctrl+Spazio cerca · F6 passa da una zona all'altra · Ctrl+T dall'elenco al testo · Ctrl+Tab cambia scheda · Ctrl+W la chiude</p>
+              <p className="hint">Ctrl+Spazio cerca · Ctrl+L linea del tempo · F6 passa da una zona all'altra · Ctrl+T dall'elenco al testo · Ctrl+Tab cambia scheda · Ctrl+W la chiude</p>
             </div>
           )}
         </main>
       </div>
+      {calendarOpen && <CalendarDialog onClose={() => setCalendarOpen(false)} />}
       {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} onOpen={openPath} />}
     </div>
   )

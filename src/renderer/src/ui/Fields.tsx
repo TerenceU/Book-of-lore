@@ -5,12 +5,20 @@ import { FieldDef, SYSTEM_KEYS, TypeDef, fieldsOf } from '@shared/schema'
 import { parseWikiLink } from '@shared/links'
 import { Frontmatter } from '@shared/note'
 import { vault } from '../store'
+import { useCalendar } from '../calendarStore'
+import { formatDate, parseDate, yearsBetween } from '@shared/calendar'
+import { DATE_PAIRS } from '@shared/timeline'
 
 interface Props {
   type?: TypeDef
   fm: Frontmatter
   onChange: (fm: Frontmatter) => void
   onOpenLink: (target: string, newTab: boolean) => void
+}
+
+interface Hint {
+  text: string
+  bad?: boolean
 }
 
 const asList = (v: unknown): string[] =>
@@ -21,6 +29,24 @@ export function Fields({ type, fm, onChange, onOpenLink }: Props): React.JSX.Ele
   const known = new Set([...defs.map((d) => d.key), ...SYSTEM_KEYS])
   const extra = Object.keys(fm).filter((k) => !known.has(k))
   const set = (key: string, v: unknown): void => onChange({ ...fm, [key]: v })
+  const cal = useCalendar()
+
+  /** Come è stata capita una data, ed età o durata per i campi di fine. */
+  const dateHint = (d: FieldDef): Hint | undefined => {
+    if (d.kind !== "date") return undefined
+    const raw = fm[d.key]
+    if (raw == null || raw === "") return undefined
+    const parsed = parseDate(raw, cal)
+    if (!parsed) return { text: "data non compresa: non comparirà nella linea del tempo", bad: true }
+    let text = parsed.ongoing ? "in corso" : formatDate(parsed, cal, { eraName: true })
+    const pair = type ? DATE_PAIRS[type.id] : undefined
+    if (pair && pair.end === d.key) {
+      const start = parseDate(fm[pair.start], cal)
+      const y = start && yearsBetween(start, parsed, cal)
+      if (y !== undefined && y !== null) text += type!.id === "personaggi" ? ` · età alla morte: ${y} anni` : ` · durata ${y} anni`
+    }
+    return { text }
+  }
 
   const [showAll, setShowAll] = useState(false)
   const filled = (d: FieldDef): boolean => {
@@ -35,7 +61,7 @@ export function Fields({ type, fm, onChange, onOpenLink }: Props): React.JSX.Ele
   return (
     <div className="fields">
       {visible.map((d) => (
-        <Field key={d.key} def={d} value={fm[d.key]} onChange={(v) => set(d.key, v)} onOpenLink={onOpenLink} />
+        <Field key={d.key} def={d} value={fm[d.key]} onChange={(v) => set(d.key, v)} onOpenLink={onOpenLink} hint={dateHint(d)} />
       ))}
       {extra.map((k) => (
         <Field
@@ -71,13 +97,15 @@ function Field({
   value,
   onChange,
   onOpenLink,
-  extra
+  extra,
+  hint
 }: {
   def: FieldDef
   value: unknown
   onChange: (v: unknown) => void
   onOpenLink: (target: string, newTab: boolean) => void
   extra?: boolean
+  hint?: Hint
 }): React.JSX.Element {
   const id = useId()
   const label = (
@@ -132,6 +160,7 @@ function Field({
             placeholder={def.kind === 'date' ? 'es. Anno 1441, Era 4' : undefined}
             onChange={(e) => onChange(e.target.value)}
           />
+          {hint && <span className={"date-hint" + (hint.bad ? " bad" : "")}>{hint.text}</span>}
           {def.options && (
             <datalist id={listId}>
               {def.options.map((o) => (
