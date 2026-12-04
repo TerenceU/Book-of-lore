@@ -14,7 +14,7 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - Schede e cartelle si spostano trascinandole nell'elenco; i collegamenti restano validi.
 - Linea del tempo (Ctrl+L o ⏳): eventi, nascite e morti, fondazioni, ordinati per era e anno, con le durate. Le date si correggono direttamente lì: clic sulla data, Invio salva nella scheda. Il calendario del mondo (ere, mesi) si imposta da lì e sta in `.bookoflore/calendario.json`.
 - Le date si scrivono liberamente («Anno 1441, Era 4», «12 Gero 1441 Era 4», «1441 E4»); sotto il campo si vede come sono state capite, e l'età alla morte.
-- Tema pergamena, interfaccia che si adatta alle finestre strette.
+- Aspetto da mappa antica: carta invecchiata, inchiostro seppia, rubriche in rosso, cornici a doppio filetto, rosa dei venti; caratteri IM Fell (Igino Marini, OFL) ed EB Garamond. Si adatta alle finestre strette.
 
 ## Tasti
 
