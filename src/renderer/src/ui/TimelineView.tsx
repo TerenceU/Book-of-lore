@@ -11,16 +11,17 @@ const toNum = (s: string): number | undefined => (s.trim() === '' || !Number.isF
 
 export const TIMELINE_TAB = '::linea-del-tempo'
 
-const SHOWN_KEY = 'bol-timeline-types'
+const HIDDEN_KEY = 'bol-timeline-hidden'
 
 export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolean) => void }): React.JSX.Element {
   const version = useVault()
   const cal = useCalendar()
-  const [shown, setShown] = useState<Set<string>>(() => {
+  // tipi nascosti (così un tipo che compare per la prima volta si vede subito)
+  const [hidden, setHidden] = useState<Set<string>>(() => {
     try {
-      return new Set(JSON.parse(localStorage.getItem(SHOWN_KEY) ?? '') as string[])
+      return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]') as string[])
     } catch {
-      return new Set(['eventi', 'personaggi', 'luoghi'])
+      return new Set()
     }
   })
   const [filter, setFilter] = useState('')
@@ -35,24 +36,31 @@ export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolea
   }, [flash, version])
 
   const toggle = (t: string): void =>
-    setShown((s) => {
+    setHidden((s) => {
       const n = new Set(s)
       if (n.has(t)) n.delete(t)
       else n.add(t)
-      localStorage.setItem(SHOWN_KEY, JSON.stringify([...n]))
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify([...n]))
       return n
     })
 
-  const timeline = useMemo(
+  const all = useMemo(
     () =>
       buildTimeline(
         [...vault.notes.values()].map((n) => ({ path: n.path, title: n.title, type: n.type?.id, fm: n.fm })),
-        cal,
-        shown
+        cal
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [version, cal, shown]
+    [version, cal]
   )
+  // filtri solo per i tipi che hanno almeno una data
+  const present = Object.keys(DATE_PAIRS).filter((t) => all.items.some((i) => i.type === t))
+  const visible = (t?: string): boolean => !hidden.has(t ?? '')
+  const timeline = {
+    items: all.items.filter((i) => visible(i.type)),
+    undated: all.undated.filter((u) => visible(u.type)),
+    unreadable: all.unreadable.filter((u) => visible(u.type))
+  }
   const f = fold(filter.trim())
   const items = f ? timeline.items.filter((i) => fold(i.title).includes(f)) : timeline.items
   const groups = groupByEra(items)
@@ -86,11 +94,11 @@ export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolea
           Linea del tempo
         </h1>
         <div className="timeline-controls">
-          {Object.keys(DATE_PAIRS).map((t) => {
+          {present.map((t) => {
             const def = TYPE_BY_ID.get(t)
             return (
-              <label key={t} className={'toggle' + (shown.has(t) ? ' on' : '')}>
-                <input type="checkbox" checked={shown.has(t)} onChange={() => toggle(t)} />
+              <label key={t} className={'toggle' + (visible(t) ? ' on' : '')}>
+                <input type="checkbox" checked={visible(t)} onChange={() => toggle(t)} />
                 {def?.icon} {def?.plural}
               </label>
             )

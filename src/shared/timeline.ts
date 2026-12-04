@@ -2,7 +2,7 @@
 
 import { Calendar, WorldDate, compareDates, parseDate, yearsBetween } from './calendar'
 import { Frontmatter } from './note'
-import { TYPE_BY_ID } from './schema'
+import { DATE_PAIRS, TYPE_BY_ID } from './schema'
 
 export interface TimelineSource {
   path: string
@@ -38,12 +38,8 @@ export interface Timeline {
   unreadable: { path: string; title: string; type?: string; field: string; raw: string }[]
 }
 
-/** Coppie inizio/fine per tipo di scheda. */
-export const DATE_PAIRS: Record<string, { start: string; end: string; startLabel: string; endLabel: string; single: string }> = {
-  eventi: { start: 'inizio', end: 'fine', startLabel: 'Inizio', endLabel: 'Fine', single: 'Evento' },
-  personaggi: { start: 'nascita', end: 'morte', startLabel: 'Nascita', endLabel: 'Morte', single: 'Nascita' },
-  luoghi: { start: 'fondazione', end: 'fine', startLabel: 'Fondazione', endLabel: 'Fine', single: 'Fondazione' }
-}
+/** Coppie inizio/fine per tipo di scheda: sono nello schema. */
+export { DATE_PAIRS }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
 

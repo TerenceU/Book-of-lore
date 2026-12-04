@@ -400,6 +400,58 @@ export const TYPES: TypeDef[] = [
   }
 ]
 
+export interface DatePair {
+  start: string
+  startLabel: string
+  end: string
+  endLabel: string
+  /** Etichetta della voce quando c'è solo l'inizio (di solito uguale a startLabel). */
+  single: string
+}
+
+const pair = (start: string, startLabel: string, end: string, endLabel: string, single = startLabel): DatePair => ({
+  start,
+  startLabel,
+  end,
+  endLabel,
+  single
+})
+
+/** Quando comincia e quando finisce una scheda, con le parole adatte a ogni tipo. */
+export const DATE_PAIRS: Record<string, DatePair> = {
+  capitoli: pair('inizio', 'Inizio', 'fine', 'Fine'),
+  personaggi: pair('nascita', 'Nascita', 'morte', 'Morte'),
+  luoghi: pair('fondazione', 'Fondazione', 'fine', 'Fine'),
+  razze: pair('origine', 'Origine', 'estinzione', 'Estinzione'),
+  lingue: pair('nascita', 'Nascita', 'scomparsa', 'Scomparsa'),
+  eventi: pair('inizio', 'Inizio', 'fine', 'Fine', 'Evento'),
+  organizzazioni: pair('fondazione', 'Fondazione', 'scioglimento', 'Scioglimento'),
+  politica: pair('fondazione', 'Fondazione', 'caduta', 'Caduta'),
+  religioni: pair('fondazione', 'Fondazione', 'scomparsa', 'Scomparsa'),
+  magia: pair('scoperta', 'Scoperta', 'scomparsa', 'Scomparsa'),
+  tecnologie: pair('invenzione', 'Invenzione', 'abbandono', 'Abbandono'),
+  professioni: pair('comparsa', 'Comparsa', 'scomparsa', 'Scomparsa'),
+  culture: pair('nascita', 'Nascita', 'scomparsa', 'Scomparsa'),
+  miti: pair('origine', 'Origine', 'oblio', 'Oblio'),
+  oggetti: pair('creazione', 'Creazione', 'distruzione', 'Distruzione'),
+  valute: pair('conio', 'Prima coniazione', 'ritiro', 'Ritiro'),
+  risorse: pair('scoperta', 'Scoperta', 'esaurimento', 'Esaurimento'),
+  abilita: pair('scoperta', 'Scoperta', 'perdita', 'Perdita'),
+  condizioni: pair('comparsa', 'Comparsa', 'scomparsa', 'Scomparsa'),
+  note: pair('data', 'Data', 'fine', 'Fine')
+}
+
+// ogni tipo ha i suoi due campi data, in cima al modulo (se non li ha già altrove)
+for (const t of TYPES) {
+  const d = DATE_PAIRS[t.id]
+  if (!d) continue
+  for (const [key, label] of [
+    [d.end, d.endLabel],
+    [d.start, d.startLabel]
+  ])
+    if (!t.fields.some((f) => f.key === key)) t.fields.unshift({ key, label, kind: 'date' })
+}
+
 export const TYPE_BY_ID = new Map(TYPES.map((t) => [t.id, t]))
 export const TYPE_BY_FOLDER = new Map(TYPES.map((t) => [t.folder.toLowerCase(), t]))
 

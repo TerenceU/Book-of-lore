@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildTimeline, groupByEra } from './timeline'
+import { DATE_PAIRS, buildTimeline, groupByEra } from './timeline'
+import { TYPES } from './schema'
 import { Calendar } from './calendar'
 
 const cal: Calendar = { ere: [{ numero: 4, nome: 'Era delle sottospecie', inizio: 0, fine: 4039 }], mesi: [] }
@@ -39,5 +40,25 @@ describe('linea del tempo', () => {
       [1, 1],
       [4, 2]
     ])
+  })
+})
+
+describe('date per tutti i tipi', () => {
+  it('le razze nascono e si estinguono', () => {
+    const t = buildTimeline(
+      [{ path: 'Razze/Elfi.md', title: 'Elfi', type: 'razze', fm: { origine: 'Anno 10 Era 4', estinzione: 'Anno 900 Era 4' } }],
+      cal
+    )
+    expect(t.items.map((i) => `${i.label} ${i.title}`)).toEqual(['Origine Elfi', 'Estinzione Elfi'])
+    expect(t.items[0].years).toBe(890)
+  })
+
+  it('ogni tipo ha i suoi due campi data nel modulo', () => {
+    for (const ty of TYPES) {
+      const p = DATE_PAIRS[ty.id]
+      expect(p, ty.id).toBeTruthy()
+      const keys = ty.fields.filter((f) => f.kind === 'date').map((f) => f.key)
+      expect(keys, ty.id).toEqual(expect.arrayContaining([p.start, p.end]))
+    }
   })
 })
