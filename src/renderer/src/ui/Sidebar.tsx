@@ -147,7 +147,7 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
     ]
     if (node.note || node.kind === 'note') items.push({ label: 'Apri in una nuova scheda', action: () => onOpen(node.note!.path, true) })
     if (!isTypeRoot) items.push({ label: 'Rinomina…', action: () => rename(node) })
-    items.push({ label: 'Mostra in Esplora risorse', action: () => window.lore.reveal(node.note?.path ?? node.path) })
+    items.push({ label: window.lore.platform === 'android' ? 'Apri in OneDrive' : 'Mostra in Esplora risorse', action: () => window.lore.reveal(node.note?.path ?? node.path) })
     if (!isTypeRoot) items.push({ separator: true, label: '' }, { label: 'Elimina…', danger: true, action: () => remove(node) })
     return items
   }

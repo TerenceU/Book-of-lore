@@ -22,6 +22,33 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - **Ultima build:** scheda [Actions](https://github.com/TerenceU/Book-of-lore/actions) → l'esecuzione più recente → *Artifacts* → `book-of-lore-windows`.
 - Gli exe non sono firmati: Windows può mostrare «PC protetto», si va avanti con *Ulteriori informazioni → Esegui comunque*.
 - Per pubblicare una versione: `git tag v0.2.0` e `git push origin v0.2.0`.
+- **Android:** stesso posto, file `Book-Of-Lore-….apk` (artifact `book-of-lore-android`). Si installa aprendolo dal telefono
+  (bisogna permettere l'installazione da quella app, es. Chrome o File).
+
+## Telefono e OneDrive
+
+Sul telefono i mondi stanno su **OneDrive**: si collega l'account Microsoft e si sceglie la cartella del mondo.
+Sul PC basta tenere la stessa cartella dentro OneDrive: Windows la sincronizza da solo, l'app per PC la usa come
+una cartella qualsiasi. Il telefono chiede a OneDrive le novità ogni 20 secondi e quando torna in primo piano.
+
+- Senza rete il telefono apre l'ultima copia scaricata; i salvataggi però hanno bisogno della rete.
+- Se la stessa scheda viene cambiata sul PC e sul telefono insieme, la versione del telefono finisce in
+  «Nome (conflitto telefono).md»: niente va perso.
+- Eliminare dal telefono manda nel cestino di OneDrive (si recupera dal sito).
+
+Preparazione (una volta sola):
+
+1. **App Microsoft** — [portale Azure](https://portal.azure.com) → *Registrazioni app* → *Nuova registrazione*:
+   nome `Book Of Lore`; account «in qualsiasi directory organizzativa e account Microsoft personali»;
+   URI di reindirizzamento, piattaforma «Client pubblico/nativo (dispositivi mobili e desktop)»:
+   `io.github.terenceu.bookoflore://auth`. Poi *Autorizzazioni API* → Microsoft Graph → delegate:
+   `Files.ReadWrite`, `User.Read`, `offline_access`. L'«ID applicazione (client)» va in
+   `src/renderer/src/mobile/config.ts` (oppure nella variabile `ONEDRIVE_CLIENT_ID` delle Actions).
+2. **Firma dell'APK** (facoltativa ma consigliata: senza, ogni aggiornamento chiede di disinstallare) —
+   GitHub → *Settings → Secrets and variables → Actions*: secret `ANDROID_KEYSTORE_BASE64` e
+   `ANDROID_KEYSTORE_PASSWORD`. La chiave non va mai nel repo.
+
+Sviluppo dell'app Android: `npm run build:mobile` prepara `android/`, poi si apre con Android Studio.
 
 ## Tasti
 

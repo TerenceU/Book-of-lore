@@ -27,6 +27,10 @@ export interface ImportReport {
 }
 
 export interface LoreApi {
+  /** Dove gira l'app: sul PC (file locali) o sul telefono (file su OneDrive). */
+  platform?: 'desktop' | 'android'
+  /** Scollega l'account (solo telefono). */
+  logout?(): Promise<void>
   /** Cartella aperta all'avvio (l'ultima usata), se esiste ancora. */
   current(): Promise<string | null>
   /** Sceglie una cartella con la finestra di sistema e la apre. */

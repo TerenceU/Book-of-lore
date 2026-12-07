@@ -43,6 +43,7 @@ function Welcome(): React.JSX.Element {
   const dialogs = useDialogs()
   const [recent, setRecent] = useState<string[]>([])
   const [report, setReport] = useState<ImportReport | null>(null)
+  const mobile = window.lore.platform === 'android'
   useEffect(() => {
     window.lore.recent().then(setRecent)
   }, [])
@@ -60,27 +61,52 @@ function Welcome(): React.JSX.Element {
         <h1>Book Of Lore</h1>
         <p className="welcome-sub">Il libro dei tuoi mondi</p>
         <div className="welcome-actions">
-          <button type="button" className="primary" onClick={async () => open(await window.lore.choose())}>
-            Apri la cartella di un mondo…
-          </button>
           <button
             type="button"
+            className="primary"
             onClick={async () => {
               try {
-                const r = await window.lore.importFa()
-                if (r) setReport(r)
+                await open(await window.lore.choose())
               } catch (e) {
-                dialogs.toast((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+                dialogs.toast((e as Error).message)
               }
             }}
           >
-            Importa da Fantasia Archive…
+            {mobile ? 'Scegli il mondo su OneDrive…' : 'Apri la cartella di un mondo…'}
           </button>
+          {!mobile && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const r = await window.lore.importFa()
+                  if (r) setReport(r)
+                } catch (e) {
+                  dialogs.toast((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+                }
+              }}
+            >
+              Importa da Fantasia Archive…
+            </button>
+          )}
         </div>
         <p className="welcome-hint">
-          Un mondo è una normale cartella di file Markdown: puoi aprirla anche con Obsidian. Per crearne uno nuovo scegli una
-          cartella vuota.
+          {mobile
+            ? "I mondi stanno su OneDrive: sul PC basta tenere la cartella del mondo dentro OneDrive e resta tutto allineato."
+            : 'Un mondo è una normale cartella di file Markdown: puoi aprirla anche con Obsidian. Per crearne uno nuovo scegli una cartella vuota.'}
         </p>
+        {window.lore.logout && (
+          <button
+            type="button"
+            className="link-button"
+            onClick={async () => {
+              await window.lore.logout!()
+              dialogs.toast('Account Microsoft scollegato')
+            }}
+          >
+            Scollega l'account Microsoft
+          </button>
+        )}
         {recent.length > 0 && (
           <>
             <h2>Aperti di recente</h2>

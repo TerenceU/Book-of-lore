@@ -1523,3 +1523,66 @@ input[type='checkbox'] {
 .date-hint.bad {
   color: var(--red);
 }
+
+/* ---------- telefono ---------- */
+
+.mobile body {
+  font-size: 16px;
+}
+.mobile .topbar {
+  padding-top: calc(0.35rem + env(safe-area-inset-top));
+}
+.mobile .content {
+  margin-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+/* niente mouse: il + accanto ai tipi sempre visibile, righe più alte da toccare */
+.mobile .tree-add {
+  visibility: visible;
+}
+.mobile .tree-row {
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+.mobile .tab-close {
+  opacity: 0.8;
+  padding: 0 0.8em;
+}
+
+/* scelta della cartella su OneDrive */
+.picker-path {
+  font-size: 0.95rem;
+  margin-bottom: 0.6rem;
+}
+.picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+.picker-list li {
+  border-bottom: 1px solid var(--line);
+}
+.picker-list button {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  border-radius: 0;
+  padding: 0.55rem 0.4rem;
+}
+.picker-list button:hover {
+  background: var(--page-2);
+}
+.picker-list small {
+  color: var(--ink-faint);
+}
+.picker-new {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+.picker-new input {
+  flex: 1;
+}
