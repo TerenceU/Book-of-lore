@@ -26,3 +26,28 @@ export function decide(info: UpdateInfo, mine: { version: string; nativeLevel: n
   if (!newer(info.version, mine.version)) return 'none'
   return info.nativeLevel > mine.nativeLevel ? 'apk' : 'web'
 }
+
+/** Release come la dà l'API di GitHub (solo i campi che servono). */
+export interface Release {
+  tag_name: string
+  body?: string | null
+  assets?: { name: string; browser_download_url: string }[]
+}
+
+/**
+ * Legge l'aggiornamento direttamente dalla Release: versione dal tag, file dagli allegati,
+ * livello nativo dal commento "<!-- nativeLevel:N -->" nel testo. Così basta l'API di GitHub
+ * (che accetta richieste da qualunque pagina) senza scaricare update.json da github.com.
+ */
+export function fromRelease(rel: Release): UpdateInfo | null {
+  const level = /nativeLevel:\s*(\d+)/.exec(rel.body ?? '')
+  const web = rel.assets?.find((a) => a.name.endsWith('-interfaccia.zip'))
+  const apk = rel.assets?.find((a) => a.name.endsWith('.apk'))
+  if (!level || !web || !apk) return null
+  return {
+    version: rel.tag_name.replace(/^v/, ''),
+    nativeLevel: Number(level[1]),
+    web: web.browser_download_url,
+    apk: apk.browser_download_url
+  }
+}

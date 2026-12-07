@@ -1,7 +1,18 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { LoreApi, VaultEvent } from '../shared/api'
+import type { LoreApi, UpdateState, VaultEvent } from '../shared/api'
 
 const api: LoreApi = {
+  platform: 'desktop',
+  updates: {
+    status: () => ipcRenderer.invoke('update:status'),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
+    onStatus: (cb) => {
+      const fn = (_: unknown, s: UpdateState): void => cb(s)
+      ipcRenderer.on('update:status', fn)
+      return () => ipcRenderer.removeListener('update:status', fn)
+    }
+  },
   current: () => ipcRenderer.invoke('vault:current'),
   choose: () => ipcRenderer.invoke('vault:choose'),
   open: (root) => ipcRenderer.invoke('vault:open', root),

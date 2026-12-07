@@ -26,9 +26,33 @@ export interface ImportReport {
   counts: Record<string, number>
 }
 
+/** A che punto sono gli aggiornamenti dell'app. */
+export type UpdateState =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'none' }
+  | { state: 'downloading'; version?: string; percent?: number }
+  /** Scaricato: si usa riavviando (o da solo alla prossima apertura). */
+  | { state: 'ready'; version: string }
+  /** Telefono: serve installare un APK nuovo. */
+  | { state: 'apk'; version: string }
+  | { state: 'error'; message: string }
+  /** Questa copia non si aggiorna da sola (portatile, sviluppo). */
+  | { state: 'manual'; message: string }
+
+export interface Updates {
+  status(): Promise<UpdateState>
+  /** Cerca subito un aggiornamento (e lo scarica, se c'è). */
+  check(): Promise<UpdateState>
+  /** Riavvia con l'aggiornamento scaricato, o apre il download dell'APK. */
+  install(): Promise<void>
+  onStatus(cb: (s: UpdateState) => void): () => void
+}
+
 export interface LoreApi {
   /** Dove gira l'app: sul PC (file locali) o sul telefono (file su OneDrive). */
   platform?: 'desktop' | 'android'
+  updates?: Updates
   /** Scollega l'account (solo telefono). */
   logout?(): Promise<void>
   /** Cartella aperta all'avvio (l'ultima usata), se esiste ancora. */

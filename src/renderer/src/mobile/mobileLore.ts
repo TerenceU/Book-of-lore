@@ -7,6 +7,7 @@ import { graphFetch, isLoggedIn, login, logout } from './auth'
 import { OneDriveVault } from './onedriveVault'
 import { idbCache } from './idb'
 import { pickFolder } from './FolderPicker'
+import { mobileUpdates } from './updates'
 
 const CURRENT = 'bol-current'
 const RECENT = 'bol-recent'
@@ -55,6 +56,7 @@ void CapApp.addListener('resume', () => {
 
 export const mobileLore: LoreApi = {
   platform: 'android',
+  updates: mobileUpdates,
 
   async current() {
     if (!(await isLoggedIn())) return null
