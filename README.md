@@ -77,9 +77,27 @@ Il formato dei file è descritto in [docs/FORMATO.md](docs/FORMATO.md).
 
 ## Prossimi passi
 
-1. Mappe di [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) incorporate,
+Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Release e prova dell'utente.
+
+**Scrittura del libro** (Book Of Lore come posto principale dove si scrive):
+
+4. **Modalità manoscritto.** Albero Atti → Capitoli → Scene con il conteggio delle parole per ramo e lo stato
+   (bozza, rivista, finita). Pagina di scrittura a colonna centrale, carattere da macchina da scrivere o serif,
+   zoom, schermo intero. Barra in basso: parole e caratteri della scena, timer di scrittura (tipo pomodoro),
+   obiettivo di parole del giorno con barra, fuocherello dei giorni di fila. Dati in `.bookoflore/scrittura.json`.
+5. **DOCX dentro e fuori.** Importare un `.docx` (capitoli dai titoli) e salvarlo di nuovo in `.docx`
+   tenendo stili base: titoli, grassetto, corsivo, elenchi, interruzioni di pagina. Il vecchio `.doc` solo in lettura
+   e solo se c'è LibreOffice sul PC (lo converte lui).
+6. **PDF stile Word.** Esportazione del libro o di una parte: pagina A4 o A5, margini, numeri di pagina,
+   capitoli su pagina nuova, frontespizio.
+7. **Esportazione automatica e versioni.** Mentre si scrive, il `.docx` (e se si vuole il PDF) si riscrive da solo
+   in una cartella scelta. Cronologia delle versioni della scena: vedere, confrontare, tornare indietro.
+
+**Mondo:**
+
+8. Mappe di [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) incorporate,
    con importazione del file `.map`.
-2. Stemmi con [Armoria](https://github.com/Azgaar/armoria).
+9. Stemmi con [Armoria](https://github.com/Azgaar/armoria).
 
 ## Sviluppo
 
