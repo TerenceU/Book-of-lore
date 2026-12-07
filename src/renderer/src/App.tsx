@@ -379,7 +379,11 @@ function Workspace(): React.JSX.Element {
           ) : (
             <div className="empty">
               <p>Scegli una scheda dall'elenco, oppure creane una nuova con il pulsante + accanto a un tipo.</p>
-              <p className="hint">Ctrl+Spazio cerca · Ctrl+L linea del tempo · F6 passa da una zona all'altra · Ctrl+T dall'elenco al testo · Ctrl+Tab cambia scheda · Ctrl+W la chiude</p>
+              {window.lore.platform === 'android' ? (
+                <p className="hint">🔍 cerca · ⏳ linea del tempo · ☰ apre l'elenco delle schede</p>
+              ) : (
+                <p className="hint">Ctrl+Spazio cerca · Ctrl+L linea del tempo · F6 passa da una zona all'altra · Ctrl+T dall'elenco al testo · Ctrl+Tab cambia scheda · Ctrl+W la chiude</p>
+              )}
             </div>
           )}
         </main>

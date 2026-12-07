@@ -19,11 +19,11 @@ describe('aggiornamenti Android', () => {
       body: 'Note\n<!-- nativeLevel:2 -->',
       assets: [
         { name: 'Book-Of-Lore-0.1.12.apk', browser_download_url: 'A' },
-        { name: 'Book-Of-Lore-0.1.12-interfaccia.zip', browser_download_url: 'W' },
+        { name: 'Book-Of-Lore-0.1.12-interfaccia.zip', browser_download_url: 'W', digest: 'sha256:' + 'AB'.repeat(32) },
         { name: 'latest.yml', browser_download_url: 'L' }
       ]
     }
-    expect(fromRelease(rel)).toEqual({ version: '0.1.12', nativeLevel: 2, web: 'W', apk: 'A' })
+    expect(fromRelease(rel)).toEqual({ version: '0.1.12', nativeLevel: 2, web: 'W', apk: 'A', checksum: 'ab'.repeat(32) })
     expect(fromRelease({ ...rel, body: 'senza livello' })).toBeNull()
   })
 })

@@ -7,6 +7,8 @@ export interface UpdateInfo {
   nativeLevel: number
   web: string
   apk: string
+  /** SHA-256 (esadecimale) dello zip: il plugin di aggiornamento rifiuta di scaricare senza. */
+  checksum?: string
 }
 
 /** Confronto tra versioni "1.2.3". */
@@ -31,7 +33,7 @@ export function decide(info: UpdateInfo, mine: { version: string; nativeLevel: n
 export interface Release {
   tag_name: string
   body?: string | null
-  assets?: { name: string; browser_download_url: string }[]
+  assets?: { name: string; browser_download_url: string; digest?: string | null }[]
 }
 
 /**
@@ -48,6 +50,8 @@ export function fromRelease(rel: Release): UpdateInfo | null {
     version: rel.tag_name.replace(/^v/, ''),
     nativeLevel: Number(level[1]),
     web: web.browser_download_url,
-    apk: apk.browser_download_url
+    apk: apk.browser_download_url,
+    // GitHub calcola da sé l'impronta di ogni allegato ("sha256:…")
+    checksum: /^sha256:([0-9a-f]{64})$/i.exec(web.digest ?? '')?.[1]?.toLowerCase()
   }
 }

@@ -47,8 +47,9 @@ async function check(): Promise<UpdateState> {
       pending = { kind: 'apk', url: info.apk }
       set({ state: 'apk', version: info.version })
     } else {
+      if (!info.checksum) throw new Error("La Release non dà l'impronta SHA-256 dello zip")
       set({ state: 'downloading', version: info.version })
-      const bundle = await CapacitorUpdater.download({ url: info.web, version: info.version })
+      const bundle = await CapacitorUpdater.download({ url: info.web, version: info.version, checksum: info.checksum })
       // se non si riavvia subito, si usa alla prossima apertura
       await CapacitorUpdater.next({ id: bundle.id })
       pending = { kind: 'web', id: bundle.id }
