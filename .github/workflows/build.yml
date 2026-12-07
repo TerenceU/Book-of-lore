@@ -1,0 +1,56 @@
+# Crea gli .exe per Windows.
+# - A ogni push su main e a mano (Actions → Build → Run workflow): gli .exe restano scaricabili
+#   per 30 giorni nella pagina dell'esecuzione, sotto "Artifacts".
+# - Con un tag "v…" (es. v0.2.0): in più crea una Release con gli .exe allegati.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Dipendenze
+        run: npm ci
+
+      - name: Test e controllo dei tipi
+        run: |
+          npm test
+          npm run typecheck
+
+      - name: Versione dal tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+
+      - name: Crea gli exe
+        run: npm run dist
+
+      - name: Exe scaricabili dall'esecuzione
+        uses: actions/upload-artifact@v4
+        with:
+          name: book-of-lore-windows
+          path: |
+            dist/*.exe
+          retention-days: 30
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.exe
+          generate_release_notes: true

@@ -1,0 +1,25 @@
+# Pacchetto Windows: installer (setup) e versione portatile (un solo .exe, niente installazione).
+appId: io.github.terenceu.bookoflore
+productName: Book Of Lore
+copyright: Copyright © 2026 Terence Usai
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+asarUnpack: []
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Book-Of-Lore-Setup-${version}.${ext}
+  shortcutName: Book Of Lore
+portable:
+  artifactName: Book-Of-Lore-${version}-portatile.${ext}
+publish: null

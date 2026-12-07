@@ -16,6 +16,13 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - Le date si scrivono liberamente («Anno 1441, Era 4», «12 Gero 1441 Era 4», «1441 E4»); sotto il campo si vede come sono state capite, e l'età alla morte.
 - Aspetto da libro rilegato: cornice in cuoio scuro, schede come pagine avorio; caratteri Cormorant Garamond ed EB Garamond (OFL). Si adatta alle finestre strette.
 
+## Scaricare
+
+- **Versioni pubblicate:** pagina [Releases](https://github.com/TerenceU/Book-of-lore/releases): `Book-Of-Lore-Setup-….exe` (installa) o `Book-Of-Lore-…-portatile.exe` (si avvia e basta).
+- **Ultima build:** scheda [Actions](https://github.com/TerenceU/Book-of-lore/actions) → l'esecuzione più recente → *Artifacts* → `book-of-lore-windows`.
+- Gli exe non sono firmati: Windows può mostrare «PC protetto», si va avanti con *Ulteriori informazioni → Esegui comunque*.
+- Per pubblicare una versione: `git tag v0.2.0` e `git push origin v0.2.0`.
+
 ## Tasti
 
 | Tasti | Azione |
