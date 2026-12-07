@@ -14,8 +14,8 @@ android {
         applicationId "io.github.terenceu.bookoflore"
         minSdkVersion rootProject.ext.minSdkVersion
         // dalla Action di GitHub: numero dell'esecuzione e versione del tag
-        versionCode (System.getenv("APP_VERSION_CODE") ?: "1").toInteger()
-        versionName System.getenv("APP_VERSION_NAME") ?: "0.1.0"
+        versionCode = Integer.parseInt(System.getenv("APP_VERSION_CODE") ?: "1")
+        versionName = System.getenv("APP_VERSION_NAME") ?: "0.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -42,7 +42,7 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig keystorePath ? signingConfigs.release : signingConfigs.debug
+            signingConfig = signingConfigs.getByName(keystorePath ? "release" : "debug")
         }
     }
 }
