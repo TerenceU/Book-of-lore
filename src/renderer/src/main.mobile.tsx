@@ -11,6 +11,7 @@ import '@fontsource/eb-garamond/700.css'
 import './styles.css'
 import { mobileLore } from './mobile/mobileLore'
 import { FolderPickerHost } from './mobile/FolderPicker'
+import { UpdateChecker } from './mobile/UpdateChecker'
 import { App } from './App'
 import { DialogProvider } from './ui/dialogs'
 
@@ -23,6 +24,7 @@ createRoot(document.getElementById('root')!).render(
     <DialogProvider>
       <App />
       <FolderPickerHost />
+      <UpdateChecker />
     </DialogProvider>
   </StrictMode>
 )

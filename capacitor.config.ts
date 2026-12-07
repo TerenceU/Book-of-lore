@@ -11,7 +11,9 @@ const config: CapacitorConfig = {
   },
   plugins: {
     // le richieste a Microsoft passano dal lato nativo: niente blocchi CORS sul login
-    CapacitorHttp: { enabled: true }
+    CapacitorHttp: { enabled: true },
+    // aggiornamenti dell'interfaccia gestiti da noi (src/renderer/src/mobile/updates.ts), dalle Release di GitHub
+    CapacitorUpdater: { autoUpdate: false }
   }
 }
 

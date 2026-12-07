@@ -24,4 +24,7 @@ nsis:
   shortcutName: Book Of Lore
 portable:
   artifactName: Book-Of-Lore-${version}-portatile.${ext}
-publish: null
+publish:
+  provider: github
+  owner: TerenceU
+  repo: Book-of-lore

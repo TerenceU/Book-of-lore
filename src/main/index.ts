@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, shell } from 'electron'
 import path from 'node:path'
 import { registerVault } from './vault'
 import { loadConfig, saveConfig } from './config'
+import { startAutoUpdate } from './updater'
 
 let win: BrowserWindow | null = null
 
@@ -55,6 +56,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   registerVault(() => win!)
   createWindow()
+  startAutoUpdate()
 })
 
 app.on('window-all-closed', () => app.quit())

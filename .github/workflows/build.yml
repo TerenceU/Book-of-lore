@@ -17,9 +17,9 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -52,7 +52,11 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.exe
+          # latest.yml e .blockmap servono all'aggiornamento automatico della versione installata
+          files: |
+            dist/*.exe
+            dist/latest.yml
+            dist/*.blockmap
           generate_release_notes: true
 
   # App Android (Capacitor) con i mondi su OneDrive.
@@ -61,20 +65,24 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
       - name: Dipendenze
         run: npm ci
+
+      - name: Versione dal tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
 
       - name: Interfaccia per il telefono
         env:
@@ -97,7 +105,13 @@ jobs:
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export APP_VERSION_NAME="${GITHUB_REF_NAME#v}"; fi
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          # in caso di errore, il motivo finisce anche nelle annotazioni dell'esecuzione
+          if ! ./gradlew assembleRelease --no-daemon --stacktrace > "$RUNNER_TEMP/gradle.log" 2>&1; then
+            tail -80 "$RUNNER_TEMP/gradle.log"
+            msg=$(grep -A12 "What went wrong" "$RUNNER_TEMP/gradle.log" | head -14 | tr '\n' ' ' | cut -c1-900)
+            echo "::error title=Gradle::${msg:-$(tail -5 "$RUNNER_TEMP/gradle.log" | tr '\n' ' ')}"
+            exit 1
+          fi
           mkdir -p ../dist
           cp app/build/outputs/apk/release/app-release.apk "../dist/Book-Of-Lore-${APP_VERSION_NAME:-dev}.apk"
 
@@ -108,8 +122,28 @@ jobs:
           path: dist/*.apk
           retention-days: 30
 
+      # aggiornamento dell'app già installata: interfaccia in zip + update.json (letto da mobile/updates.ts)
+      - name: Pacchetto di aggiornamento
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          (cd out/mobile && zip -qr "../../dist/Book-Of-Lore-$V-interfaccia.zip" .)
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          node -e "
+            const p = require('./package.json');
+            console.log(JSON.stringify({
+              version: p.version,
+              nativeLevel: p.bookOfLore.nativeLevel,
+              web: '$BASE/Book-Of-Lore-$V-interfaccia.zip',
+              apk: '$BASE/Book-Of-Lore-$V.apk'
+            }, null, 2))" > dist/update.json
+          cat dist/update.json
+
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.apk
+          files: |
+            dist/*.apk
+            dist/*.zip
+            dist/update.json
