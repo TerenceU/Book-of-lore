@@ -21,13 +21,14 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - **Versioni pubblicate:** pagina [Releases](https://github.com/TerenceU/Book-of-lore/releases): `Book-Of-Lore-Setup-….exe` (installa) o `Book-Of-Lore-…-portatile.exe` (si avvia e basta).
 - **Ultima build:** scheda [Actions](https://github.com/TerenceU/Book-of-lore/actions) → l'esecuzione più recente → *Artifacts* → `book-of-lore-windows`.
 - Gli exe non sono firmati: Windows può mostrare «PC protetto», si va avanti con *Ulteriori informazioni → Esegui comunque*.
-- Per pubblicare una versione: `git tag v0.2.0` e `git push origin v0.2.0`.
+- **Versioni:** ogni push su `main` pubblica da sola una Release nuova (es. `0.1.27`: l'ultimo numero è quello dell'esecuzione).
+  Per un salto grosso cambiare `version` in `package.json` (es. `0.2.0`).
 - **Android:** stesso posto, file `Book-Of-Lore-….apk` (artifact `book-of-lore-android`). Si installa aprendolo dal telefono
   (bisogna permettere l'installazione da quella app, es. Chrome o File).
 
 ### Aggiornamenti automatici
 
-Partono solo dalle versioni pubblicate con un tag `vX.Y.Z`.
+Partono dalle Release, cioè da ogni push su `main` che passa i test.
 
 - **PC (exe installato):** controlla all'avvio e ogni 6 ore, scarica da solo e installa alla chiusura. Il portatile no.
 - **Telefono:** se cambia solo l'interfaccia la scarica da solo e la usa al riavvio successivo.

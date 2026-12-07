@@ -1,17 +1,19 @@
-# Crea gli .exe per Windows e l'APK per Android.
-# - A ogni push su main e a mano (Actions → Build → Run workflow): gli .exe restano scaricabili
-#   per 30 giorni nella pagina dell'esecuzione, sotto "Artifacts".
-# - Con un tag "v…" (es. v0.2.0): in più crea una Release con gli .exe allegati.
+# Crea gli .exe per Windows e l'APK per Android e li pubblica in una Release.
+# Versione: major.minor da package.json + numero dell'esecuzione (es. 0.1.27), sempre crescente.
+# Per un salto grosso basta cambiare "version" in package.json (es. 0.2.0 → 0.2.N).
+# Ogni push su main (o Actions → Build → Run workflow) = nuova Release = aggiornamento su PC e telefono.
 name: Build
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  RUN: ${{ github.run_number }}
 
 jobs:
   windows:
@@ -32,36 +34,28 @@ jobs:
           npm test
           npm run typecheck
 
-      - name: Versione dal tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Versione
         shell: bash
-        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+        run: |
+          V=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')").$RUN
+          npm version --no-git-tag-version --allow-same-version "$V"
+          echo "V=$V" >> "$GITHUB_ENV"
 
       - name: Crea gli exe
         run: npm run dist
 
+      # latest.yml e .blockmap servono all'aggiornamento automatico della versione installata
       - name: Exe scaricabili dall'esecuzione
         uses: actions/upload-artifact@v4
         with:
           name: book-of-lore-windows
           path: |
             dist/*.exe
-          retention-days: 30
-
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          # latest.yml e .blockmap servono all'aggiornamento automatico della versione installata
-          files: |
-            dist/*.exe
             dist/latest.yml
             dist/*.blockmap
-          generate_release_notes: true
+          retention-days: 30
 
   # App Android (Capacitor) con i mondi su OneDrive.
-  # Secret facoltativi: ANDROID_KEYSTORE_BASE64 e ANDROID_KEYSTORE_PASSWORD (firma fissa, per
-  # aggiornare l'app senza disinstallarla). Variabile facoltativa: ONEDRIVE_CLIENT_ID.
   android:
     runs-on: ubuntu-latest
     # secret della chiave e ONEDRIVE_CLIENT_ID stanno nell'environment "Base" del repo
@@ -85,9 +79,11 @@ jobs:
       - name: Dipendenze
         run: npm ci
 
-      - name: Versione dal tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+      - name: Versione
+        run: |
+          V=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')").$RUN
+          npm version --no-git-tag-version --allow-same-version "$V"
+          echo "V=$V" >> "$GITHUB_ENV"
 
       - name: Interfaccia per il telefono
         env:
@@ -104,9 +100,9 @@ jobs:
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_CODE: ${{ env.RUN }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export APP_VERSION_NAME="${GITHUB_REF_NAME#v}"; fi
+          export APP_VERSION_NAME="$V"
           chmod +x gradlew
           # in caso di errore, il motivo finisce anche nelle annotazioni dell'esecuzione
           if ! ./gradlew assembleRelease --no-daemon --stacktrace > "$RUNNER_TEMP/gradle.log" 2>&1; then
@@ -116,22 +112,13 @@ jobs:
             exit 1
           fi
           mkdir -p ../dist
-          cp app/build/outputs/apk/release/app-release.apk "../dist/Book-Of-Lore-${APP_VERSION_NAME:-dev}.apk"
-
-      - name: APK scaricabile dall'esecuzione
-        uses: actions/upload-artifact@v4
-        with:
-          name: book-of-lore-android
-          path: dist/*.apk
-          retention-days: 30
+          cp app/build/outputs/apk/release/app-release.apk "../dist/Book-Of-Lore-$V.apk"
 
       # aggiornamento dell'app già installata: interfaccia in zip + update.json (letto da mobile/updates.ts)
       - name: Pacchetto di aggiornamento
-        if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          V="${GITHUB_REF_NAME#v}"
           (cd out/mobile && zip -qr "../../dist/Book-Of-Lore-$V-interfaccia.zip" .)
-          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/v$V"
           node -e "
             const p = require('./package.json');
             console.log(JSON.stringify({
@@ -142,11 +129,37 @@ jobs:
             }, null, 2))" > dist/update.json
           cat dist/update.json
 
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+      - name: APK scaricabile dall'esecuzione
+        uses: actions/upload-artifact@v4
         with:
-          files: |
+          name: book-of-lore-android
+          path: |
             dist/*.apk
             dist/*.zip
             dist/update.json
+          retention-days: 30
+
+  # Una sola Release con tutto, solo se PC e telefono sono andati bene.
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Versione
+        run: |
+          ls -la dist
+          V=$(node -p "require('./dist/update.json').version")
+          echo "V=$V" >> "$GITHUB_ENV"
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.V }}
+          name: Book Of Lore ${{ env.V }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          files: dist/*
