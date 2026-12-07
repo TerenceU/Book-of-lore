@@ -25,6 +25,16 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - **Android:** stesso posto, file `Book-Of-Lore-….apk` (artifact `book-of-lore-android`). Si installa aprendolo dal telefono
   (bisogna permettere l'installazione da quella app, es. Chrome o File).
 
+### Aggiornamenti automatici
+
+Partono solo dalle versioni pubblicate con un tag `vX.Y.Z`.
+
+- **PC (exe installato):** controlla all'avvio e ogni 6 ore, scarica da solo e installa alla chiusura. Il portatile no.
+- **Telefono:** se cambia solo l'interfaccia la scarica da solo e la usa al riavvio successivo.
+  Se serve un APK nuovo chiede e apre il download.
+- Quando cambia la parte nativa (cartella `android/` o plugin Capacitor) alzare `bookOfLore.nativeLevel` in `package.json`:
+  così il telefono sa che deve installare l'APK nuovo.
+
 ## Telefono e OneDrive
 
 Sul telefono i mondi stanno su **OneDrive**: si collega l'account Microsoft e si sceglie la cartella del mondo.
