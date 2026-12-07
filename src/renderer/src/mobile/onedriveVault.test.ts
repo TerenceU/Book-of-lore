@@ -28,6 +28,8 @@ class FakeDrive {
     this.changes.push(id)
   }
 
+  private selecting = false
+
   private item(id: string): DriveItem {
     const it = this.items.get(id)!
     return {
@@ -39,7 +41,8 @@ class FakeDrive {
       folder: it.folder,
       file: it.file,
       parentReference: it.parent ? { id: it.parent } : undefined,
-      '@microsoft.graph.downloadUrl': it.file ? `dl:${id}` : undefined
+      // come OneDrive personale: con $select il link di download sparisce
+      '@microsoft.graph.downloadUrl': it.file && !this.selecting ? `dl:${id}` : undefined
     }
   }
 
@@ -60,6 +63,7 @@ class FakeDrive {
   graph = async (path: string, init: RequestInit = {}): Promise<Response> => {
     const method = init.method ?? 'GET'
     const url = path.replace(/^https:\/\/graph\.microsoft\.com\/v1\.0/, '')
+    this.selecting = url.includes('$select=')
     let m: RegExpExecArray | null
     if (url === '/me/drive/root:/Mondi/Prova') return this.json(this.item(this.byPath('root', 'Mondi/Prova')!))
     if ((m = /^\/me\/drive\/items\/(\w+)\/delta\?token=latest$/.exec(url))) return this.json({ value: [], '@odata.deltaLink': `delta:${this.changes.length}:${this.deleted.length}` })
@@ -71,7 +75,7 @@ class FakeDrive {
     }
     if ((m = /^\/me\/drive\/items\/(\w+)\/children\?/.exec(url)))
       return this.json({ value: [...this.items.values()].filter((i) => i.parent === m![1]).map((i) => this.item(i.id)) })
-    if ((m = /^\/me\/drive\/items\/(\w+)\?\$select=id,@microsoft\.graph\.downloadUrl$/.exec(url))) return this.json(this.item(m[1]))
+    if ((m = /^\/me\/drive\/items\/(\w+)$/.exec(url)) && method === 'GET') return this.json(this.item(m[1]))
     if ((m = /^\/me\/drive\/items\/(\w+):\/(.+):\/content(\?.*)?$/.exec(url)) && method === 'PUT') {
       const rel = m[2]
       let id = this.byPath(m[1], rel)
@@ -109,10 +113,6 @@ class FakeDrive {
       }
       drop(m[1])
       return new Response(null, { status: 204 })
-    }
-    if ((m = /^\/me\/drive\/items\/(\w+):\/(.+):\?\$select=id,@microsoft\.graph\.downloadUrl$/.exec(url))) {
-      const id = this.byPath(m[1], m[2])
-      return id ? this.json(this.item(id)) : this.json({}, 404)
     }
     if ((m = /^\/me\/drive\/items\/(\w+):\/(.+):$/.exec(url))) {
       const id = this.byPath(m[1], m[2])

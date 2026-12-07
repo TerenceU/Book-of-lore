@@ -161,7 +161,7 @@ export class OneDriveVault {
     while (queue.length) {
       const folderId = queue.shift()!
       const base = this.byId.get(folderId)!.path
-      let next: string | undefined = `/me/drive/items/${folderId}/children?$top=200&$select=id,name,eTag,cTag,lastModifiedDateTime,file,folder`
+      let next: string | undefined = `/me/drive/items/${folderId}/children?$top=200`
       while (next) {
         const page = (await (await ok(await this.deps.graph(next), 'Elenco dei file')).json()) as { value: DriveItem[]; '@odata.nextLink'?: string }
         for (const it of page.value) {
@@ -182,9 +182,10 @@ export class OneDriveVault {
     await this.save()
   }
 
+  // niente $select qui: su OneDrive personale toglie @microsoft.graph.downloadUrl dalla risposta
   private async fetchText(id: string): Promise<string> {
     const it = (await (
-      await ok(await this.deps.graph(`/me/drive/items/${id}?$select=id,@microsoft.graph.downloadUrl`), 'Lettura')
+      await ok(await this.deps.graph(`/me/drive/items/${id}`), 'Lettura')
     ).json()) as DriveItem
     const url = it['@microsoft.graph.downloadUrl']
     if (!url) throw new GraphError(404, 'File senza contenuto scaricabile')
@@ -474,7 +475,7 @@ export class OneDriveVault {
   async readSetting(name: string): Promise<unknown> {
     const key = `setting:${this.rootPath}:${name}`
     try {
-      const res = await this.deps.graph(`${this.at(`.bookoflore/${name}.json`)}?$select=id,@microsoft.graph.downloadUrl`)
+      const res = await this.deps.graph(this.at(`.bookoflore/${name}.json`))
       if (res.status === 404) return null
       const it = (await (await ok(res, 'Impostazioni')).json()) as DriveItem
       const data = JSON.parse(await this.deps.download(it['@microsoft.graph.downloadUrl']!)) as unknown
