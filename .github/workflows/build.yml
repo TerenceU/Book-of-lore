@@ -64,6 +64,8 @@ jobs:
   # aggiornare l'app senza disinstallarla). Variabile facoltativa: ONEDRIVE_CLIENT_ID.
   android:
     runs-on: ubuntu-latest
+    # secret della chiave e ONEDRIVE_CLIENT_ID stanno nell'environment "Base" del repo
+    environment: Base
     env:
       # a livello di job: l'if di uno step non vede l'env dello step stesso
       KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
