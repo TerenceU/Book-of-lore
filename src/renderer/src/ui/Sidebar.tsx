@@ -4,6 +4,7 @@ import { baseName, dirName } from '@shared/links'
 import { vault, useVault } from '../store'
 import { TreeNode, buildTree, filterTree } from '../tree'
 import { MenuItem, useDialogs } from './dialogs'
+import { VersionTag } from './Settings'
 
 interface Props {
   activePath: string | null
@@ -202,6 +203,7 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
           />
         ))}
       </ul>
+      <VersionTag />
     </nav>
   )
 }

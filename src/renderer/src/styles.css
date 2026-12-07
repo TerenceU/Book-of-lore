@@ -1586,3 +1586,85 @@ input[type='checkbox'] {
 .picker-new input {
   flex: 1;
 }
+
+/* ---------- versione e opzioni ---------- */
+.app-version {
+  font-family: var(--serif);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  color: var(--leather-text);
+  opacity: 0.6;
+  text-align: center;
+  padding: 0.4rem 0.8rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
+}
+.welcome > .app-version,
+.splash > .app-version {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.welcome-settings {
+  position: fixed;
+  top: calc(0.6rem + env(safe-area-inset-top, 0px));
+  right: 0.8rem;
+  font-size: 1.3rem;
+}
+.settings {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+  gap: 1.2rem;
+  min-height: 12rem;
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  border-right: 1px solid rgba(92, 70, 48, 0.25);
+  padding-right: 0.8rem;
+}
+.settings-nav button {
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+}
+.settings-nav button.active {
+  background: rgba(201, 164, 92, 0.2);
+  border-color: var(--gilt);
+  font-weight: 600;
+}
+.settings-info {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+.settings-info dt {
+  color: var(--ink-soft);
+}
+.settings-info dd {
+  margin: 0;
+}
+.update-state.error {
+  color: var(--red);
+}
+.update-state.ready,
+.update-state.apk {
+  font-weight: 600;
+}
+.modal-buttons.left {
+  justify-content: flex-start;
+}
+@media (max-width: 600px) {
+  .settings {
+    grid-template-columns: 1fr;
+  }
+  .settings-nav {
+    flex-direction: row;
+    border-right: none;
+    border-bottom: 1px solid rgba(92, 70, 48, 0.25);
+    padding: 0 0 0.6rem;
+  }
+}

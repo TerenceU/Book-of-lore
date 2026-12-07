@@ -7,6 +7,8 @@ import { useDialogs, Modal } from './ui/dialogs'
 import { SearchDialog } from './ui/SearchDialog'
 import { TimelineView, TIMELINE_TAB } from './ui/TimelineView'
 import { loadCalendar } from './calendarStore'
+import { SettingsButton, VersionTag } from './ui/Settings'
+import { UpdateChecker } from './ui/UpdateChecker'
 
 /** Schede che non sono file (es. la linea del tempo). */
 const isVirtual = (p: string): boolean => p.startsWith("::")
@@ -35,8 +37,21 @@ export function App(): React.JSX.Element {
     return off
   }, [])
 
-  if (loading) return <div className="splash">Book Of Lore</div>
-  return vault.root ? <Workspace key={vault.root} /> : <Welcome />
+  return (
+    <>
+      <UpdateChecker />
+      {loading ? (
+        <div className="splash">
+          Book Of Lore
+          <VersionTag />
+        </div>
+      ) : vault.root ? (
+        <Workspace key={vault.root} />
+      ) : (
+        <Welcome />
+      )}
+    </>
+  )
 }
 
 function Welcome(): React.JSX.Element {
@@ -57,6 +72,7 @@ function Welcome(): React.JSX.Element {
   }
   return (
     <main className="welcome">
+      <SettingsButton className="welcome-settings" />
       <div className="welcome-card">
         <h1>Book Of Lore</h1>
         <p className="welcome-sub">Il libro dei tuoi mondi</p>
@@ -122,6 +138,7 @@ function Welcome(): React.JSX.Element {
           </>
         )}
       </div>
+      <VersionTag />
       {report && (
         <Modal title="Importazione completata" onClose={() => setReport(null)} wide>
           <p>
@@ -349,6 +366,7 @@ function Workspace(): React.JSX.Element {
         >
           ⏏
         </button>
+        <SettingsButton />
       </header>
       <div className="main">
         {sideOpen && <div className="side-backdrop" onClick={() => setSideOpen(false)} />}
