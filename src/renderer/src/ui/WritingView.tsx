@@ -1,0 +1,276 @@
+// Pagina di scrittura di una scena: colonna centrale, carattere a scelta, zoom, schermo intero,
+// barra in basso con parole, stato, timer, obiettivo del giorno e fuocherello.
+
+import { useEffect, useRef, useState } from 'react'
+import { Frontmatter, serializeNote } from '@shared/note'
+import { STATUSES, bookOf, countText, dayKey, sceneStatus, scenesInOrder } from '@shared/manuscript'
+import { Note, vault } from '../store'
+import { Editor } from '../editor/Editor'
+import { useDialogs } from './dialogs'
+import { MANUSCRIPT_TAB, manuscriptTree } from './ManuscriptView'
+import { countWords, flushWriting, setWritingPrefs, timerControls, timerLeft, updateWriting, useTimer, useWriting, useWritingPrefs } from '../writingStore'
+import { FireButton } from './WritingDiary'
+
+interface Props {
+  note: Note
+  onOpenLink: (target: string, newTab: boolean) => void
+  onOpenPath: (path: string, newTab: boolean) => void
+  onRenamed: (oldPath: string, newPath: string) => void
+}
+
+const SAVE_DELAY = 700
+const fmt = (n: number): string => n.toLocaleString('it-IT')
+const FULL = 'scrittura-piena'
+
+export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props): React.JSX.Element {
+  const dialogs = useDialogs()
+  const stats = useWriting()
+  const prefs = useWritingPrefs()
+  const [fm, setFm] = useState<Frontmatter>(note.fm)
+  const [body, setBody] = useState(note.body)
+  const [saveState, setSaveState] = useState<'salvato' | 'modificato' | 'errore'>('salvato')
+  const [full, setFull] = useState(false)
+  const pending = useRef<{ fm: Frontmatter; body: string } | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const pathRef = useRef(note.path)
+  const mine = useRef(note.text)
+  /** Parole al momento dell'ultimo conteggio: la differenza va nelle parole del giorno. */
+  const counted = useRef(countText(note.body).words)
+  pathRef.current = note.path
+
+  const flush = async (): Promise<void> => {
+    window.clearTimeout(timer.current)
+    const p = pending.current
+    if (!p) return
+    pending.current = null
+    mine.current = serializeNote(p.fm, p.body, note.fmError ? note.rawFm : undefined)
+    try {
+      await vault.save(pathRef.current, p.fm, p.body)
+      if (!pending.current) setSaveState('salvato')
+    } catch (e) {
+      setSaveState('errore')
+      dialogs.toast(`Salvataggio non riuscito: ${(e as Error).message}`)
+    }
+  }
+
+  const schedule = (nfm: Frontmatter, nbody: string): void => {
+    pending.current = { fm: nfm, body: nbody }
+    setSaveState('modificato')
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(flush, SAVE_DELAY)
+  }
+
+  useEffect(() => {
+    const onUnload = (): void => {
+      void flush()
+      flushWriting()
+    }
+    window.addEventListener('beforeunload', onUnload)
+    return () => {
+      window.removeEventListener('beforeunload', onUnload)
+      void flush()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // modifica arrivata da fuori: si ricarica senza contarla come scritta oggi
+  useEffect(() => {
+    if (pending.current || note.text === mine.current) return
+    mine.current = note.text
+    setFm(note.fm)
+    setBody(note.body)
+    counted.current = countText(note.body).words
+  }, [note.text, note.fm, note.body])
+
+  // schermo intero: nasconde barra in alto ed elenco; Esc per uscire
+  useEffect(() => {
+    document.body.classList.toggle(FULL, full)
+    if (!full) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !document.querySelector('.modal-back')) setFull(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.classList.remove(FULL)
+    }
+  }, [full])
+  useEffect(() => {
+    if (!full || window.lore.platform === 'android') return
+    document.documentElement.requestFullscreen?.().catch(() => undefined)
+    const onChange = (): void => {
+      if (!document.fullscreenElement) setFull(false)
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange)
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+    }
+  }, [full])
+
+  const onText = (md: string): void => {
+    setBody(md)
+    schedule(fm, md)
+    const words = countText(md).words
+    countWords(words - counted.current, bookOf(pathRef.current))
+    counted.current = words
+  }
+
+  const rename = async (): Promise<void> => {
+    const name = await dialogs.prompt('Rinomina la scena', note.title, 'Rinomina')
+    if (!name || name === note.title) return
+    await flush()
+    try {
+      const old = note.path
+      onRenamed(old, await vault.renameNote(old, name))
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
+  }
+
+  const go = async (path: string): Promise<void> => {
+    await flush()
+    onOpenPath(path, false)
+  }
+
+  const scenes = scenesInOrder(manuscriptTree())
+  const idx = scenes.findIndex((s) => s.path === note.path)
+  const prev = idx > 0 ? scenes[idx - 1] : undefined
+  const next = idx >= 0 && idx < scenes.length - 1 ? scenes[idx + 1] : undefined
+  const crumbs = note.path.split('/').slice(1, -1)
+  const status = sceneStatus(fm.stato)
+  const { words, chars } = countText(body)
+
+  return (
+    <article className={'writing font-' + stats.carattere}>
+      <header className="writing-head">
+        <nav className="writing-nav">
+          <button type="button" onClick={() => onOpenPath(MANUSCRIPT_TAB, false)} title="Torna al manoscritto">
+            📖
+          </button>
+          <span className="note-crumbs" title={note.path}>
+            {crumbs.join(' › ')}
+          </span>
+          <span className="writing-arrows">
+            <button type="button" disabled={!prev} title={prev ? `Scena precedente: ${prev.name}` : undefined} onClick={() => prev && go(prev.path)}>
+              ‹
+            </button>
+            <button type="button" disabled={!next} title={next ? `Scena seguente: ${next.name}` : undefined} onClick={() => next && go(next.path)}>
+              ›
+            </button>
+          </span>
+        </nav>
+        <h1 className="writing-title">
+          <button type="button" className="title-button" title="Rinomina" onClick={rename}>
+            {note.title}
+          </button>
+        </h1>
+      </header>
+      <section className="writing-page" style={{ fontSize: `${stats.zoom * 100}%` }} aria-label="Testo della scena">
+        <Editor key={note.path} value={body} onChange={onText} onOpenLink={onOpenLink} placeholder="C'era una volta…" />
+      </section>
+      <footer className="writing-bar" aria-label="Barra di scrittura">
+        <span className="wb-count" title={`${fmt(chars)} caratteri`}>
+          <b>{fmt(words)}</b> parole · {fmt(chars)} car.
+        </span>
+        <select
+          aria-label="Stato della scena"
+          className={'wb-status ' + status}
+          value={status}
+          onChange={(e) => {
+            const nfm = { ...fm, stato: e.target.value }
+            setFm(nfm)
+            schedule(nfm, body)
+          }}
+        >
+          {STATUSES.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <Timer minutes={prefs.timerMinuti} />
+        <Goal />
+        <span className="wb-tools">
+          <button type="button" title="Testo più piccolo" onClick={() => updateWriting((s) => ({ ...s, zoom: Math.max(0.6, +(s.zoom - 0.1).toFixed(2)) }))}>
+            A−
+          </button>
+          <button type="button" title="Testo più grande" onClick={() => updateWriting((s) => ({ ...s, zoom: Math.min(2, +(s.zoom + 0.1).toFixed(2)) }))}>
+            A+
+          </button>
+          <button
+            type="button"
+            title={stats.carattere === 'serif' ? 'Carattere da macchina da scrivere' : 'Carattere da libro'}
+            onClick={() => updateWriting((s) => ({ ...s, carattere: s.carattere === 'serif' ? 'macchina' : 'serif' }))}
+          >
+            {stats.carattere === 'serif' ? '⌨' : '𝔄'}
+          </button>
+          <button type="button" title={full ? 'Esci dallo schermo intero (Esc)' : 'Schermo intero'} aria-pressed={full} onClick={() => setFull(!full)}>
+            ⛶
+          </button>
+        </span>
+        <span className={'save-status ' + saveState}>{saveState === 'salvato' ? 'Salvato' : saveState === 'errore' ? 'Errore!' : '…'}</span>
+      </footer>
+    </article>
+  )
+}
+
+function Timer({ minutes }: { minutes: number }): React.JSX.Element {
+  const dialogs = useDialogs()
+  const t = useTimer()
+  const left = timerLeft(t)
+  const idle = !t.running && left === 0
+  const ms = idle ? minutes * 60000 : left
+  const mm = Math.floor(ms / 60000)
+  const ss = Math.floor((ms % 60000) / 1000)
+  const setMinutes = async (): Promise<void> => {
+    const v = await dialogs.prompt('Durata del timer (minuti)', String(minutes), 'Salva')
+    const n = Number(v?.replace(',', '.'))
+    if (v && n >= 1 && n <= 600) setWritingPrefs({ timerMinuti: Math.round(n) })
+  }
+  return (
+    <span className={'wb-timer' + (t.running ? ' running' : '') + (t.done ? ' done' : '')}>
+      <button type="button" title={t.running ? 'Pausa' : 'Avvia il timer'} onClick={() => (t.running ? timerControls.pause() : timerControls.start(minutes))}>
+        {t.running ? '⏸' : '▶'}
+      </button>
+      <button type="button" className="wb-time" title={idle ? 'Cambia la durata' : 'Tempo rimasto'} onClick={() => idle && setMinutes()}>
+        {t.done ? 'Fine!' : `${mm}:${String(ss).padStart(2, '0')}`}
+      </button>
+      {!idle || t.done ? (
+        <button type="button" title="Azzera" onClick={() => timerControls.reset()}>
+          ↺
+        </button>
+      ) : null}
+    </span>
+  )
+}
+
+function Goal(): React.JSX.Element {
+  const dialogs = useDialogs()
+  const stats = useWriting()
+  const prefs = useWritingPrefs()
+  const today = stats.giorni[dayKey(new Date())] ?? 0
+  const goal = prefs.obiettivo
+  const pct = goal ? Math.min(100, Math.round((today / goal) * 100)) : 0
+  const edit = async (): Promise<void> => {
+    const v = await dialogs.prompt('Obiettivo di parole al giorno (0 = nessuno)', String(goal), 'Salva')
+    const n = Number(v)
+    if (v != null && v.trim() !== '' && n >= 0) setWritingPrefs({ obiettivo: Math.round(n) })
+  }
+  return (
+    <>
+      <button type="button" className="wb-goal" title="Parole scritte oggi: tocca per cambiare l'obiettivo" onClick={edit}>
+        <span>
+          Oggi {fmt(today)}
+          {goal > 0 && ` / ${fmt(goal)}`}
+        </span>
+        {goal > 0 && (
+          <span className="wb-goal-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${pct}%` }} className={pct >= 100 ? 'met' : ''} />
+          </span>
+        )}
+      </button>
+      <FireButton className="wb-fire" />
+    </>
+  )
+}

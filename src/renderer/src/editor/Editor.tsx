@@ -12,9 +12,10 @@ interface Props {
   value: string
   onChange: (md: string) => void
   onOpenLink: (target: string, newTab: boolean) => void
+  placeholder?: string
 }
 
-export function Editor({ value, onChange, onOpenLink }: Props): React.JSX.Element {
+export function Editor({ value, onChange, onOpenLink, placeholder }: Props): React.JSX.Element {
   const last = useRef(value)
   const cb = useRef({ onChange, onOpenLink })
   cb.current = { onChange, onOpenLink }
@@ -26,7 +27,7 @@ export function Editor({ value, onChange, onOpenLink }: Props): React.JSX.Elemen
         heading: { levels: [1, 2, 3, 4] }
       }),
       Markdown.configure({ markedOptions: { gfm: true } }),
-      Placeholder.configure({ placeholder: 'Scrivi qui… usa [[Nome]] per collegare un\'altra scheda.' }),
+      Placeholder.configure({ placeholder: placeholder ?? 'Scrivi qui… usa [[Nome]] per collegare un\'altra scheda.' }),
       WikiLink.configure({
         onOpen: (t, n) => cb.current.onOpenLink(t, n),
         exists: (t) => !!vault.resolve(t)

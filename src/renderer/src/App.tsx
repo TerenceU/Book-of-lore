@@ -9,6 +9,10 @@ import { TimelineView, TIMELINE_TAB } from './ui/TimelineView'
 import { loadCalendar } from './calendarStore'
 import { SettingsButton, VersionTag } from './ui/Settings'
 import { UpdateChecker } from './ui/UpdateChecker'
+import { ManuscriptView, MANUSCRIPT_TAB } from './ui/ManuscriptView'
+import { WritingView } from './ui/WritingView'
+import { loadWriting, onTimerDone } from './writingStore'
+import { isScene } from '@shared/manuscript'
 
 /** Schede che non sono file (es. la linea del tempo). */
 const isVirtual = (p: string): boolean => p.startsWith("::")
@@ -181,7 +185,9 @@ function Workspace(): React.JSX.Element {
   const [searchOpen, setSearchOpen] = useState(false)
   useEffect(() => {
     void loadCalendar(vault.root)
+    void loadWriting(vault.root)
   }, [])
+  useEffect(() => onTimerDone(() => dialogs.toast('⏰ Tempo! Il timer di scrittura è finito.')), [dialogs])
   useVault()
 
   useEffect(() => localStorage.setItem(tabsKey(), JSON.stringify(tabs)), [tabs])
@@ -247,6 +253,7 @@ function Workspace(): React.JSX.Element {
       if (!e.ctrlKey) return
       if (e.code === 'Space' || (e.shiftKey && (e.key === 'f' || e.key === 'F'))) setSearchOpen((o) => !o)
       else if (e.key === 'l' || e.key === 'L') openPath(TIMELINE_TAB, true)
+      else if (e.key === 'm' || e.key === 'M') openPath(MANUSCRIPT_TAB, true)
       else if (e.key === 'w' || e.key === 'W') {
         if (tabs.active) close(tabs.active)
       } else if (e.key === 'Tab' && tabs.list.length > 1) {
@@ -330,7 +337,7 @@ function Workspace(): React.JSX.Element {
                   onClick={() => setTabs({ ...tabs, active: p })}
                   onAuxClick={(e) => e.button === 1 && close(p)}
                 >
-                  {p === TIMELINE_TAB ? "⏳ Linea del tempo" : <>{n?.type?.icon} {n?.title ?? baseName(p)}</>}
+                  {p === TIMELINE_TAB ? '⏳ Linea del tempo' : p === MANUSCRIPT_TAB ? '📖 Manoscritto' : <>{isScene(p) ? '✒' : n?.type?.icon} {n?.title ?? baseName(p)}</>}
                 </button>
                 <button type="button" className="tab-close" tabIndex={-1} aria-label={`Chiudi ${n?.title ?? p}`} onClick={() => close(p)}>
                   ×
@@ -339,6 +346,15 @@ function Workspace(): React.JSX.Element {
             )
           })}
         </div>
+        <button
+          type="button"
+          className="icon-button"
+          title="Manoscritto (Ctrl+M)"
+          aria-label="Manoscritto"
+          onClick={() => openPath(MANUSCRIPT_TAB, true)}
+        >
+          📖
+        </button>
         <button
           type="button"
           className="icon-button"
@@ -374,15 +390,19 @@ function Workspace(): React.JSX.Element {
         <main className="content">
           {tabs.active === TIMELINE_TAB ? (
             <TimelineView onOpen={openPath} />
+          ) : tabs.active === MANUSCRIPT_TAB ? (
+            <ManuscriptView onOpen={openPath} />
+          ) : active && isScene(active.path) ? (
+            <WritingView key={active.path} note={active} onOpenLink={openLink} onOpenPath={openPath} onRenamed={renamed} />
           ) : active ? (
             <NoteView key={active.path} note={active} onOpenLink={openLink} onOpenPath={openPath} onRenamed={renamed} />
           ) : (
             <div className="empty">
               <p>Scegli una scheda dall'elenco, oppure creane una nuova con il pulsante + accanto a un tipo.</p>
               {window.lore.platform === 'android' ? (
-                <p className="hint">🔍 cerca · ⏳ linea del tempo · ☰ apre l'elenco delle schede</p>
+                <p className="hint">📖 manoscritto · 🔍 cerca · ⏳ linea del tempo · ☰ apre l'elenco delle schede</p>
               ) : (
-                <p className="hint">Ctrl+Spazio cerca · Ctrl+L linea del tempo · F6 passa da una zona all'altra · Ctrl+T dall'elenco al testo · Ctrl+Tab cambia scheda · Ctrl+W la chiude</p>
+                <p className="hint">Ctrl+Spazio cerca · Ctrl+M manoscritto · Ctrl+L linea del tempo · F6 passa da una zona all'altra · Ctrl+T dall'elenco al testo · Ctrl+Tab cambia scheda · Ctrl+W la chiude</p>
               )}
             </div>
           )}
@@ -395,9 +415,10 @@ function Workspace(): React.JSX.Element {
 
 /** Zone dell'interfaccia raggiungibili con F6 / Maiusc+F6, nell'ordine in cui compaiono. */
 const ZONES: { box: string; target: string[] }[] = [
-  { box: '.sidebar', target: ['.tree-row[tabindex="0"]', '.sidebar-search input'] },
+  { box: '.sidebar', target: ['.tree-row[tabindex="0"]', '.mst-row.active', '.mst-row', '.sidebar-search input'] },
   { box: '.tabs', target: ['.tab.active .tab-label', '.tab-label'] },
   { box: '.note-body', target: ['.note .ProseMirror'] },
+  { box: '.writing-page', target: ['.writing .ProseMirror'] },
   { box: '.note-side', target: ['.fields input, .fields select, .fields button', '.note-side summary'] }
 ]
 

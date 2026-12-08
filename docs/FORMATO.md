@@ -88,3 +88,28 @@ Le chiavi sconosciute vengono conservate e mostrate così come sono.
 - `otherNames` → `aliases`; `parentDoc` → cartelle; campi di testo → frontmatter.
 - I campi rich text (HTML) diventano Markdown; i link interni FA diventano `[[Nome]]`.
 - Le relazioni bidirezionali di FA vengono fuse sul lato scelto da Book Of Lore.
+
+## Manoscritto
+
+```
+Manoscritto/
+  Lorna e Finn/              ← un libro
+    Lorna e Finn.md          ← nota cartella: sinossi e "ordine"
+    Atto I/                  ← facoltativo
+      Atto I.md              ← livello: atto
+      Capitolo 1 - Fertin/
+        Capitolo 1 - Fertin.md
+        La taverna.md        ← una scena
+        La radura.md
+```
+
+- Ogni file `.md` dentro `Manoscritto/` che non sia una nota cartella è una **scena**.
+- Livelli: il primo è sempre un **libro**. Sotto, `livello` nella nota cartella (`atto`, `capitolo`, `parte`);
+  se manca: un gruppo che contiene altri gruppi è un atto, uno che contiene scene un capitolo.
+- Frontmatter della scena: `stato` (`bozza`, `rivista`, `finita`; se manca vale bozza) e `ordine`.
+  Atti e capitoli tengono `ordine` nella loro nota cartella; senza ordine vale il nome (con i numeri in ordine giusto).
+- Il conteggio delle parole è sul testo senza formattazione; un `[[Nome|Alias]]` conta come l'alias.
+- `.bookoflore/scrittura.json`: `carattere` (`serif` o `macchina`), `zoom`, `giorni` (`{"2026-12-08": 512}`: parole
+  scritte quel giorno, cancellare le toglie) e `libri` (`{"2026-12-08": {"Lorna e Finn": 512}}`).
+- Obiettivo del giorno, parole perché un giorno conti, giorni di riposo a settimana e durata del timer sono preferenze
+  dell'app (Opzioni › Manoscritto), uguali per tutti i mondi su quel dispositivo.

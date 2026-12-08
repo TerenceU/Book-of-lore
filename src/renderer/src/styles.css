@@ -1673,3 +1673,723 @@ input[type='checkbox'] {
     padding: 0 0 0.6rem;
   }
 }
+
+/* ---------- manoscritto: panoramica ---------- */
+
+.manuscript {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 1.6rem clamp(1rem, 3.5vw, 3rem) 4rem;
+}
+.ms-head h1 {
+  font-family: var(--display);
+  font-weight: 600;
+  margin: 0 0 0.4rem;
+}
+.ms-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  color: var(--ink-soft);
+  margin-bottom: 0.9rem;
+}
+.ms-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.6rem;
+}
+.ms-empty {
+  color: var(--ink-soft);
+  font-family: var(--display);
+  font-size: 1.2rem;
+  font-style: italic;
+  text-align: center;
+  padding: 2rem 1rem;
+}
+.ms-empty .hint {
+  font-family: var(--serif);
+  font-style: normal;
+  max-width: 34rem;
+  margin: 0.8rem auto 0;
+}
+.ms-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ms-list .ms-list {
+  padding-left: 1.3rem;
+  border-left: 1px solid var(--line);
+  margin-left: 0.45rem;
+}
+.ms-group-row,
+.ms-scene {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.22rem 0.2rem;
+  border-radius: var(--radius);
+}
+.ms-group-row:hover,
+.ms-scene:hover {
+  background: var(--wash);
+}
+.ms-group.level-libro > .ms-group-row {
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin-top: 0.6rem;
+}
+.ms-group.level-atto > .ms-group-row,
+.ms-group.level-capitolo > .ms-group-row {
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+.ms-toggle,
+.ms-scene .ms-name {
+  border: none;
+  background: none;
+  padding: 0.1rem 0.2rem;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  gap: 0.35rem;
+  align-items: baseline;
+}
+.ms-toggle:hover,
+.ms-scene .ms-name:hover {
+  background: none;
+  color: var(--link);
+}
+.ms-caret {
+  width: 0.9em;
+  color: var(--ink-faint);
+}
+.ms-words {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+  font-size: 0.9rem;
+  min-width: 4.5em;
+  text-align: right;
+}
+.ms-actions,
+.ms-move {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.ms-actions button,
+.ms-move button {
+  border-color: transparent;
+  background: none;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.85rem;
+  font-family: var(--serif);
+  font-weight: normal;
+  color: var(--ink-soft);
+}
+.ms-actions button:hover,
+.ms-move button:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--page-2);
+}
+.ms-move button:disabled {
+  opacity: 0.2;
+}
+.ms-dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid var(--ink-faint);
+}
+.ms-dot.bozza,
+.ms-bar .bozza {
+  background: var(--page-3);
+}
+.ms-dot.rivista,
+.ms-bar .rivista {
+  background: var(--gilt);
+}
+.ms-dot.finita,
+.ms-bar .finita {
+  background: var(--moss);
+}
+.ms-bar {
+  display: flex;
+  width: 5rem;
+  height: 0.45rem;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  flex: none;
+}
+@media (max-width: 600px) {
+  .ms-bar {
+    display: none;
+  }
+  .ms-actions button {
+    padding: 0.05rem 0.25rem;
+  }
+  .ms-list .ms-list {
+    padding-left: 0.6rem;
+  }
+}
+
+/* ---------- manoscritto: pagina di scrittura ---------- */
+
+.writing {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.writing-head,
+.writing-page {
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 4vw, 2.5rem);
+}
+.writing-head {
+  padding-top: 1rem;
+}
+.writing-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.writing-nav button {
+  border-color: transparent;
+  background: none;
+  padding: 0.05rem 0.5rem;
+}
+.writing-nav button:hover:not(:disabled) {
+  border-color: var(--line);
+}
+.writing-nav .note-crumbs {
+  flex: 1;
+  margin: 0;
+}
+.writing-arrows {
+  display: flex;
+  font-size: 1.2rem;
+}
+.writing-title {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.9rem;
+  text-align: center;
+  margin: 0.3rem 0 0.2rem;
+}
+.writing-page {
+  flex: 1;
+}
+.writing .toolbar {
+  justify-content: center;
+}
+.writing .editor .ProseMirror {
+  font-size: 1.22em;
+  line-height: 1.8;
+  min-height: 60vh;
+  text-align: justify;
+  hyphens: auto;
+}
+.writing .editor .ProseMirror p {
+  margin: 0;
+  text-indent: 1.5em;
+}
+.writing .editor .ProseMirror p:first-child,
+.writing .editor .ProseMirror h1 + p,
+.writing .editor .ProseMirror h2 + p,
+.writing .editor .ProseMirror h3 + p,
+.writing .editor .ProseMirror hr + p {
+  text-indent: 0;
+}
+.writing.font-macchina .editor .ProseMirror {
+  font-family: 'Courier Prime', 'Courier New', Courier, monospace;
+  font-size: 1.08em;
+  text-align: left;
+  line-height: 1.9;
+}
+.writing.font-macchina .editor .ProseMirror p {
+  text-indent: 0;
+  margin-bottom: 1em;
+}
+
+.writing-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  padding: 0.45rem clamp(0.6rem, 3vw, 1.5rem);
+  background: var(--leather);
+  color: var(--leather-text);
+  font-size: 0.92rem;
+}
+.writing-bar button,
+.writing-bar select {
+  background: var(--leather-2);
+  border: 1px solid var(--leather-3);
+  color: var(--leather-text);
+  padding: 0.12rem 0.55rem;
+}
+.writing-bar button:hover {
+  background: var(--leather-3);
+  border-color: var(--gilt);
+}
+.writing-bar b {
+  color: var(--gilt-bright);
+  font-variant-numeric: tabular-nums;
+}
+.wb-count {
+  font-variant-numeric: tabular-nums;
+}
+.wb-status.rivista {
+  color: var(--gilt-bright);
+}
+.wb-status.finita {
+  color: #b9c98a;
+}
+.wb-timer,
+.wb-tools {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.wb-time {
+  font-variant-numeric: tabular-nums;
+  min-width: 3.6em;
+}
+.wb-timer.running .wb-time {
+  color: var(--gilt-bright);
+}
+.wb-timer.done .wb-time {
+  background: var(--gilt);
+  color: var(--leather);
+}
+.wb-goal {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.wb-goal-bar {
+  width: 5.5rem;
+  height: 0.45rem;
+  background: var(--leather-3);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.wb-goal-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--gilt);
+  transition: width 0.3s;
+}
+.wb-goal-bar > span.met {
+  background: #b9c98a;
+}
+.fire-button {
+  border-color: transparent;
+  background: none;
+  padding: 0.1rem 0.45rem;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.fire-button.lit {
+  filter: none;
+  opacity: 1;
+}
+.fire-button:hover {
+  opacity: 1;
+}
+.writing-bar .fire-button {
+  background: none;
+  border-color: transparent;
+}
+.writing-bar .save-status {
+  margin-left: auto;
+  color: var(--leather-faint);
+}
+.writing-bar .save-status.errore {
+  color: #e07a5f;
+}
+
+/* schermo intero: solo la pagina */
+body.scrittura-piena .topbar,
+body.scrittura-piena .sidebar,
+body.scrittura-piena .side-backdrop {
+  display: none !important;
+}
+body.scrittura-piena .content {
+  margin: 0 !important;
+  border-radius: 0;
+}
+
+/* ---------- elenco: schede Mondo / Manoscritto ---------- */
+
+.side-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0.55rem 0.8rem 0.4rem;
+}
+.side-tabs button {
+  flex: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--leather-faint);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.3rem 0.4rem;
+  white-space: nowrap;
+}
+.side-tabs button:hover {
+  background: var(--leather-2);
+  border-color: var(--leather-3);
+  color: var(--leather-text);
+}
+.side-tabs button.on {
+  background: var(--leather-2);
+  border-color: var(--leather-3);
+  color: var(--gilt-bright);
+}
+
+.mst {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mst-overview {
+  margin: 0.2rem 0.8rem 0.5rem;
+  background: transparent;
+  border: 1px solid var(--leather-3);
+  color: var(--leather-text);
+  text-align: left;
+}
+.mst-overview:hover,
+.mst-overview.active {
+  background: var(--leather-2);
+  border-color: var(--gilt);
+  color: var(--gilt-bright);
+}
+.mst-list,
+.mst-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mst-list {
+  flex: 1;
+  overflow: auto;
+  padding-bottom: 1rem;
+  scrollbar-color: var(--leather-3) transparent;
+}
+.mst-line {
+  display: flex;
+  align-items: center;
+}
+.mst-row {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: var(--leather-text);
+  text-align: left;
+  padding-top: 0.22rem;
+  padding-bottom: 0.22rem;
+  padding-right: 0.8rem;
+}
+.mst-row:hover {
+  background: var(--leather-2);
+}
+.mst-row.active {
+  background: var(--leather-3);
+  color: var(--gilt-bright);
+}
+.mst-group.level-libro > .mst-line .mst-row {
+  font-family: var(--display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--gilt-bright);
+}
+.mst-caret {
+  width: 0.8em;
+  color: var(--leather-faint);
+  flex: none;
+}
+.mst-icon {
+  flex: none;
+  font-size: 0.85em;
+}
+.mst-row.scene .mst-icon {
+  margin-left: 1.2em;
+  color: var(--leather-faint);
+}
+.mst-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mst-words {
+  flex: none;
+  font-size: 0.78rem;
+  color: var(--leather-faint);
+  font-variant-numeric: tabular-nums;
+}
+.mst-row .ms-dot {
+  border-color: var(--leather-faint);
+}
+.mst-add {
+  flex: none;
+  background: none;
+  border: none;
+  color: var(--leather-faint);
+  padding: 0 0.7rem;
+  opacity: 0;
+}
+.mst-line:hover .mst-add,
+.mst-add:focus-visible {
+  opacity: 1;
+}
+.mst-add:hover {
+  background: none;
+  color: var(--gilt-bright);
+}
+@media (hover: none) {
+  .mst-add {
+    opacity: 1;
+  }
+}
+.mst-empty {
+  padding: 0.5rem 1rem;
+  color: var(--leather-faint);
+  font-style: italic;
+}
+.mst-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.8rem;
+  border-top: 1px solid var(--leather-3);
+}
+.mst-foot button {
+  background: var(--leather-2);
+  border-color: var(--leather-3);
+  color: var(--leather-text);
+  padding: 0.15rem 0.6rem;
+  font-size: 0.88rem;
+}
+.mst-foot button:hover {
+  border-color: var(--gilt);
+}
+.mst-total {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--leather-faint);
+  white-space: nowrap;
+}
+
+/* ---------- diario di scrittura ---------- */
+
+.diary > .hint {
+  margin: -0.4rem 0 1rem;
+}
+.diary-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1.2rem;
+}
+.diary-card {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--page-2);
+  padding: 0.6rem 0.75rem;
+}
+.diary-card h3,
+.diary-h {
+  margin: 0 0 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.diary-card b {
+  display: block;
+  font-family: var(--display);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+.diary-card p {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.heat-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.heat-legend {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+.heat-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.4rem;
+  margin-bottom: 1.2rem;
+}
+.heat-grid {
+  display: flex;
+  gap: 3px;
+  width: max-content;
+}
+.heat-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.heat-month {
+  height: 1rem;
+  font-size: 0.7rem;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  width: 11px;
+  overflow: visible;
+}
+.heat i,
+.heat-legend i {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+}
+.heat .l0 {
+  background: var(--page-3);
+}
+.heat .l1 {
+  background: #e3cf9e;
+}
+.heat .l2 {
+  background: #d1ab5f;
+}
+.heat .l3 {
+  background: #a97c34;
+}
+.heat .l4 {
+  background: #6e4a1a;
+}
+.heat i.future {
+  background: none;
+}
+.heat i.today {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 1px;
+}
+.diary-books {
+  list-style: none;
+  margin: 0 0 1.2rem;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.diary-books li {
+  display: flex;
+  justify-content: space-between;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--page-2);
+  padding: 0.45rem 0.75rem;
+}
+.diary-books b {
+  font-variant-numeric: tabular-nums;
+  color: var(--moss);
+}
+
+.prefs {
+  border-top: 1px solid var(--line);
+}
+.settings-body .prefs {
+  border-top: none;
+}
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.pref-row b {
+  display: block;
+}
+.pref-row p {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.pref-input {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: none;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.pref-input input {
+  width: 6.5rem;
+  text-align: right;
+}
+.seg {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.seg button {
+  border: none;
+  border-radius: 0;
+  background: var(--page-2);
+  min-width: 2.2rem;
+}
+.seg button.on {
+  background: var(--leather);
+  color: var(--gilt-bright);
+}
+.prefs > .hint {
+  margin: 0.6rem 0 0;
+}
+@media (max-width: 600px) {
+  .pref-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

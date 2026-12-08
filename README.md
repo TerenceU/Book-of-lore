@@ -14,6 +14,13 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - Schede e cartelle si spostano trascinandole nell'elenco; i collegamenti restano validi.
 - Linea del tempo (Ctrl+L o ⏳): le date di tutte le schede (ogni tipo ha le sue: nascita e morte, origine ed estinzione delle razze, fondazione e caduta, invenzione e abbandono…), ordinati per era e anno, con le durate. Le date si correggono direttamente lì: clic sulla data, Invio salva nella scheda. Ere e mesi si scrivono direttamente nella linea del tempo (clic su nome, anni, mesi; «+ mese», «+ Aggiungi un'era»); ogni era può avere i suoi mesi. Il calendario sta in `.bookoflore/calendario.json`.
 - Le date si scrivono liberamente («Anno 1441, Era 4», «12 Gero 1441 Era 4», «1441 E4»); sotto il campo si vede come sono state capite, e l'età alla morte.
+- **Manoscritto** (Ctrl+M o 📖): i libri del mondo si scrivono in `Manoscritto/<Libro>/<Atto>/<Capitolo>/<Scena>.md`
+  (gli atti sono facoltativi). Nell'elenco a sinistra le schede «Mondo» e «Manoscritto». Panoramica con parole
+  e stato (bozza, rivista, finita) per ramo, nuovi libri/atti/capitoli/scene, ordine con ↑↓, sinossi nella nota cartella.
+  Pagina di scrittura a colonna centrale (carattere da libro o da macchina da scrivere, A−/A+, schermo intero) con
+  barra in basso: parole e caratteri, stato, timer, parole di oggi con l'obiettivo e 🔥 giorni di fila.
+  «Importa manoscritto…» porta dentro un file Word (.docx), Markdown o testo come nuovo libro: capitoli dai titoli o dalle righe «Capitolo…»,
+  scene da `***`. Obiettivo, timer e giorni stanno in `.bookoflore/scrittura.json`.
 - Aspetto da libro rilegato: cornice in cuoio scuro, schede come pagine avorio; caratteri Cormorant Garamond ed EB Garamond (OFL). Si adatta alle finestre strette.
 
 ## Scaricare
@@ -66,6 +73,7 @@ Sviluppo dell'app Android: `npm run build:mobile` prepara `android/`, poi si apr
 | Tasti | Azione |
 |---|---|
 | Ctrl+Spazio / Ctrl+Maiusc+F | cerca |
+| Ctrl+M | manoscritto |
 | Ctrl+L | linea del tempo |
 | F6 / Maiusc+F6 | passa tra elenco, schede aperte, testo e campi |
 | Ctrl+T | dall'elenco al testo e ritorno |
@@ -81,11 +89,8 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
 
 **Scrittura del libro** (Book Of Lore come posto principale dove si scrive):
 
-4. **Modalità manoscritto.** Albero Atti → Capitoli → Scene con il conteggio delle parole per ramo e lo stato
-   (bozza, rivista, finita). Pagina di scrittura a colonna centrale, carattere da macchina da scrivere o serif,
-   zoom, schermo intero. Barra in basso: parole e caratteri della scena, timer di scrittura (tipo pomodoro),
-   obiettivo di parole del giorno con barra, fuocherello dei giorni di fila. Dati in `.bookoflore/scrittura.json`.
-5. **DOCX dentro e fuori.** Importare un `.docx` (capitoli dai titoli) e salvarlo di nuovo in `.docx`
+4. ~~Modalità manoscritto~~ fatta (vedi sopra).
+5. **DOCX dentro e fuori.** L'importazione usa la stessa divisione in capitoli e scene del Markdown. Importare un `.docx` (capitoli dai titoli) e salvarlo di nuovo in `.docx`
    tenendo stili base: titoli, grassetto, corsivo, elenchi, interruzioni di pagina. Il vecchio `.doc` solo in lettura
    e solo se c'è LibreOffice sul PC (lo converte lui).
 6. **PDF stile Word.** Esportazione del libro o di una parte: pagina A4 o A5, margini, numeri di pagina,

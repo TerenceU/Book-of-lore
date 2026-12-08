@@ -1,11 +1,12 @@
-// Ingranaggio: finestra delle opzioni. Per ora: informazioni e aggiornamenti.
+// Ingranaggio: finestra delle opzioni: informazioni, manoscritto, aggiornamenti.
 import { useEffect, useState } from 'react'
 import type { UpdateState } from '@shared/api'
 import { Modal } from './dialogs'
+import { PrefsForm } from './WritingDiary'
 
 const REPO = 'https://github.com/TerenceU/Book-of-lore'
 
-type Section = 'info' | 'updates'
+type Section = 'info' | 'manoscritto' | 'updates'
 
 export function SettingsButton({ className }: { className?: string }): React.JSX.Element {
   const [open, setOpen] = useState(false)
@@ -39,11 +40,14 @@ function SettingsDialog({ onClose }: { onClose: () => void }): React.JSX.Element
           <button type="button" className={section === 'info' ? 'active' : ''} onClick={() => setSection('info')}>
             Informazioni
           </button>
+          <button type="button" className={section === 'manoscritto' ? 'active' : ''} onClick={() => setSection('manoscritto')}>
+            Manoscritto
+          </button>
           <button type="button" className={section === 'updates' ? 'active' : ''} onClick={() => setSection('updates')}>
             Aggiornamenti
           </button>
         </nav>
-        <div className="settings-body">{section === 'info' ? <Info /> : <UpdatesPanel />}</div>
+        <div className="settings-body">{section === 'info' ? <Info /> : section === 'manoscritto' ? <PrefsForm /> : <UpdatesPanel />}</div>
       </div>
       <div className="modal-buttons">
         <button type="button" onClick={onClose}>

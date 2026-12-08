@@ -198,10 +198,10 @@ class Vault {
   }
 
   /** Crea una scheda nuova nella cartella indicata. */
-  async createNote(folder: string, name: string, type?: TypeDef): Promise<string> {
-    const fm: Frontmatter = { id: crypto.randomUUID() }
+  async createNote(folder: string, name: string, type?: TypeDef, extra?: { fm?: Frontmatter; body?: string }): Promise<string> {
+    const fm: Frontmatter = { id: crypto.randomUUID(), ...extra?.fm }
     if (type) fm.tipo = type.id
-    const body = (type?.sections ?? []).map((s) => `## ${s}\n`).join('\n')
+    const body = extra?.body ?? (type?.sections ?? []).map((s) => `## ${s}\n`).join('\n')
     const clean = safeFileName(name)
     if (clean !== name.trim()) fm.titolo = name.trim()
     const text = serializeNote(fm, body)

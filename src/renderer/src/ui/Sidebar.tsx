@@ -5,6 +5,8 @@ import { vault, useVault } from '../store'
 import { TreeNode, buildTree, filterTree } from '../tree'
 import { MenuItem, useDialogs } from './dialogs'
 import { VersionTag } from './Settings'
+import { MANUSCRIPT_FOLDER, inManuscript } from '@shared/manuscript'
+import { MANUSCRIPT_TAB, ManuscriptTree } from './ManuscriptView'
 
 interface Props {
   activePath: string | null
@@ -19,11 +21,36 @@ interface DragItem {
 const DRAG_TYPE = "application/x-bookoflore"
 
 const EXPANDED_KEY = 'bol-expanded'
+const SIDE_KEY = 'bol-elenco'
+
+type Side = 'mondo' | 'manoscritto'
+const sideFor = (p: string | null): Side | null =>
+  !p ? null : p === MANUSCRIPT_TAB || inManuscript(p) ? 'manoscritto' : p.startsWith('::') ? null : 'mondo'
 
 export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Element {
   const version = useVault()
   const dialogs = useDialogs()
   const [query, setQuery] = useState('')
+  const [side, setSide] = useState<Side>(() => {
+    try {
+      return localStorage.getItem(SIDE_KEY) === 'manoscritto' ? 'manoscritto' : 'mondo'
+    } catch {
+      return 'mondo'
+    }
+  })
+  const choose = (s: Side): void => {
+    setSide(s)
+    try {
+      localStorage.setItem(SIDE_KEY, s)
+    } catch {
+      /* solo comodità */
+    }
+  }
+  // la scheda dell'elenco segue quello che si apre: una scena porta al manoscritto, una scheda al mondo
+  useEffect(() => {
+    const s = sideFor(activePath)
+    if (s) choose(s)
+  }, [activePath])
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     try {
       return new Set(JSON.parse(localStorage.getItem(`${EXPANDED_KEY}:${vault.root}`) ?? '[]'))
@@ -49,7 +76,7 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
   }, [activePath])
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tree = useMemo(() => buildTree(), [version])
+  const tree = useMemo(() => buildTree().filter((n) => n.path !== MANUSCRIPT_FOLDER), [version])
   const shown = useMemo(() => filterTree(tree, query), [tree, query])
   // la riga raggiungibile con Tab: quella della scheda aperta, altrimenti la prima
   const focusKey = useMemo(() => {
@@ -169,7 +196,25 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
   const listRef = useRef<HTMLUListElement>(null)
 
   return (
-    <nav className="sidebar" aria-label="Schede del mondo">
+    <nav className="sidebar" aria-label="Elenco">
+      <div className="side-tabs" role="tablist" aria-label="Che cosa mostrare">
+        <button type="button" role="tab" aria-selected={side === 'mondo'} className={side === 'mondo' ? 'on' : ''} onClick={() => choose('mondo')}>
+          🗺 Mondo
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={side === 'manoscritto'}
+          className={side === 'manoscritto' ? 'on' : ''}
+          onClick={() => choose('manoscritto')}
+        >
+          📖 Manoscritto
+        </button>
+      </div>
+      {side === 'manoscritto' ? (
+        <ManuscriptTree activePath={activePath} onOpen={onOpen} />
+      ) : (
+        <>
       <div className="sidebar-search">
         <input
           type="search"
@@ -203,6 +248,8 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
           />
         ))}
       </ul>
+        </>
+      )}
       <VersionTag />
     </nav>
   )

@@ -52,6 +52,7 @@
     "@tiptap/suggestion": "^3.35.1",
     "chokidar": "^6.0.0",
     "electron-updater": "^6.8.11",
+    "mammoth": "^1.13.1",
     "minisearch": "^7.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
