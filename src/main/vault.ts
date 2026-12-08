@@ -196,6 +196,56 @@ export function registerVault(getWin: () => BrowserWindow): void {
     await fs.writeFile(r.filePath, Buffer.from(data))
     return r.filePath
   })
+  /** File di servizio: solo dentro .bookoflore. */
+  const auxPath = (rel: string): string => {
+    if (!/^\.bookoflore\//.test(rel) || rel.split('/').includes('..')) throw new Error(`Percorso non valido: ${rel}`)
+    return toAbs(rel)
+  }
+  ipcMain.handle('vault:listAux', async (_e, rel: string) => {
+    try {
+      return (await fs.readdir(auxPath(rel), { withFileTypes: true })).filter((d) => d.isFile()).map((d) => d.name)
+    } catch {
+      return []
+    }
+  })
+  ipcMain.handle('vault:readAux', async (_e, rel: string) => {
+    try {
+      return await fs.readFile(auxPath(rel), 'utf8')
+    } catch {
+      return null
+    }
+  })
+  ipcMain.handle('vault:writeAux', async (_e, rel: string, text: string) => {
+    await writeAtomic(auxPath(rel), text)
+  })
+  ipcMain.handle('vault:deleteAux', async (_e, rel: string) => {
+    await fs.rm(auxPath(rel), { force: true })
+  })
+  ipcMain.handle('vault:chooseExportDir', async () => {
+    const r = await dialog.showOpenDialog(getWin(), {
+      title: 'Cartella per l\'esportazione automatica',
+      defaultPath: root ? path.join(root, 'Esportazioni') : undefined,
+      properties: ['openDirectory', 'createDirectory']
+    })
+    return r.canceled ? null : r.filePaths[0]
+  })
+  ipcMain.handle('vault:writeExport', async (_e, dir: string | null, name: string, data: ArrayBuffer) => {
+    if (!root) throw new Error('Nessuna cartella aperta')
+    const target = dir || path.join(root, 'Esportazioni')
+    await fs.mkdir(target, { recursive: true })
+    const abs = path.join(target, path.basename(name))
+    const tmp = `${abs}.${process.pid}.tmp`
+    await fs.writeFile(tmp, Buffer.from(data))
+    try {
+      await fs.rename(tmp, abs)
+    } catch (e) {
+      await fs.rm(tmp, { force: true })
+      const code = (e as NodeJS.ErrnoException).code
+      if (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES') throw new Error(`${path.basename(name)} è aperto in un altro programma (Word?)`)
+      throw e
+    }
+    return abs
+  })
   ipcMain.handle('vault:showExport', (_e, abs: string) => {
     shell.showItemInFolder(abs)
   })

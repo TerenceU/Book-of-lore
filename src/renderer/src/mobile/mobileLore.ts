@@ -109,6 +109,10 @@ export const mobileLore: LoreApi = {
     return `OneDrive › ${rel}`
   },
 
+  listAux: (p) => need().listAux(p),
+  readAux: (p) => need().readAux(p),
+  writeAux: (p, t) => need().writeAux(p, t),
+  deleteAux: (p) => need().deleteAux(p),
   readSetting: (n) => need().readSetting(n),
   writeSetting: (n, d) => need().writeSetting(n, d),
 

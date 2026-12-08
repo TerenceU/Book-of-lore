@@ -35,6 +35,11 @@ function fakeLore(): LoreApi {
     trash: async (p) => moveTree(p, '.trash/' + p),
     reveal: async () => {},
     importFa: async () => null,
+    saveExport: async () => null,
+    listAux: async () => [],
+    readAux: async () => null,
+    writeAux: async () => {},
+    deleteAux: async () => {},
     readSetting: async () => null,
     writeSetting: async () => {},
     onEvent: () => () => {}

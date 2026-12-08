@@ -10,6 +10,8 @@ import { useDialogs } from './dialogs'
 import { MANUSCRIPT_TAB, manuscriptTree } from './ManuscriptView'
 import { countWords, flushWriting, setWritingPrefs, timerControls, timerLeft, updateWriting, useTimer, useWriting, useWritingPrefs } from '../writingStore'
 import { FireButton } from './WritingDiary'
+import { VersionsDialog } from './VersionsDialog'
+import { afterSave, beginSession } from '../versionsStore'
 
 interface Props {
   note: Note
@@ -30,6 +32,9 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
   const [body, setBody] = useState(note.body)
   const [saveState, setSaveState] = useState<'salvato' | 'modificato' | 'errore'>('salvato')
   const [full, setFull] = useState(false)
+  const [versions, setVersions] = useState(false)
+  /** Testo del file all'apertura: è la prima versione che si conserva, se si cambia qualcosa. */
+  const opened = useRef(note.text)
   const pending = useRef<{ fm: Frontmatter; body: string } | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const pathRef = useRef(note.path)
@@ -47,6 +52,7 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
     try {
       await vault.save(pathRef.current, p.fm, p.body)
       if (!pending.current) setSaveState('salvato')
+      if (p.fm.id) void afterSave(String(p.fm.id), opened.current, mine.current)
     } catch (e) {
       setSaveState('errore')
       dialogs.toast(`Salvataggio non riuscito: ${(e as Error).message}`)
@@ -54,11 +60,21 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
   }
 
   const schedule = (nfm: Frontmatter, nbody: string): void => {
+    // le versioni stanno sotto l'id della scena: chi arriva da Obsidian senza id lo riceve alla prima modifica
+    if (!nfm.id) {
+      nfm = { ...nfm, id: crypto.randomUUID() }
+      setFm(nfm)
+    }
     pending.current = { fm: nfm, body: nbody }
     setSaveState('modificato')
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(flush, SAVE_DELAY)
   }
+
+  useEffect(() => {
+    if (note.fm.id) beginSession(String(note.fm.id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const onUnload = (): void => {
@@ -133,6 +149,23 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
     onOpenPath(path, false)
   }
 
+  /** Apre le versioni; se la scena non ha ancora un id gliene dà uno. */
+  const openVersions = async (): Promise<void> => {
+    if (!fm.id) {
+      schedule({ ...fm }, body)
+      await flush()
+    } else await flush()
+    setVersions(true)
+  }
+
+  /** Rimette il testo di una versione: non conta come parole scritte oggi. */
+  const restore = async (b: string): Promise<void> => {
+    setBody(b)
+    counted.current = countText(b).words
+    schedule(fm, b)
+    await flush()
+  }
+
   const scenes = scenesInOrder(manuscriptTree())
   const idx = scenes.findIndex((s) => s.path === note.path)
   const prev = idx > 0 ? scenes[idx - 1] : undefined
@@ -205,12 +238,25 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
           >
             {stats.carattere === 'serif' ? '⌨' : '𝔄'}
           </button>
+          <button type="button" title="Versioni della scena: vedere, confrontare, tornare indietro" onClick={openVersions}>
+            🕘
+          </button>
           <button type="button" title={full ? 'Esci dallo schermo intero (Esc)' : 'Schermo intero'} aria-pressed={full} onClick={() => setFull(!full)}>
             ⛶
           </button>
         </span>
         <span className={'save-status ' + saveState}>{saveState === 'salvato' ? 'Salvato' : saveState === 'errore' ? 'Errore!' : '…'}</span>
       </footer>
+      {versions && fm.id ? (
+        <VersionsDialog
+          id={String(fm.id)}
+          title={note.title}
+          currentText={mine.current}
+          currentBody={body}
+          onRestore={restore}
+          onClose={() => setVersions(false)}
+        />
+      ) : null}
     </article>
   )
 }

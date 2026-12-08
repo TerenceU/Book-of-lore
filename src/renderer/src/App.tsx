@@ -12,6 +12,7 @@ import { UpdateChecker } from './ui/UpdateChecker'
 import { ManuscriptView, MANUSCRIPT_TAB } from './ui/ManuscriptView'
 import { WritingView } from './ui/WritingView'
 import { loadWriting, onTimerDone } from './writingStore'
+import { startAutoExport, stopAutoExport } from './autoExport'
 import { isScene } from '@shared/manuscript'
 import { libriRoot } from './libri'
 
@@ -187,6 +188,8 @@ function Workspace(): React.JSX.Element {
   useEffect(() => {
     void loadCalendar(vault.root)
     void loadWriting(vault.root)
+    void startAutoExport(vault.root)
+    return stopAutoExport
   }, [])
   useEffect(() => onTimerDone(() => dialogs.toast('⏰ Tempo! Il timer di scrittura è finito.')), [dialogs])
   useVault()

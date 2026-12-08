@@ -80,6 +80,20 @@ export interface LoreApi {
   saveExport(name: string, data: ArrayBuffer): Promise<string | null>
   /** Mostra un file esportato nella sua cartella (solo PC). */
   showExport?(absPath: string): Promise<void>
+  /** File di servizio dentro .bookoflore (per ora le versioni delle scene): nomi dei file di una cartella. */
+  listAux(dir: string): Promise<string[]>
+  /** Testo di un file di servizio, o null se non c'è. */
+  readAux(path: string): Promise<string | null>
+  writeAux(path: string, text: string): Promise<void>
+  /** Cancella un file di servizio (una versione vecchia). */
+  deleteAux(path: string): Promise<void>
+  /**
+   * Esportazione automatica (solo PC): scrive senza chiedere nella cartella `dir` (assoluta),
+   * o in <mondo>/Esportazioni se è null. Restituisce il percorso completo.
+   */
+  writeExport?(dir: string | null, name: string, data: ArrayBuffer): Promise<string>
+  /** Sceglie la cartella per l'esportazione automatica (solo PC). */
+  chooseExportDir?(): Promise<string | null>
   readSetting(name: string): Promise<unknown>
   writeSetting(name: string, data: unknown): Promise<void>
   onEvent(cb: (e: VaultEvent) => void): () => void

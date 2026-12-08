@@ -481,6 +481,38 @@ export class OneDriveVault {
     return res.ok ? ((await res.json()) as DriveItem).webUrl : undefined
   }
 
+  // ---------- file di servizio (.bookoflore/…, es. versioni delle scene) ----------
+
+  async listAux(rel: string): Promise<string[]> {
+    const out: string[] = []
+    let next: string | undefined = `${this.at(rel)}/children?$top=200`
+    while (next) {
+      const res = await this.deps.graph(next)
+      if (res.status === 404) return out
+      const page = (await (await ok(res, 'Elenco delle versioni')).json()) as { value: DriveItem[]; '@odata.nextLink'?: string }
+      for (const it of page.value) if (it.file && it.name) out.push(it.name)
+      next = page['@odata.nextLink']
+    }
+    return out
+  }
+
+  async readAux(rel: string): Promise<string | null> {
+    const res = await this.deps.graph(this.at(rel))
+    if (res.status === 404) return null
+    const it = (await (await ok(res, 'Lettura')).json()) as DriveItem
+    const url = it['@microsoft.graph.downloadUrl']
+    return url ? this.deps.download(url) : null
+  }
+
+  async writeAux(rel: string, text: string): Promise<void> {
+    await ok(await this.put(rel, text), 'Salvataggio su OneDrive')
+  }
+
+  async deleteAux(rel: string): Promise<void> {
+    const res = await this.deps.graph(this.at(rel), { method: 'DELETE' })
+    if (res.status !== 404) await ok(res, 'Cancellazione su OneDrive')
+  }
+
   // ---------- impostazioni (.bookoflore/*.json) ----------
 
   async readSetting(name: string): Promise<unknown> {

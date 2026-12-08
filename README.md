@@ -34,6 +34,15 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
   numeri di pagina (in basso, o in alto «Cognome / Titolo / pagina»). Preimpostazioni: **Libro** e **Per editor**
   (formato standard del manoscritto: Times New Roman 12, interlinea doppia, margini 2,5 cm, rientro 1,25 cm, a sinistra,
   capitoli a un terzo di pagina, frontespizio con recapiti e «circa N parole · N cartelle»).
+- **Esportazione automatica** (solo PC): nella finestra Esporta di un libro, «Tieni aggiornato da solo mentre scrivo».
+  Il .docx e/o il PDF si riscrivono nella cartella scelta (predefinita `Esportazioni/` nel mondo) mezzo minuto dopo che si
+  smette di scrivere, con le stesse scelte di impaginazione; anche per le modifiche arrivate dal telefono. Se il file è aperto
+  in Word riprova dopo un minuto. Scelte in `.bookoflore/esportazione-auto.json`.
+- **Versioni delle scene** (🕘 nella barra di scrittura): si fanno da sole (il testo com'era all'apertura, alla prima
+  modifica, poi una ogni 10 minuti di scrittura) o a mano con un nome. Si vedono, si confrontano parola per parola con il
+  testo attuale e si ripristinano (il testo di prima resta tra le versioni). Stanno in `.bookoflore/versioni/<id della scena>/`,
+  così seguono la scena se la rinomini o la sposti; le vecchie si sfoltiscono (le ultime 30, poi una al giorno per un mese,
+  poi una a settimana; quelle con un nome restano sempre).
 - Aspetto da libro rilegato: cornice in cuoio scuro, schede come pagine avorio; caratteri Cormorant Garamond ed EB Garamond (OFL). Si adatta alle finestre strette.
 
 ## Scaricare
@@ -105,8 +114,7 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
 4. ~~Modalità manoscritto~~ fatta (vedi sopra).
 5. ~~DOCX dentro e fuori~~ fatta (vedi sopra). Il vecchio `.doc` non si legge: va salvato come `.docx` da Word.
 6. ~~PDF stile Word~~ fatta (vedi sopra).
-7. **Esportazione automatica e versioni.** Mentre si scrive, il `.docx` (e se si vuole il PDF) si riscrive da solo
-   in una cartella scelta. Cronologia delle versioni della scena: vedere, confrontare, tornare indietro.
+7. ~~Esportazione automatica e versioni~~ fatta (vedi sopra).
 
 **Mondo:**
 
