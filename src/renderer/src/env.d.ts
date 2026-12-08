@@ -11,3 +11,16 @@ interface ImportMeta {
 declare const __APP_VERSION__: string
 /** Livello della parte nativa Android: si alza a mano quando cambiano android/ o i plugin Capacitor. */
 declare const __NATIVE_LEVEL__: number
+
+/** Percorso di un file incluso nella build (font per il PDF). */
+declare module '*?url' {
+  const url: string
+  export default url
+}
+
+/** Il carattere Times standard del PDF per pdfmake. */
+declare module 'pdfmake/build/standard-fonts/Times.js' {
+  import type { TFontContainer } from 'pdfmake/interfaces'
+  const container: TFontContainer
+  export default container
+}

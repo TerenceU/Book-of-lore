@@ -185,7 +185,12 @@ export function registerVault(getWin: () => BrowserWindow): void {
     const r = await dialog.showSaveDialog(getWin(), {
       title: 'Esporta',
       defaultPath: path.join(dir, path.basename(name)),
-      filters: ext === 'docx' ? [{ name: 'Documento Word', extensions: ['docx'] }] : []
+      filters:
+        ext === 'docx'
+          ? [{ name: 'Documento Word', extensions: ['docx'] }]
+          : ext === 'pdf'
+            ? [{ name: 'Documento PDF', extensions: ['pdf'] }]
+            : []
     })
     if (r.canceled || !r.filePath) return null
     await fs.writeFile(r.filePath, Buffer.from(data))

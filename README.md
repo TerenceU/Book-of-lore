@@ -25,10 +25,15 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
   barra in basso: parole e caratteri, stato, timer, parole di oggi con l'obiettivo e 🔥 giorni di fila.
   «Importa manoscritto…» porta dentro un file Word (.docx), Markdown o testo come nuovo libro: capitoli dai titoli o dalle righe «Capitolo…»,
   scene da `***`. Obiettivo, timer e giorni stanno in `.bookoflore/scrittura.json`.
-- **Esporta in Word** (tasto destro su libro, atto, capitolo o scena; «⤓ Word» nella panoramica): frontespizio con
+- **Esporta in Word o PDF** (tasto destro su libro, atto, capitolo o scena; «⤓ Esporta» nella panoramica): frontespizio con
   titolo e autore, ogni capitolo su pagina nuova, scene separate da «* * *» (o con i loro titoli), numeri di pagina.
   Sul PC si sceglie dove salvare (proposta: `Esportazioni/` nel mondo), sul telefono va in `Esportazioni/` su OneDrive.
-  Il file si reimporta con gli stessi capitoli e scene.
+  Il .docx si reimporta con gli stessi capitoli e scene (il frontespizio viene saltato).
+  Impaginazione uguale per Word e PDF: carattere (Garamond o Times New Roman), dimensione, interlinea, rientro, spazio tra
+  paragrafi, allineamento, inizio capitolo (pagina nuova, titolo a un terzo, titolo da solo su una pagina), A4 o A5, margini,
+  numeri di pagina (in basso, o in alto «Cognome / Titolo / pagina»). Preimpostazioni: **Libro** e **Per editor**
+  (formato standard del manoscritto: Times New Roman 12, interlinea doppia, margini 2,5 cm, rientro 1,25 cm, a sinistra,
+  capitoli a un terzo di pagina, frontespizio con recapiti e «circa N parole · N cartelle»).
 - Aspetto da libro rilegato: cornice in cuoio scuro, schede come pagine avorio; caratteri Cormorant Garamond ed EB Garamond (OFL). Si adatta alle finestre strette.
 
 ## Scaricare
@@ -99,8 +104,7 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
 
 4. ~~Modalità manoscritto~~ fatta (vedi sopra).
 5. ~~DOCX dentro e fuori~~ fatta (vedi sopra). Il vecchio `.doc` non si legge: va salvato come `.docx` da Word.
-6. **PDF stile Word.** Esportazione del libro o di una parte: pagina A4 o A5, margini, numeri di pagina,
-   capitoli su pagina nuova, frontespizio.
+6. ~~PDF stile Word~~ fatta (vedi sopra).
 7. **Esportazione automatica e versioni.** Mentre si scrive, il `.docx` (e se si vuole il PDF) si riscrive da solo
    in una cartella scelta. Cronologia delle versioni della scena: vedere, confrontare, tornare indietro.
 
@@ -109,6 +113,10 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
 8. Mappe di [Azgaar's Fantasy Map Generator](https://github.com/Azgaar/Fantasy-Map-Generator) incorporate,
    con importazione del file `.map`.
 9. Stemmi con [Armoria](https://github.com/Azgaar/armoria).
+10. **Mondo e manoscritto più collegati.** Gli elementi del mondo (personaggi, luoghi, oggetti…) a portata di mano
+    mentre si scrive, e dal mondo si vede dove compaiono nel manoscritto.
+11. **Mondo e linea del tempo.** Trascinare gli elementi del mondo direttamente nella linea del tempo
+    per creare o collegare eventi.
 
 ## Sviluppo
 

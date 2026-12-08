@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import JSZip from 'jszip'
+import { PRESETS } from '@shared/exportCommon'
 import { ExportNode, buildDocx, exportFileName, stripWikiLinks } from '@shared/docxExport'
 import { LINE_MARKER, splitManuscript, wordLinesToMarkers } from '@shared/manuscript'
 import { docxToMarkdown } from './manuscriptFile'
@@ -74,6 +76,61 @@ describe('esportazione in Word', () => {
     expect(txt[0].scenes[0].body).toBe('Uno.\n\n---\n\nDue.')
   })
 
+
+  it('per editor: Times New Roman, interlinea doppia, intestazione, capitoli a un terzo; si reimporta senza il frontespizio', async () => {
+    const book: ExportNode = {
+      kind: 'group',
+      level: 'libro',
+      name: 'Lorna e Finn',
+      children: [
+        { kind: 'group', level: 'capitolo', name: 'Capitolo 1', children: [scene('A', 'Uno.\n\nDue.'), scene('B', 'Tre.')] },
+        { kind: 'group', level: 'capitolo', name: 'Capitolo 2', children: [scene('C', 'Quattro.')] }
+      ]
+    }
+    const data = await buildDocx(book, {
+      titlePage: true,
+      author: 'Terence Rossi',
+      contacts: 'Via Roma 1\nterence@example.com',
+      wordCount: true,
+      sceneTitles: false,
+      layout: PRESETS.editor.layout
+    })
+    const zip = await JSZip.loadAsync(data)
+    const files = Object.keys(zip.files)
+    const docXml = await zip.file('word/document.xml')!.async('string')
+    const styles = await zip.file('word/styles.xml')!.async('string')
+    const headers = await Promise.all(files.filter((f) => /^word\/header\d+\.xml$/.test(f)).map((f) => zip.file(f)!.async('string')))
+    expect(styles).toContain('Times New Roman')
+    expect(styles).toMatch(/w:line="480"/)
+    expect(headers.join('')).toContain('Rossi / Lorna e Finn / ')
+    expect(docXml).toContain('<w:titlePg/>')
+    expect(docXml).toContain('Via Roma 1')
+    expect(docXml).toContain('circa 4 parole')
+    expect(docXml).toMatch(/w:ind w:firstLine="709"/)
+    // A4, margini 2,5 cm
+    expect(docXml).toMatch(/w:pgSz w:w="11907" w:h="16840"/)
+    const chapters = splitManuscript(await docxToMarkdown(data), 'md', 'x')
+    expect(chapters.map((c) => [c.title, c.scenes.map((s) => s.body)])).toEqual([
+      ['Capitolo 1', ['Uno.\n\nDue.', 'Tre.']],
+      ['Capitolo 2', ['Quattro.']]
+    ])
+  })
+
+  it('titolo del capitolo da solo su una pagina: il testo comincia sulla pagina dopo', async () => {
+    const book: ExportNode = {
+      kind: 'group',
+      level: 'libro',
+      name: 'L',
+      children: [{ kind: 'group', level: 'capitolo', name: 'Capitolo 1', children: [scene('A', 'Uno.\n\nDue.')] }]
+    }
+    const data = await buildDocx(book, { titlePage: false, sceneTitles: false, layout: { ...PRESETS.libro.layout, chapterStart: 'ownPage' } })
+    const docXml = await (await JSZip.loadAsync(data)).file('word/document.xml')!.async('string')
+    const uno = docXml.indexOf('Uno.')
+    const before = docXml.slice(docXml.lastIndexOf('<w:p>', uno), uno)
+    expect(before).toContain('<w:pageBreakBefore/>')
+    const due = docXml.indexOf('Due.')
+    expect(docXml.slice(docXml.lastIndexOf('<w:p>', due), due)).not.toContain('pageBreakBefore')
+  })
   it('nome del file', () => {
     expect(exportFileName('Libro: 1 / bozza?')).toBe('Libro 1  bozza.docx')
   })

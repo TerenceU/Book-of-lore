@@ -100,7 +100,11 @@ export const mobileLore: LoreApi = {
 
   async saveExport(name, data) {
     const rel = `Esportazioni/${name}`
-    const type = name.endsWith('.docx') ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/octet-stream'
+    const type = name.endsWith('.docx')
+      ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      : name.endsWith('.pdf')
+        ? 'application/pdf'
+        : 'application/octet-stream'
     await need().writeBinary(rel, data, type)
     return `OneDrive › ${rel}`
   },

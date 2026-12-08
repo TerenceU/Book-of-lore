@@ -175,7 +175,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
         { label: 'Apri in una nuova scheda', action: () => onOpen(n.path, true) },
         { label: 'Rinomina…', action: () => void renameScene(n) },
         { label: 'Sposta in…', action: () => setMoving(n) },
-        { label: 'Esporta in Word…', action: () => setExporting(n) },
+        { label: 'Esporta (Word o PDF)…', action: () => setExporting(n) },
         { label: '', separator: true },
         ...STATUSES.map((st) => ({ label: `${n.status === st.id ? '● ' : '○ '}${st.label}`, action: () => void setStatus(n, st.id) })),
         { label: '', separator: true },
@@ -190,7 +190,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
       { label: 'Rinomina…', action: () => void rename(n) },
       { label: 'Sinossi e appunti (Mondo)', action: () => void synopsis(n) },
       ...(n.level !== 'libro' ? [{ label: 'Sposta in…', action: () => setMoving(n) }] : []),
-      { label: 'Esporta in Word…', action: () => setExporting(n) },
+      { label: 'Esporta (Word o PDF)…', action: () => setExporting(n) },
       { label: '', separator: true },
       { label: 'Elimina…', danger: true, action: () => void remove(n) }
     ]
@@ -347,8 +347,8 @@ export function ManuscriptView({ onOpen }: { onOpen: (path: string, newTab: bool
                   ✎
                 </button>
                 {n.level === 'libro' && (
-                  <button type="button" title="Esporta in Word" onClick={() => act.exportNode(n)}>
-                    ⤓ Word
+                  <button type="button" title="Esporta in Word o PDF" onClick={() => act.exportNode(n)}>
+                    ⤓ Esporta
                   </button>
                 )}
                 {CHILD_LEVELS[n.level!].map((w) => (

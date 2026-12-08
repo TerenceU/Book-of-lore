@@ -2453,9 +2453,56 @@ body.scrittura-piena .content {
   gap: 0.5rem;
   align-items: baseline;
 }
-.export-author {
+.export-sub {
   padding-left: 1.6rem;
 }
-.export-author input {
+.export-sub input[type="text"],
+.export-sub textarea {
   flex: 1;
+}
+.export-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.2rem;
+  align-items: baseline;
+  margin-top: 0.6rem;
+}
+.export-row label {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+}
+.export-label {
+  min-width: 8.5rem;
+  font-weight: 600;
+}
+.export-presets {
+  gap: 0.5rem;
+}
+.export-contacts {
+  align-items: flex-start !important;
+}
+.export-contacts textarea {
+  font: inherit;
+  resize: vertical;
+}
+.export-layout {
+  margin: 0.4rem 0 0.6rem;
+}
+.export-layout summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.export-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.45rem 0.9rem;
+  align-items: center;
+  margin-top: 0.6rem;
+}
+.export-grid input[type='number'] {
+  width: 5rem;
+}
+.export-grid select {
+  max-width: 100%;
 }

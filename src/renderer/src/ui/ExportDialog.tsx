@@ -1,12 +1,47 @@
-// «Esporta in Word»: un libro, un atto, un capitolo o una scena del manoscritto in un .docx.
+// «Esporta»: un libro, un atto, un capitolo o una scena del manoscritto in Word (.docx) o PDF,
+// con l'impaginazione scelta (preimpostazioni «Libro» e «Per editor», o a mano).
 
-import { useState } from 'react'
-import type { ExportNode } from '@shared/docxExport'
+import { useMemo, useState } from 'react'
+import {
+  DEFAULT_MARGIN,
+  type ExportLayout,
+  type ExportNode,
+  PRESETS,
+  type PresetId,
+  normalizeLayout,
+  wordCountLine
+} from '@shared/exportCommon'
 import { LEVEL_LABEL, MsNode } from '@shared/manuscript'
 import { vault } from '../store'
 import { Modal, useDialogs } from './dialogs'
 
 const AUTHOR_KEY = 'bol-autore'
+const CONTACTS_KEY = 'bol-recapiti'
+const PREFS_KEY = 'bol-esporta'
+
+type Format = 'docx' | 'pdf'
+interface Prefs {
+  format: Format
+  layout: ExportLayout
+  wordCount: boolean
+}
+
+function loadPrefs(): Prefs {
+  try {
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>
+    return { format: p.format === 'pdf' ? 'pdf' : 'docx', layout: normalizeLayout(p.layout), wordCount: !!p.wordCount }
+  } catch {
+    return { format: 'docx', layout: PRESETS.libro.layout, wordCount: false }
+  }
+}
+
+const stored = (key: string): string => {
+  try {
+    return localStorage.getItem(key) ?? ''
+  } catch {
+    return ''
+  }
+}
 
 function toExport(n: MsNode): ExportNode {
   return {
@@ -18,33 +53,71 @@ function toExport(n: MsNode): ExportNode {
   }
 }
 
+/** La preimpostazione che corrisponde alle scelte attuali, se c'è. */
+function presetOf(p: Prefs): PresetId | null {
+  for (const id of Object.keys(PRESETS) as PresetId[]) {
+    const pr = PRESETS[id]
+    const same = (Object.keys(pr.layout) as (keyof ExportLayout)[]).every((k) => pr.layout[k] === p.layout[k])
+    if (same && pr.wordCount === p.wordCount) return id
+  }
+  return null
+}
+
+const SPACINGS = [
+  [1, 'Singola'],
+  [1.15, '1,15'],
+  [1.5, '1,5'],
+  [2, 'Doppia']
+] as const
+
 export function ExportDialog({ node, onClose }: { node: MsNode; onClose: () => void }): React.JSX.Element {
   const dialogs = useDialogs()
   const isBook = node.level === 'libro'
+  const [prefs, setPrefs] = useState(loadPrefs)
   const [titlePage, setTitlePage] = useState(isBook)
   const [sceneTitles, setSceneTitles] = useState(false)
-  const [author, setAuthor] = useState(() => {
-    try {
-      return localStorage.getItem(AUTHOR_KEY) ?? ''
-    } catch {
-      return ''
-    }
-  })
+  const [author, setAuthor] = useState(() => stored(AUTHOR_KEY))
+  const [contacts, setContacts] = useState(() => stored(CONTACTS_KEY))
   const [busy, setBusy] = useState(false)
   const what = node.kind === 'scene' ? 'la scena' : `${node.level === 'atto' ? "l'" : 'il '}${LEVEL_LABEL[node.level!].toLowerCase()}`
+  const pdf = prefs.format === 'pdf'
+  const l = prefs.layout
+  const preset = presetOf(prefs)
+  const exportRoot = useMemo(() => toExport(node), [node])
+  const setLayout = (p: Partial<ExportLayout>): void => setPrefs((old) => ({ ...old, layout: { ...old.layout, ...p } }))
+  const usePreset = (id: PresetId): void => setPrefs((old) => ({ ...old, layout: { ...PRESETS[id].layout }, wordCount: PRESETS[id].wordCount }))
+  const num = (v: string): number => (v.trim() === '' ? NaN : Number(v.replace(',', '.')))
 
   const go = async (): Promise<void> => {
     setBusy(true)
     try {
       try {
         localStorage.setItem(AUTHOR_KEY, author.trim())
+        localStorage.setItem(CONTACTS_KEY, contacts.trim())
+        localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs, layout: normalizeLayout(prefs.layout) }))
       } catch {
         /* solo comodità */
       }
-      // la libreria per Word si carica solo quando serve
-      const { buildDocx, exportFileName } = await import('@shared/docxExport')
-      const data = await buildDocx(toExport(node), { titlePage: isBook && titlePage, author: author.trim() || undefined, sceneTitles })
-      const where = await window.lore.saveExport(exportFileName(node.name), data)
+      const withTitle = isBook && titlePage
+      const opts = {
+        titlePage: withTitle,
+        author: author.trim() || undefined,
+        contacts: withTitle ? contacts.trim() || undefined : undefined,
+        wordCount: withTitle && prefs.wordCount,
+        sceneTitles,
+        layout: normalizeLayout(prefs.layout)
+      }
+      const { exportFileName } = await import('@shared/exportCommon')
+      // le librerie per Word e PDF si caricano solo quando servono
+      let data: ArrayBuffer
+      if (pdf) {
+        const { buildPdf } = await import('../pdfRender')
+        data = await buildPdf(exportRoot, opts)
+      } else {
+        const { buildDocx } = await import('@shared/docxExport')
+        data = await buildDocx(exportRoot, opts)
+      }
+      const where = await window.lore.saveExport(exportFileName(node.name, prefs.format), data)
       onClose()
       if (!where) return
       if (window.lore.showExport) {
@@ -58,10 +131,36 @@ export function ExportDialog({ node, onClose }: { node: MsNode; onClose: () => v
   }
 
   return (
-    <Modal title="Esporta in Word" onClose={onClose}>
+    <Modal title="Esporta" onClose={onClose}>
       <p>
-        Esporta {what} «{node.name}» ({node.words.toLocaleString('it-IT')} parole) in un documento .docx.
+        Esporta {what} «{node.name}» ({node.words.toLocaleString('it-IT')} parole).
       </p>
+      <div className="export-row" role="radiogroup" aria-label="Formato">
+        <span className="export-label">Formato</span>
+        <label>
+          <input type="radio" name="formato" checked={!pdf} onChange={() => setPrefs((o) => ({ ...o, format: 'docx' }))} /> Word (.docx)
+        </label>
+        <label>
+          <input type="radio" name="formato" checked={pdf} onChange={() => setPrefs((o) => ({ ...o, format: 'pdf' }))} /> PDF
+        </label>
+      </div>
+      <div className="export-row export-presets">
+        <span className="export-label">Preimpostazione</span>
+        {(Object.keys(PRESETS) as PresetId[]).map((id) => (
+          <button key={id} type="button" className={preset === id ? 'primary' : ''} aria-pressed={preset === id} onClick={() => usePreset(id)}>
+            {PRESETS[id].label}
+          </button>
+        ))}
+        {!preset && <span className="hint">Personalizzata</span>}
+      </div>
+      {preset === 'editor' && (
+        <p className="hint">
+          Formato standard per editori e agenti: Times New Roman 12, interlinea doppia, margini di 2,5 cm, rientro di 1,25 cm,
+          testo allineato a sinistra, capitoli a un terzo di pagina, «Cognome / Titolo / pagina» in alto, frontespizio con
+          recapiti e lunghezza. Se l'editore chiede altro (ad esempio interlinea 1,5) basta cambiarlo qui sotto.
+        </p>
+      )}
+
       <div className="export-options">
         {isBook && (
           <label>
@@ -69,10 +168,25 @@ export function ExportDialog({ node, onClose }: { node: MsNode; onClose: () => v
           </label>
         )}
         {isBook && titlePage && (
-          <label className="export-author">
-            Autore
-            <input type="text" value={author} placeholder="(facoltativo)" onChange={(e) => setAuthor(e.target.value)} />
-          </label>
+          <>
+            <label className="export-sub">
+              Autore
+              <input type="text" value={author} placeholder="(facoltativo)" onChange={(e) => setAuthor(e.target.value)} />
+            </label>
+            <label className="export-sub export-contacts">
+              Recapiti
+              <textarea
+                rows={3}
+                value={contacts}
+                placeholder={'(facoltativi) indirizzo, e-mail, telefono\nuno per riga'}
+                onChange={(e) => setContacts(e.target.value)}
+              />
+            </label>
+            <label className="export-sub">
+              <input type="checkbox" checked={prefs.wordCount} onChange={(e) => setPrefs((o) => ({ ...o, wordCount: e.target.checked }))} /> Lunghezza
+              sul frontespizio ({wordCountLine(exportRoot)})
+            </label>
+          </>
         )}
         {node.kind === 'group' && (
           <label>
@@ -81,9 +195,121 @@ export function ExportDialog({ node, onClose }: { node: MsNode; onClose: () => v
           </label>
         )}
       </div>
+
+      <details className="export-layout" open>
+        <summary>Impaginazione</summary>
+        <div className="export-grid">
+          <label htmlFor="exp-font">Carattere</label>
+          <select id="exp-font" value={l.font} onChange={(e) => setLayout({ font: e.target.value as ExportLayout['font'] })}>
+            <option value="garamond">Garamond</option>
+            <option value="times">Times New Roman</option>
+          </select>
+
+          <label htmlFor="exp-size">Dimensione</label>
+          <span>
+            <input
+              id="exp-size"
+              type="number"
+              min={6}
+              max={30}
+              step={0.5}
+              value={Number.isFinite(l.fontSize) ? l.fontSize : ''}
+              onChange={(e) => setLayout({ fontSize: num(e.target.value) })}
+            />{' '}
+            pt
+          </span>
+
+          <label htmlFor="exp-line">Interlinea</label>
+          <select id="exp-line" value={String(l.lineSpacing)} onChange={(e) => setLayout({ lineSpacing: Number(e.target.value) })}>
+            {!SPACINGS.some(([v]) => v === l.lineSpacing) && <option value={String(l.lineSpacing)}>{String(l.lineSpacing).replace('.', ',')}</option>}
+            {SPACINGS.map(([v, label]) => (
+              <option key={v} value={String(v)}>
+                {label}
+              </option>
+            ))}
+          </select>
+
+          <label htmlFor="exp-indent">Rientro prima riga</label>
+          <span>
+            <input
+              id="exp-indent"
+              type="number"
+              min={0}
+              max={5}
+              step={0.05}
+              value={Number.isFinite(l.indentCm) ? l.indentCm : ''}
+              onChange={(e) => setLayout({ indentCm: num(e.target.value) })}
+            />{' '}
+            cm
+          </span>
+
+          <label htmlFor="exp-after">Spazio tra paragrafi</label>
+          <span>
+            <input
+              id="exp-after"
+              type="number"
+              min={0}
+              max={48}
+              step={1}
+              value={Number.isFinite(l.paragraphSpacing) ? l.paragraphSpacing : ''}
+              onChange={(e) => setLayout({ paragraphSpacing: num(e.target.value) })}
+            />{' '}
+            pt
+          </span>
+
+          <label htmlFor="exp-align">Allineamento</label>
+          <select id="exp-align" value={l.align} onChange={(e) => setLayout({ align: e.target.value as ExportLayout['align'] })}>
+            <option value="justify">Giustificato</option>
+            <option value="left">A sinistra</option>
+          </select>
+
+          <label htmlFor="exp-chapter">Inizio capitolo</label>
+          <select id="exp-chapter" value={l.chapterStart} onChange={(e) => setLayout({ chapterStart: e.target.value as ExportLayout['chapterStart'] })}>
+            <option value="newPage">Pagina nuova</option>
+            <option value="third">Pagina nuova, titolo a un terzo</option>
+            <option value="ownPage">Titolo da solo su una pagina</option>
+          </select>
+
+          <label htmlFor="exp-page">Pagina</label>
+          <select
+            id="exp-page"
+            value={l.pageSize}
+            onChange={(e) => {
+              const pageSize = e.target.value as ExportLayout['pageSize']
+              setLayout({ pageSize, marginMm: DEFAULT_MARGIN[pageSize] })
+            }}
+          >
+            <option value="A4">A4 (21 × 29,7 cm)</option>
+            <option value="A5">A5 (14,8 × 21 cm, formato libro)</option>
+          </select>
+
+          <label htmlFor="exp-margin">Margini</label>
+          <span>
+            <input
+              id="exp-margin"
+              type="number"
+              min={5}
+              max={60}
+              step={1}
+              value={Number.isFinite(l.marginMm) ? l.marginMm : ''}
+              onChange={(e) => setLayout({ marginMm: num(e.target.value) })}
+            />{' '}
+            mm
+          </span>
+
+          <label htmlFor="exp-num">Numeri di pagina</label>
+          <select id="exp-num" value={l.pageNumbers} onChange={(e) => setLayout({ pageNumbers: e.target.value as ExportLayout['pageNumbers'] })}>
+            <option value="none">Nessuno</option>
+            <option value="footer">In basso al centro</option>
+            <option value="header">In alto: Cognome / Titolo / pagina</option>
+          </select>
+        </div>
+      </details>
+
       <p className="hint">
-        Ogni capitolo comincia su una pagina nuova, con i numeri di pagina in basso. Il file si può reimportare: capitoli e scene
-        tornano uguali.
+        {pdf
+          ? 'Il frontespizio non ha numero di pagina; un titolo non resta da solo in fondo alla pagina.'
+          : 'Il file si può reimportare: capitoli e scene tornano uguali (il frontespizio viene saltato).'}
       </p>
       <div className="modal-buttons">
         <button type="button" onClick={onClose}>
