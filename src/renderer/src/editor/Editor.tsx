@@ -36,6 +36,11 @@ export function Editor({ value, onChange, onOpenLink, placeholder }: Props): Rea
     ],
     content: value,
     contentType: 'markdown',
+    // il cursore non deve finire sotto la barra degli strumenti (in alto) o la barra di scrittura (in basso)
+    editorProps: {
+      scrollThreshold: { top: 80, bottom: 120, left: 0, right: 0 },
+      scrollMargin: { top: 80, bottom: 120, left: 0, right: 0 }
+    },
     shouldRerenderOnTransaction: true,
     onUpdate: ({ editor }) => {
       // un [[collegamento]] rimasto testo semplice non va salvato con i caratteri di escape

@@ -47,6 +47,51 @@ export function isScene(path: string): boolean {
   return inManuscript(path) && /\.md$/i.test(path) && !isFolderNotePath(path)
 }
 
+// ---- Mondo ↔ Manoscritto ----
+// In Mondo (cartella Libri) stanno sinossi e appunti, nel Manoscritto il testo: si associano per nome.
+
+/** Nome confrontabile: maiuscole, spazi, trattini (– — -) e i due punti dei nomi di file non contano. */
+export function normName(s: string): string {
+  return s
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[‐-―−]/g, '-')
+    .replace(/[꞉：]/g, ':')
+    .replace(/[’‘]/g, "'")
+    .replace(/\s*-\s*/g, ' - ')
+    .replace(/\s+/g, ' ')
+    .replace(/[.\s]+$/, '')
+    .trim()
+}
+
+export interface NamedEntry {
+  path: string
+  name: string
+  /** Nomi dei figli diretti (capitoli di un libro…). */
+  children: string[]
+}
+
+/**
+ * La corrispondente di una parte: prima per nome; se nessuna ha lo stesso nome,
+ * quella che ha più figli in comune (un libro che contiene gli stessi capitoli).
+ */
+export function findCounterpart<T extends NamedEntry>(name: string, children: string[], candidates: T[]): T | undefined {
+  const n = normName(name)
+  const exact = candidates.find((c) => normName(c.name) === n)
+  if (exact || !children.length) return exact
+  const mine = new Set(children.map(normName))
+  let best: T | undefined
+  let bestScore = 0
+  for (const c of candidates) {
+    const score = c.children.filter((ch) => mine.has(normName(ch))).length
+    if (score > bestScore) {
+      best = c
+      bestScore = score
+    }
+  }
+  return best
+}
+
 // ---- conteggi ----
 
 export function countText(md: string): { words: number; chars: number } {

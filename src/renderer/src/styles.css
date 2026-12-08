@@ -1891,6 +1891,13 @@ input[type='checkbox'] {
 }
 .writing-page {
   flex: 1;
+  /* spazio sotto l'ultima riga: si può sempre scrivere sopra la barra in fondo */
+  padding-bottom: 6rem;
+}
+/* anche lo scorrimento da tastiera (frecce, Pag giù) tiene conto della barra */
+.content:has(.writing) {
+  scroll-padding-bottom: 7rem;
+  scroll-padding-top: 5rem;
 }
 .writing .toolbar {
   justify-content: center;
@@ -2392,4 +2399,44 @@ body.scrittura-piena .content {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* ---------- manoscritto: trascinare e spostare ---------- */
+
+.mst-line.dragging,
+.mst-row.dragging {
+  opacity: 0.4;
+}
+.mst-line.drop-inside,
+.mst-row.drop-inside {
+  background: var(--leather-3);
+  outline: 1px dashed var(--gilt);
+  outline-offset: -1px;
+}
+.mst-line.drop-before,
+.mst-row.drop-before {
+  box-shadow: inset 0 2px 0 var(--gilt);
+}
+.mst-line.drop-after,
+.mst-row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--gilt);
+}
+.move-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 55vh;
+  overflow: auto;
+}
+.move-list button {
+  width: 100%;
+  text-align: left;
+  border-color: transparent;
+  background: none;
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+}
+.move-list button:hover:not(:disabled) {
+  background: var(--page-3);
+  border-color: var(--line-strong);
 }

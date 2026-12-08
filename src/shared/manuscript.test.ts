@@ -13,7 +13,9 @@ import {
   wordsByBook,
   wordsInLast,
   cleanPrefs,
-  DEFAULT_PREFS
+  DEFAULT_PREFS,
+  normName,
+  findCounterpart
 } from './manuscript'
 
 describe('manoscritto: conteggi', () => {
@@ -186,5 +188,21 @@ describe('manoscritto: livelli', () => {
       ['Atto vuoto', 'atto'],
       ['Cap 1', 'capitolo']
     ])
+  })
+})
+
+describe('manoscritto: Mondo ↔ Manoscritto', () => {
+  it('confronta i nomi senza badare a trattini, spazi e maiuscole', () => {
+    expect(normName('Capitolo 1 – Il villaggio di Fertin')).toBe(normName('capitolo 1 -  il villaggio di Fertin'))
+    expect(normName('L’incontro: parte 2')).toBe(normName("L'incontro꞉ parte 2"))
+  })
+  it('trova la corrispondente per nome, o per capitoli in comune', () => {
+    const mondo = [
+      { path: 'Libri/Libro 1 - Lorna e Finn', name: 'Libro 1 - Lorna e Finn', children: ['Capitolo 1 - Fertin', 'Capitolo 2 - La piaga'] },
+      { path: 'Libri/Il re dei ladri', name: 'Il re dei ladri', children: ['Prologo'] }
+    ]
+    expect(findCounterpart('Il Re dei ladri', [], mondo)?.path).toBe('Libri/Il re dei ladri')
+    expect(findCounterpart('Le cronache dei Tulifoglie', ['Capitolo 2 – La piaga', 'Capitolo 3'], mondo)?.path).toBe('Libri/Libro 1 - Lorna e Finn')
+    expect(findCounterpart('Altro', ['Nulla'], mondo)).toBeUndefined()
   })
 })

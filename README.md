@@ -16,7 +16,11 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
 - Le date si scrivono liberamente («Anno 1441, Era 4», «12 Gero 1441 Era 4», «1441 E4»); sotto il campo si vede come sono state capite, e l'età alla morte.
 - **Manoscritto** (Ctrl+M o 📖): i libri del mondo si scrivono in `Manoscritto/<Libro>/<Atto>/<Capitolo>/<Scena>.md`
   (gli atti sono facoltativi). Nell'elenco a sinistra le schede «Mondo» e «Manoscritto». Panoramica con parole
-  e stato (bozza, rivista, finita) per ramo, nuovi libri/atti/capitoli/scene, ordine con ↑↓, sinossi nella nota cartella.
+  e stato (bozza, rivista, finita) per ramo, nuovi libri/atti/capitoli/scene, ordine con ↑↓; nell'elenco si trascinano
+  per riordinarli o spostarli (o tasto destro › «Sposta in…»).
+  Sinossi e appunti stanno in Mondo › **Libri** (`Libri/<Libro>/<Atto>/<Capitolo>/`): una parte del manoscritto e una scheda
+  di Libri con lo stesso nome sono associate. «Sinossi e appunti» dal manoscritto apre (o crea) la scheda in Mondo;
+  dal tasto destro su un capitolo in Mondo «Genera capitolo nel manoscritto» crea libro, atto e capitolo che mancano.
   Pagina di scrittura a colonna centrale (carattere da libro o da macchina da scrivere, A−/A+, schermo intero) con
   barra in basso: parole e caratteri, stato, timer, parole di oggi con l'obiettivo e 🔥 giorni di fila.
   «Importa manoscritto…» porta dentro un file Word (.docx), Markdown o testo come nuovo libro: capitoli dai titoli o dalle righe «Capitolo…»,

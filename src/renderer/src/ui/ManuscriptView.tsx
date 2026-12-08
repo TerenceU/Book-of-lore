@@ -3,7 +3,7 @@
 // - ManuscriptTree: lo stesso albero, compatto, nella scheda «Manoscritto» dell'elenco a sinistra.
 
 import { useRef, useState, useSyncExternalStore } from 'react'
-import { baseName, dirName, safeFileName } from '@shared/links'
+import { baseName, dirName } from '@shared/links'
 import {
   CHILD_LEVELS,
   LEVEL_LABEL,
@@ -11,7 +11,6 @@ import {
   MANUSCRIPT_FOLDER,
   MsNode,
   STATUSES,
-  buildManuscript,
   dayKey,
   scenesInOrder,
   splitManuscript
@@ -19,17 +18,15 @@ import {
 import { useVault, vault } from '../store'
 import { useWriting, useWritingPrefs } from '../writingStore'
 import { FireButton } from './WritingDiary'
-import { MenuItem, useDialogs } from './dialogs'
+import { MenuItem, Modal, useDialogs } from './dialogs'
+import { createGroup, findMsNode, msTree, openMondoNotes } from '../libri'
 import { readManuscriptFile } from '../manuscriptFile'
 
 export const MANUSCRIPT_TAB = '::manoscritto'
 
 const fmt = (n: number): string => n.toLocaleString('it-IT')
 
-export function manuscriptTree(): MsNode[] {
-  const items = [...vault.notes.values()].map((n) => ({ path: n.path, title: n.title, fm: n.fm, body: n.body }))
-  return buildManuscript(items, vault.folders)
-}
+export const manuscriptTree = msTree
 
 // ---- rami chiusi (condivisi tra panoramica ed elenco) ----
 
@@ -75,14 +72,6 @@ function useCollapsed(): Set<string> {
 
 // ---- operazioni ----
 
-/** Nome libero in una cartella (per le cartelle: il disco non aggiunge numeri da sé). */
-function freeFolderName(parent: string, name: string): string {
-  const taken = new Set([...vault.folders].filter((f) => dirName(f) === parent).map((f) => baseName(f).toLowerCase()))
-  let n = safeFileName(name) || 'Senza titolo'
-  for (let i = 2; taken.has(n.toLowerCase()); i++) n = `${safeFileName(name)} (${i})`
-  return n
-}
-
 /** Nota cartella di un gruppo (sinossi, ordine, livello): la crea se manca. */
 async function ensureGroupNote(g: MsNode, order?: number): Promise<string> {
   if (g.note) return g.note
@@ -102,15 +91,16 @@ async function setOrder(n: MsNode, order: number): Promise<void> {
   if (note && note.fm.ordine !== order) await vault.save(path, { ...note.fm, ordine: order }, note.body)
 }
 
-/** Crea un gruppo (libro, atto, capitolo) con la sua nota cartella. */
-async function createGroup(parentPath: string, name: string, level: Level, order: number): Promise<string> {
-  const dir = await vault.createFolder(parentPath, freeFolderName(parentPath, name))
-  const fm: Record<string, unknown> = { ordine: order }
-  if (level !== 'libro') fm.livello = level
-  if (baseName(dir) !== name) fm.titolo = name
-  await vault.createNote(dir, baseName(dir), undefined, { fm, body: '' })
-  return dir
+/** Dove può stare una parte: i libri in cima, atti e capitoli nei libri, capitoli negli atti, scene nei capitoli. */
+export function canContain(dest: Level | 'root', n: MsNode): boolean {
+  if (n.kind === 'scene') return dest === 'capitolo' || dest === 'parte'
+  if (n.level === 'libro') return dest === 'root'
+  if (n.level === 'atto') return dest === 'libro'
+  return dest === 'libro' || dest === 'atto'
 }
+
+const levelOf = (path: string, tree: MsNode[]): Level | 'root' =>
+  path === MANUSCRIPT_FOLDER ? 'root' : (findMsNode(tree, path)?.level ?? 'root')
 
 function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
   const dialogs = useDialogs()
@@ -184,6 +174,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
       return [
         { label: 'Apri in una nuova scheda', action: () => onOpen(n.path, true) },
         { label: 'Rinomina…', action: () => void renameScene(n) },
+        { label: 'Sposta in…', action: () => setMoving(n) },
         { label: '', separator: true },
         ...STATUSES.map((st) => ({ label: `${n.status === st.id ? '● ' : '○ '}${st.label}`, action: () => void setStatus(n, st.id) })),
         { label: '', separator: true },
@@ -196,7 +187,8 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
       })),
       { label: '', separator: true },
       { label: 'Rinomina…', action: () => void rename(n) },
-      { label: 'Sinossi e appunti', action: () => void synopsis(n) },
+      { label: 'Sinossi e appunti (Mondo)', action: () => void synopsis(n) },
+      ...(n.level !== 'libro' ? [{ label: 'Sposta in…', action: () => setMoving(n) }] : []),
       { label: '', separator: true },
       { label: 'Elimina…', danger: true, action: () => void remove(n) }
     ]
@@ -207,7 +199,41 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
     dialogs.menu(e.clientX, e.clientY, menuItems(n, rootList))
   }
 
-  const synopsis = (g: MsNode): Promise<void> => run('Apro…', async () => onOpen(await ensureGroupNote(g, g.order), true))
+  /** Sinossi e appunti: la scheda con lo stesso nome in Mondo › Libri. */
+  const synopsis = (g: MsNode): Promise<void> => run('Apro…', async () => onOpen(await openMondoNotes(g), true))
+
+  /** Sposta una parte dentro `destPath` (cartella del gruppo o Manoscritto), alla posizione `index` (in fondo se manca). */
+  const moveTo = async (n: MsNode, destPath: string, index?: number): Promise<void> => {
+    if (!canContain(levelOf(destPath, msTree()), n)) {
+      dialogs.toast(`Qui non può stare: ${n.kind === 'scene' ? 'le scene vanno nei capitoli' : n.level === 'libro' ? 'i libri stanno in cima' : n.level === 'atto' ? 'gli atti vanno nei libri' : 'i capitoli vanno nei libri o negli atti'}`)
+      return
+    }
+    if (destPath === n.path || destPath.startsWith(n.path + '/')) return
+    await run('Sposto…', async () => {
+      let np = n.path
+      if (dirName(n.path) !== destPath) np = await vault.move(n.path, n.kind === 'scene' ? 'note' : 'folder', destPath)
+      if (destPath !== MANUSCRIPT_FOLDER) toggleCollapsed(destPath, false)
+      const tree = msTree()
+      const list = destPath === MANUSCRIPT_FOLDER ? tree : (findMsNode(tree, destPath)?.children ?? [])
+      const me = list.find((x) => x.path === np)
+      if (!me) return
+      const others = list.filter((x) => x !== me)
+      others.splice(Math.max(0, Math.min(index ?? others.length, others.length)), 0, me)
+      for (let k = 0; k < others.length; k++) await setOrder(others[k], k + 1)
+    })
+  }
+
+  const [moving, setMoving] = useState<MsNode | null>(null)
+  const picker = moving && (
+    <MovePicker
+      node={moving}
+      onClose={() => setMoving(null)}
+      onPick={(dest) => {
+        setMoving(null)
+        void moveTo(moving, dest)
+      }}
+    />
+  )
 
   const importFile = async (file: File, books: number): Promise<void> => {
     const title = file.name.replace(/\.[^.]+$/, '')
@@ -239,7 +265,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
     })
   }
 
-  return { busy, add, move, rename, synopsis, importFile, menu }
+  return { busy, add, move, rename, synopsis, importFile, menu, moveTo, picker }
 }
 
 /** Pulsante + file nascosto per importare. */
@@ -309,7 +335,7 @@ export function ManuscriptView({ onOpen }: { onOpen: (path: string, newTab: bool
               <StatusBar counts={n.counts} />
               <span className="ms-words">{fmt(n.words)}</span>
               <span className="ms-actions">
-                <button type="button" title="Sinossi e appunti" onClick={() => act.synopsis(n)}>
+                <button type="button" title="Sinossi e appunti (in Mondo)" onClick={() => act.synopsis(n)}>
                   📝
                 </button>
                 <button type="button" title="Rinomina" onClick={() => act.rename(n)}>
@@ -372,6 +398,7 @@ export function ManuscriptView({ onOpen }: { onOpen: (path: string, newTab: bool
           </p>
         </div>
       )}
+      {act.picker}
     </article>
   )
 }
@@ -424,6 +451,57 @@ export function ManuscriptTree({
   const tree = manuscriptTree()
   const act = useManuscriptActions(onOpen)
   const total = tree.reduce((a, n) => a + n.words, 0)
+  // trascinamento: cosa si sta spostando e dove cadrebbe
+  const [drag, setDrag] = useState<MsNode | null>(null)
+  const [drop, setDrop] = useState<{ path: string; where: 'before' | 'inside' | 'after' } | null>(null)
+
+  /** Dove cadrebbe la parte trascinata su questa riga (o null se lì non può stare). */
+  const dropAt = (e: React.DragEvent, n: MsNode): 'before' | 'inside' | 'after' | null => {
+    if (!drag || drag.path === n.path || n.path.startsWith(drag.path + '/')) return null
+    const r = e.currentTarget.getBoundingClientRect()
+    const y = (e.clientY - r.top) / r.height
+    const inside = n.kind === 'group' && canContain(n.level!, drag)
+    const beside = canContain(levelOf(dirName(n.path), tree), drag)
+    if (inside && (!beside || (y > 0.25 && y < 0.75))) return 'inside'
+    if (beside) return y < 0.5 ? 'before' : 'after'
+    return null
+  }
+
+  const dragProps = (n: MsNode): React.HTMLAttributes<HTMLElement> & { draggable: boolean } => ({
+    draggable: true,
+    onDragStart: (e) => {
+      e.stopPropagation()
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData('text/plain', n.name)
+      setDrag(n)
+    },
+    onDragEnd: () => {
+      setDrag(null)
+      setDrop(null)
+    },
+    onDragOver: (e) => {
+      const where = dropAt(e, n)
+      if (!where) return setDrop(null)
+      e.preventDefault()
+      e.stopPropagation()
+      e.dataTransfer.dropEffect = 'move'
+      if (drop?.path !== n.path || drop.where !== where) setDrop({ path: n.path, where })
+    },
+    onDrop: (e) => {
+      const where = dropAt(e, n)
+      const d = drag
+      setDrag(null)
+      setDrop(null)
+      if (!where || !d) return
+      e.preventDefault()
+      if (where === 'inside') return void act.moveTo(d, n.path)
+      const parent = dirName(n.path)
+      const list = (parent === MANUSCRIPT_FOLDER ? tree : (findMsNode(tree, parent)?.children ?? [])).filter((x) => x.path !== d.path)
+      const i = list.findIndex((x) => x.path === n.path)
+      void act.moveTo(d, parent, where === 'before' ? i : i + 1)
+    }
+  })
+  const dropClass = (n: MsNode): string => (drop?.path === n.path ? ' drop-' + drop.where : '') + (drag?.path === n.path ? ' dragging' : '')
 
   const rows = (list: MsNode[], depth: number): React.JSX.Element[] =>
     list.flatMap((n) => {
@@ -433,8 +511,9 @@ export function ManuscriptTree({
           <li key={n.path}>
             <button
               type="button"
-              className={'mst-row scene' + (activePath === n.path ? ' active' : '')}
+              className={'mst-row scene' + (activePath === n.path ? ' active' : '') + dropClass(n)}
               style={pad}
+              {...dragProps(n)}
               onContextMenu={(e) => act.menu(e, n, tree)}
               onClick={(e) => onOpen(n.path, e.ctrlKey || e.metaKey)}
             >
@@ -449,7 +528,7 @@ export function ManuscriptTree({
       const addScene = CHILD_LEVELS[n.level!].includes('scena')
       return [
         <li key={n.path} className={'mst-group level-' + n.level}>
-          <div className="mst-line" onContextMenu={(e) => act.menu(e, n, tree)}>
+          <div className={'mst-line' + dropClass(n)} {...dragProps(n)} onContextMenu={(e) => act.menu(e, n, tree)}>
             <button type="button" className="mst-row" style={pad} aria-expanded={open} onClick={() => toggleCollapsed(n.path)}>
               <span className="mst-caret">{open ? '▾' : '▸'}</span>
               <span className="mst-icon">{LEVEL_ICON[n.level!]}</span>
@@ -487,7 +566,45 @@ export function ManuscriptTree({
         <ImportButton label="Importa…" disabled={!!act.busy} onFile={(f) => act.importFile(f, tree.length)} />
         <span className="mst-total">{act.busy ?? `${fmt(total)} parole`}</span>
       </div>
+      {act.picker}
     </div>
   )
 }
 
+/** «Sposta in…»: l'elenco dei posti dove la parte può stare (serve anche dove non si può trascinare, come sul telefono). */
+function MovePicker({ node, onClose, onPick }: { node: MsNode; onClose: () => void; onPick: (dest: string) => void }): React.JSX.Element {
+  const tree = msTree()
+  const options: { path: string; label: string; depth: number }[] = []
+  const walk = (list: MsNode[], depth: number): void => {
+    for (const g of list) {
+      if (g.kind !== 'group' || g.path === node.path) continue
+      if (canContain(g.level!, node)) options.push({ path: g.path, label: `${LEVEL_ICON[g.level!]} ${g.name}`, depth })
+      walk(g.children, depth + 1)
+    }
+  }
+  walk(tree, 0)
+  const here = dirName(node.path)
+  return (
+    <Modal title={`Sposta «${node.name}»`} onClose={onClose}>
+      {options.length ? (
+        <ul className="move-list">
+          {options.map((o) => (
+            <li key={o.path}>
+              <button type="button" disabled={o.path === here} style={{ paddingLeft: `${0.6 + o.depth * 1}rem` }} onClick={() => onPick(o.path)}>
+                {o.label}
+                {o.path === here && ' (è già qui)'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="hint">Non c'è un altro posto adatto: crea prima un libro, un atto o un capitolo.</p>
+      )}
+      <div className="modal-buttons">
+        <button type="button" onClick={onClose}>
+          Annulla
+        </button>
+      </div>
+    </Modal>
+  )
+}

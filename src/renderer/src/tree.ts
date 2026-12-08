@@ -47,7 +47,8 @@ export function buildTree(): TreeNode[] {
   for (const f of vault.folders) getFolder(f)
   // i tipi senza ancora una cartella compaiono comunque, per poterci creare schede
   const existing = new Set([...vault.folders].map((f) => f.toLowerCase()))
-  for (const t of TYPE_BY_FOLDER.values()) if (!existing.has(t.folder.toLowerCase())) getFolder(t.folder)
+  for (const t of new Set(TYPE_BY_FOLDER.values()))
+    if (![t.folder, ...(t.legacyFolders ?? [])].some((f) => existing.has(f.toLowerCase()))) getFolder(t.folder)
   const rootNotes: TreeNode[] = []
   for (const n of vault.notes.values()) {
     const dir = dirName(n.path)

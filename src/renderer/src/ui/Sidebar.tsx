@@ -7,6 +7,7 @@ import { MenuItem, useDialogs } from './dialogs'
 import { VersionTag } from './Settings'
 import { MANUSCRIPT_FOLDER, inManuscript } from '@shared/manuscript'
 import { MANUSCRIPT_TAB, ManuscriptTree } from './ManuscriptView'
+import { firstSceneOf, generateInManuscript, inLibri, libriRoot, manuscriptFor } from '../libri'
 
 interface Props {
   activePath: string | null
@@ -174,10 +175,38 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
       { separator: true, label: '' }
     ]
     if (node.note || node.kind === 'note') items.push({ label: 'Apri in una nuova scheda', action: () => onOpen(node.note!.path, true) })
+    // Mondo › Libri: il capitolo corrispondente nel manoscritto (libri e atti compresi)
+    const libriPath = node.note?.path ?? node.path
+    // un capitolo è una cartella dentro un libro, o una scheda semplice messa direttamente nel libro
+    const relDepth = (node.kind === 'folder' ? node.path : libriPath).split('/').length - libriRoot().split('/').length
+    const isChapterLike = node.kind === 'folder' ? relDepth >= 2 : relDepth === 2
+    if (inLibri(libriPath) && isChapterLike) {
+      const ms = manuscriptFor(libriPath)
+      items.push(
+        ms
+          ? { label: '📖 Apri nel manoscritto', action: () => void openInManuscript(libriPath) }
+          : { label: '📖 Genera capitolo nel manoscritto', action: () => void openInManuscript(libriPath) },
+        { separator: true, label: '' }
+      )
+    }
     if (!isTypeRoot) items.push({ label: 'Rinomina…', action: () => rename(node) })
     items.push({ label: window.lore.platform === 'android' ? 'Apri in OneDrive' : 'Mostra in Esplora risorse', action: () => window.lore.reveal(node.note?.path ?? node.path) })
     if (!isTypeRoot) items.push({ separator: true, label: '' }, { label: 'Elimina…', danger: true, action: () => remove(node) })
     return items
+  }
+
+  /** Apre (creandolo se manca) il capitolo del manoscritto che corrisponde a una scheda di Mondo › Libri. */
+  const openInManuscript = async (path: string): Promise<void> => {
+    try {
+      const r = await generateInManuscript(path)
+      if (!r) return dialogs.toast('Scegli un capitolo dentro un libro (Libri › Libro › Capitolo)')
+      const g = manuscriptFor(path)
+      const scene = g && (g.level === 'capitolo' || g.level === 'parte') ? await firstSceneOf(r.path) : null
+      if (r.created) dialogs.toast(`Creato nel manoscritto: ${r.path.split('/').slice(1).join(' › ')}`)
+      onOpen(scene ?? MANUSCRIPT_TAB, true)
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
   }
 
   const moveTo = async (drag: DragItem, dest: string): Promise<void> => {

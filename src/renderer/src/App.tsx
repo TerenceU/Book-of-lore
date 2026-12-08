@@ -13,6 +13,7 @@ import { ManuscriptView, MANUSCRIPT_TAB } from './ui/ManuscriptView'
 import { WritingView } from './ui/WritingView'
 import { loadWriting, onTimerDone } from './writingStore'
 import { isScene } from '@shared/manuscript'
+import { libriRoot } from './libri'
 
 /** Schede che non sono file (es. la linea del tempo). */
 const isVirtual = (p: string): boolean => p.startsWith("::")
@@ -233,6 +234,34 @@ function Workspace(): React.JSX.Element {
     const map = (p: string): string =>
       oldPath.endsWith('/') ? (p.startsWith(oldPath) ? newPath + p.slice(oldPath.length) : p) : p === oldPath ? newPath : p
     setTabs((t) => ({ list: t.list.map(map), active: t.active && map(t.active) }))
+  }, [])
+
+  // la vecchia cartella «Capitoli» ora si chiama «Libri»: si chiede una volta sola se rinominarla
+  useEffect(() => {
+    const old = libriRoot()
+    if (old.toLowerCase() === 'libri') return
+    const key = `bol-libri-chiesto:${vault.root}`
+    try {
+      if (localStorage.getItem(key)) return
+      localStorage.setItem(key, '1')
+    } catch {
+      return
+    }
+    void (async () => {
+      const ok = await dialogs.confirm(
+        'Capitoli → Libri',
+        `In Mondo la sezione «${old}» ora si chiama «Libri» (sinossi e appunti di libri, atti e capitoli). Rinomino anche la cartella sul disco? I collegamenti restano validi.`,
+        'Rinomina'
+      )
+      if (!ok) return
+      try {
+        const nd = await vault.renameFolder(old, 'Libri')
+        renamed(old + '/', nd + '/')
+      } catch (e) {
+        dialogs.toast((e as Error).message)
+      }
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const close = (path: string): void =>

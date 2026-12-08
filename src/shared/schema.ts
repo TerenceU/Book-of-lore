@@ -33,6 +33,8 @@ export interface TypeDef {
   id: string
   /** Cartella di primo livello. */
   folder: string
+  /** Nomi vecchi della cartella, ancora riconosciuti. */
+  legacyFolders?: string[]
   singular: string
   plural: string
   icon: string
@@ -74,11 +76,13 @@ const LANGUAGES = (faFrom: string, fa = 'localLanguages'): FieldDef =>
 
 export const TYPES: TypeDef[] = [
   {
+    // sinossi e appunti dei libri (il testo sta nel Manoscritto): Libri/<Libro>/<Atto>/<Capitolo>/
     id: 'capitoli',
-    folder: 'Capitoli',
+    folder: 'Libri',
+    legacyFolders: ['Capitoli'],
     singular: 'Capitolo',
-    plural: 'Capitoli',
-    icon: '📜',
+    plural: 'Libri',
+    icon: '📚',
     fa: 'chapters',
     fields: [],
     sections: []
@@ -453,7 +457,9 @@ for (const t of TYPES) {
 }
 
 export const TYPE_BY_ID = new Map(TYPES.map((t) => [t.id, t]))
-export const TYPE_BY_FOLDER = new Map(TYPES.map((t) => [t.folder.toLowerCase(), t]))
+export const TYPE_BY_FOLDER = new Map(
+  TYPES.flatMap((t) => [t.folder, ...(t.legacyFolders ?? [])].map((f) => [f.toLowerCase(), t] as [string, TypeDef]))
+)
 
 /** Il tipo di una scheda: dal frontmatter, altrimenti dalla cartella di primo livello. */
 export function typeOf(path: string, tipo: unknown): TypeDef | undefined {
