@@ -20,7 +20,7 @@ import { useWriting, useWritingPrefs } from '../writingStore'
 import { FireButton } from './WritingDiary'
 import { MenuItem, Modal, useDialogs } from './dialogs'
 import { createGroup, findMsNode, msTree, openMondoNotes } from '../libri'
-import { readManuscriptFile } from '../manuscriptFile'
+import { ExportDialog } from './ExportDialog'
 
 export const MANUSCRIPT_TAB = '::manoscritto'
 
@@ -175,6 +175,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
         { label: 'Apri in una nuova scheda', action: () => onOpen(n.path, true) },
         { label: 'Rinomina…', action: () => void renameScene(n) },
         { label: 'Sposta in…', action: () => setMoving(n) },
+        { label: 'Esporta in Word…', action: () => setExporting(n) },
         { label: '', separator: true },
         ...STATUSES.map((st) => ({ label: `${n.status === st.id ? '● ' : '○ '}${st.label}`, action: () => void setStatus(n, st.id) })),
         { label: '', separator: true },
@@ -189,6 +190,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
       { label: 'Rinomina…', action: () => void rename(n) },
       { label: 'Sinossi e appunti (Mondo)', action: () => void synopsis(n) },
       ...(n.level !== 'libro' ? [{ label: 'Sposta in…', action: () => setMoving(n) }] : []),
+      { label: 'Esporta in Word…', action: () => setExporting(n) },
       { label: '', separator: true },
       { label: 'Elimina…', danger: true, action: () => void remove(n) }
     ]
@@ -224,6 +226,8 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
   }
 
   const [moving, setMoving] = useState<MsNode | null>(null)
+  const [exporting, setExporting] = useState<MsNode | null>(null)
+  const exportDialog = exporting && <ExportDialog node={exporting} onClose={() => setExporting(null)} />
   const picker = moving && (
     <MovePicker
       node={moving}
@@ -239,6 +243,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
     const title = file.name.replace(/\.[^.]+$/, '')
     let chapters
     try {
+      const { readManuscriptFile } = await import('../manuscriptFile')
       const src = await readManuscriptFile(file)
       chapters = splitManuscript(src.text, src.kind, title)
     } catch (e) {
@@ -265,7 +270,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
     })
   }
 
-  return { busy, add, move, rename, synopsis, importFile, menu, moveTo, picker }
+  return { busy, add, move, rename, synopsis, importFile, menu, moveTo, picker: <>{picker}{exportDialog}</>, exportNode: setExporting }
 }
 
 /** Pulsante + file nascosto per importare. */
@@ -341,6 +346,11 @@ export function ManuscriptView({ onOpen }: { onOpen: (path: string, newTab: bool
                 <button type="button" title="Rinomina" onClick={() => act.rename(n)}>
                   ✎
                 </button>
+                {n.level === 'libro' && (
+                  <button type="button" title="Esporta in Word" onClick={() => act.exportNode(n)}>
+                    ⤓ Word
+                  </button>
+                )}
                 {CHILD_LEVELS[n.level!].map((w) => (
                   <button key={w} type="button" title={`Nuov${w === 'scena' ? 'a' : 'o'} ${w}`} onClick={() => act.add(n, tree, w)}>
                     + {w}

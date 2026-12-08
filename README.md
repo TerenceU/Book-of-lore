@@ -25,6 +25,10 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
   barra in basso: parole e caratteri, stato, timer, parole di oggi con l'obiettivo e 🔥 giorni di fila.
   «Importa manoscritto…» porta dentro un file Word (.docx), Markdown o testo come nuovo libro: capitoli dai titoli o dalle righe «Capitolo…»,
   scene da `***`. Obiettivo, timer e giorni stanno in `.bookoflore/scrittura.json`.
+- **Esporta in Word** (tasto destro su libro, atto, capitolo o scena; «⤓ Word» nella panoramica): frontespizio con
+  titolo e autore, ogni capitolo su pagina nuova, scene separate da «* * *» (o con i loro titoli), numeri di pagina.
+  Sul PC si sceglie dove salvare (proposta: `Esportazioni/` nel mondo), sul telefono va in `Esportazioni/` su OneDrive.
+  Il file si reimporta con gli stessi capitoli e scene.
 - Aspetto da libro rilegato: cornice in cuoio scuro, schede come pagine avorio; caratteri Cormorant Garamond ed EB Garamond (OFL). Si adatta alle finestre strette.
 
 ## Scaricare
@@ -94,9 +98,7 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
 **Scrittura del libro** (Book Of Lore come posto principale dove si scrive):
 
 4. ~~Modalità manoscritto~~ fatta (vedi sopra).
-5. **DOCX dentro e fuori.** L'importazione usa la stessa divisione in capitoli e scene del Markdown. Importare un `.docx` (capitoli dai titoli) e salvarlo di nuovo in `.docx`
-   tenendo stili base: titoli, grassetto, corsivo, elenchi, interruzioni di pagina. Il vecchio `.doc` solo in lettura
-   e solo se c'è LibreOffice sul PC (lo converte lui).
+5. ~~DOCX dentro e fuori~~ fatta (vedi sopra). Il vecchio `.doc` non si legge: va salvato come `.docx` da Word.
 6. **PDF stile Word.** Esportazione del libro o di una parte: pagina A4 o A5, margini, numeri di pagina,
    capitoli su pagina nuova, frontespizio.
 7. **Esportazione automatica e versioni.** Mentre si scrive, il `.docx` (e se si vuole il PDF) si riscrive da solo

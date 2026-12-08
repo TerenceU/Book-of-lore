@@ -98,6 +98,13 @@ export const mobileLore: LoreApi = {
     throw new Error("L'importazione da Fantasia Archive si fa dal PC: poi metti la cartella in OneDrive")
   },
 
+  async saveExport(name, data) {
+    const rel = `Esportazioni/${name}`
+    const type = name.endsWith('.docx') ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/octet-stream'
+    await need().writeBinary(rel, data, type)
+    return `OneDrive › ${rel}`
+  },
+
   readSetting: (n) => need().readSetting(n),
   writeSetting: (n, d) => need().writeSetting(n, d),
 

@@ -73,6 +73,13 @@ export interface LoreApi {
   /** Importa un'esportazione di Fantasia Archive in una cartella nuova. */
   importFa(): Promise<ImportReport | null>
   /** Impostazioni del mondo in .bookoflore/<nome>.json (null se non esiste). */
+  /**
+   * Salva un file esportato (es. .docx). Sul PC chiede dove (proponendo <mondo>/Esportazioni),
+   * sul telefono lo mette in Esportazioni dentro il mondo su OneDrive. Restituisce dove è finito, o null se annullato.
+   */
+  saveExport(name: string, data: ArrayBuffer): Promise<string | null>
+  /** Mostra un file esportato nella sua cartella (solo PC). */
+  showExport?(absPath: string): Promise<void>
   readSetting(name: string): Promise<unknown>
   writeSetting(name: string, data: unknown): Promise<void>
   onEvent(cb: (e: VaultEvent) => void): () => void

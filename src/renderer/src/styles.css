@@ -2440,3 +2440,22 @@ body.scrittura-piena .content {
   background: var(--page-3);
   border-color: var(--line-strong);
 }
+
+/* ---------- esporta in Word ---------- */
+
+.export-options {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.8rem 0;
+}
+.export-options label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.export-author {
+  padding-left: 1.6rem;
+}
+.export-author input {
+  flex: 1;
+}

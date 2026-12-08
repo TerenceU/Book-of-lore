@@ -177,6 +177,23 @@ export function registerVault(getWin: () => BrowserWindow): void {
   ipcMain.handle('vault:reveal', (_e, rel: string) => {
     shell.showItemInFolder(rel ? toAbs(rel) : root!)
   })
+  ipcMain.handle('vault:saveExport', async (_e, name: string, data: ArrayBuffer) => {
+    if (!root) throw new Error('Nessuna cartella aperta')
+    const dir = path.join(root, 'Esportazioni')
+    await fs.mkdir(dir, { recursive: true })
+    const ext = path.extname(name).slice(1)
+    const r = await dialog.showSaveDialog(getWin(), {
+      title: 'Esporta',
+      defaultPath: path.join(dir, path.basename(name)),
+      filters: ext === 'docx' ? [{ name: 'Documento Word', extensions: ['docx'] }] : []
+    })
+    if (r.canceled || !r.filePath) return null
+    await fs.writeFile(r.filePath, Buffer.from(data))
+    return r.filePath
+  })
+  ipcMain.handle('vault:showExport', (_e, abs: string) => {
+    shell.showItemInFolder(abs)
+  })
   const settingFile = (name: string): string => {
     if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`Nome di impostazione non valido: ${name}`)
     if (!root) throw new Error('Nessuna cartella aperta')

@@ -367,6 +367,17 @@ export class OneDriveVault {
     return mtimeOf(it)
   }
 
+  /** Scrive un file non di testo (es. un .docx esportato), sostituendo quello che c'è. */
+  async writeBinary(rel: string, data: ArrayBuffer, type: string): Promise<void> {
+    await this.ensureFolders(parentOf(rel))
+    // un File: il ponte nativo di Capacitor lo manda così com'è (un Uint8Array lo trasformerebbe in testo)
+    const body = new File([data], rel.split('/').pop()!, { type })
+    const res = await this.deps.graph(`${this.at(rel)}/content`, { method: 'PUT', headers: { 'Content-Type': type }, body })
+    const it = (await (await ok(res, 'Salvataggio su OneDrive')).json()) as DriveItem
+    this.remember(it, rel)
+    await this.save()
+  }
+
   async create(rel: string, text: string): Promise<string> {
     const stem = rel.replace(/\.md$/i, '')
     const ext = rel.slice(stem.length)

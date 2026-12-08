@@ -389,7 +389,9 @@ export interface ImportedChapter {
   scenes: ImportedScene[]
 }
 
-const SCENE_BREAK = /^\s*(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:~\s*){3,}|#|§|\*|(?:_\s*){3,})\s*$/
+/** Separatori di scena. «---» e «___» no: sono la riga dentro la scena (in Word una linea, nell'editor ⁂). */
+const SCENE_BREAK = /^\s*(?:(?:\*\s*){3,}|(?:~\s*){3,}|#|§|\*)\s*$/
+const HR_LINE = /^\s*(?:(?:-\s*){3,}|(?:_\s*){3,})$/
 const TXT_CHAPTER = /^\s*(?:capitolo|chapter|cap\.|parte|prologo|epilogo|interludio)\b.{0,80}$/i
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/
 
@@ -398,7 +400,7 @@ function txtToMd(lines: string[]): string {
   return lines
     .map((l) => l.trim())
     .filter(Boolean)
-    .map((l) => l.replace(/^([#>*+-]|\d+[.)])/, '\\$1'))
+    .map((l) => (HR_LINE.test(l) ? '---' : l.replace(/^([#>*+-]|\d+[.)])/, '\\$1')))
     .join('\n\n')
 }
 
@@ -407,11 +409,12 @@ function txtToMd(lines: string[]): string {
  * - Markdown: i capitoli sono i titoli del livello più alto che compare almeno due volte
  *   (un titolo unico sopra di loro è il titolo del libro); il livello sotto sono le scene.
  * - Testo: i capitoli sono le righe "Capitolo …", "Prologo", "Parte …".
- * - In entrambi le righe "***", "* * *", "#", "§" separano le scene.
+ * - In entrambi le righe "***", "* * *", "#", "§" separano le scene; "---" resta nella scena come riga.
  */
 export function splitManuscript(text: string, kind: 'md' | 'txt', fallbackTitle: string): ImportedChapter[] {
   let src = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
-  if (kind === 'md') src = src.replace(/^---\n[\s\S]*?\n---[ \t]*\n/, '')
+  // frontmatter solo se comincia con "chiave:" (un "---" iniziale può essere una riga)
+  if (kind === 'md') src = src.replace(/^---\n(?=[^\n:]+:)[\s\S]*?\n---[ \t]*\n/, '')
   const lines = src.split('\n')
 
   let chapterLevel = 0
@@ -477,4 +480,50 @@ export function splitManuscript(text: string, kind: 'md' | 'txt', fallbackTitle:
   // capitoli senza titoli: un capitolo solo, col nome del file
   if (chapters.length === 1 && chapters[0].title === 'Inizio') chapters[0].title = fallbackTitle
   return chapters.filter((c) => c.scenes.length)
+}
+
+// ---- righe di Word ----
+
+/** Segnaposto per la riga: sopravvive alla conversione e poi diventa «---» (la riga dentro la scena). */
+export const LINE_MARKER = 'BOLRIGADISEPARAZIONE'
+const BREAK_PARAGRAPH = `<w:p><w:r><w:t>${LINE_MARKER}</w:t></w:r></w:p>`
+
+/** Il bordo di un paragrafo (dal suo w:pPr), se disegna una riga. */
+function border(p: string, side: 'top' | 'bottom'): string | null {
+  const pBdr = /<w:pPr\b[\s\S]*?<\/w:pPr>/.exec(p)?.[0].match(/<w:pBdr>[\s\S]*?<\/w:pBdr>/)?.[0]
+  if (!pBdr) return null
+  const m = new RegExp(`<w:${side}[\\s/>][^>]*w:val="([^"]+)"`).exec(pBdr)
+  return m && m[1] !== 'none' && m[1] !== 'nil' ? pBdr : null
+}
+
+/**
+ * Le righe di separazione di Word diventano un segnaposto (LINE_MARKER, poi «---») prima di leggere il documento.
+ * - Scrivendo «---» e Invio Word mette un bordo sotto il paragrafo precedente: la riga va dopo quel paragrafo.
+ * - Bordo sopra: la riga va prima. Paragrafi vicini con lo stesso bordo formano un riquadro: conta solo l'ultimo.
+ * - «Linea orizzontale» inserita da menu (o:hr): diventa la riga stessa.
+ */
+export function wordLinesToMarkers(documentXml: string): string {
+  const paras: { start: number; end: number; xml: string }[] = []
+  const re = /<w:p\b(?:[^>]*\/>|[\s\S]*?<\/w:p>)/g
+  for (let m; (m = re.exec(documentXml)); ) {
+    // "<w:pPr" o "<w:pBdr" non sono paragrafi
+    if (!/^<w:p[\s>/]/.test(m[0])) continue
+    paras.push({ start: m.index, end: m.index + m[0].length, xml: m[0] })
+  }
+  let out = ''
+  let last = 0
+  paras.forEach((p, i) => {
+    out += documentXml.slice(last, p.start)
+    last = p.end
+    if (/o:hr="t"/.test(p.xml)) {
+      out += BREAK_PARAGRAPH
+      return
+    }
+    const top = border(p.xml, 'top')
+    if (top && !(i > 0 && border(paras[i - 1].xml, 'top') === top)) out += BREAK_PARAGRAPH
+    out += p.xml
+    const bottom = border(p.xml, 'bottom')
+    if (bottom && !(i < paras.length - 1 && border(paras[i + 1].xml, 'bottom') === bottom)) out += BREAK_PARAGRAPH
+  })
+  return out + documentXml.slice(last)
 }

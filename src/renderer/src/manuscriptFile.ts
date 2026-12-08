@@ -2,6 +2,8 @@
 
 import mammoth from 'mammoth'
 import TurndownService from 'turndown'
+import JSZip from 'jszip'
+import { LINE_MARKER, wordLinesToMarkers } from '@shared/manuscript'
 
 export interface ManuscriptSource {
   text: string
@@ -9,7 +11,8 @@ export interface ManuscriptSource {
 }
 
 /** Word → HTML (mammoth) → Markdown (turndown). Titoli, grassetto, corsivo, elenchi restano; le immagini no. */
-export async function docxToMarkdown(data: ArrayBuffer): Promise<string> {
+export async function docxToMarkdown(source: ArrayBuffer): Promise<string> {
+  const data = await markWordLines(source)
   // nell'app (browser) mammoth vuole arrayBuffer; nei test (Node) vuole buffer
   const NodeBuffer = (globalThis as { Buffer?: { from(d: ArrayBuffer): unknown } }).Buffer
   const input = (NodeBuffer ? { buffer: NodeBuffer.from(data) } : { arrayBuffer: data }) as { arrayBuffer: ArrayBuffer }
@@ -17,12 +20,39 @@ export async function docxToMarkdown(data: ArrayBuffer): Promise<string> {
     input,
     {
       // titoli scritti con gli stili italiani di Word
-      styleMap: ["p[style-name='Titolo 1'] => h1:fresh", "p[style-name='Titolo 2'] => h2:fresh", "p[style-name='Titolo 3'] => h3:fresh"]
+      styleMap: [
+        "p[style-name='Titolo 1'] => h1:fresh",
+        "p[style-name='Titolo 2'] => h2:fresh",
+        "p[style-name='Titolo 3'] => h3:fresh",
+        // frontespizio (titolo del libro, sottotitolo o autore): non è testo del libro
+        "p[style-name='Title'] => !",
+        "p[style-name='Titolo'] => !",
+        "p[style-name='Subtitle'] => !",
+        "p[style-name='Sottotitolo'] => !"
+      ]
     }
   )
   const td = new TurndownService({ headingStyle: 'atx', emDelimiter: '*', strongDelimiter: '**', bulletListMarker: '-' })
   td.remove(['img', 'style', 'script'])
-  return td.turndown(html)
+  // il segnaposto delle righe di Word diventa la riga Markdown (nell'editor ⁂)
+  return td
+    .turndown(html)
+    .split('\n')
+    .map((l) => (l.includes(LINE_MARKER) ? '\n---\n' : l))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+}
+
+/** Mammoth ignora i bordi dei paragrafi: prima segno le righe di Word nel documento. */
+async function markWordLines(data: ArrayBuffer): Promise<ArrayBuffer> {
+  const zip = await JSZip.loadAsync(data)
+  const doc = zip.file('word/document.xml')
+  if (!doc) return data
+  const xml = await doc.async('string')
+  const marked = wordLinesToMarkers(xml)
+  if (marked === xml) return data
+  zip.file('word/document.xml', marked)
+  return zip.generateAsync({ type: 'arraybuffer' })
 }
 
 export async function readManuscriptFile(file: File): Promise<ManuscriptSource> {
