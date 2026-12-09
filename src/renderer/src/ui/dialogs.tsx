@@ -7,6 +7,10 @@ export interface MenuItem {
   action?: () => void
   danger?: boolean
   separator?: boolean
+  /** Sottomenu: cliccando, il menu mostra queste voci (con «‹ Indietro» in cima). */
+  children?: MenuItem[]
+  /** Voce solo da leggere (es. «nessun suggerimento»). */
+  disabled?: boolean
 }
 
 interface PromptState {
@@ -187,6 +191,14 @@ function PromptDialog({ state, done }: { state: PromptState; done: (v: string | 
 function ContextMenu({ state, close }: { state: MenuState; close: () => void }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x: state.x, y: state.y })
+  /** Dove stava il fuoco prima del menu (es. il testo): con Esc ci si torna. */
+  const opener = useRef<HTMLElement | null>(null)
+  if (opener.current === null) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : document.body
+  /** Sottomenu aperti, dal più esterno. */
+  const [stack, setStack] = useState<MenuItem[][]>([])
+  const items: (MenuItem & { keep?: boolean })[] = stack.length
+    ? [{ label: '‹ Indietro', action: () => setStack((s) => s.slice(0, -1)), keep: true }, { label: '', separator: true }, ...stack[stack.length - 1]]
+    : state.items
   useEffect(() => {
     const el = ref.current!
     const r = el.getBoundingClientRect()
@@ -194,7 +206,7 @@ function ContextMenu({ state, close }: { state: MenuState; close: () => void }):
       x: Math.min(state.x, window.innerWidth - r.width - 4),
       y: Math.min(state.y, window.innerHeight - r.height - 4)
     })
-    el.querySelector<HTMLButtonElement>('button')?.focus()
+    el.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus()
     const off = (e: MouseEvent): void => {
       if (!el.contains(e.target as Node)) close()
     }
@@ -205,6 +217,13 @@ function ContextMenu({ state, close }: { state: MenuState; close: () => void }):
       window.removeEventListener('blur', close)
     }
   }, [state, close])
+  useEffect(() => {
+    ref.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus()
+    const el = ref.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    setPos((p) => ({ x: Math.min(p.x, window.innerWidth - r.width - 4), y: Math.min(p.y, window.innerHeight - r.height - 4) }))
+  }, [stack])
   return (
     <div
       ref={ref}
@@ -212,16 +231,28 @@ function ContextMenu({ state, close }: { state: MenuState; close: () => void }):
       role="menu"
       style={{ left: pos.x, top: pos.y }}
       onKeyDown={(e) => {
-        const btns = [...ref.current!.querySelectorAll<HTMLButtonElement>('button')]
-        const i = btns.indexOf(document.activeElement as HTMLButtonElement)
-        if (e.key === 'Escape') close()
+        const btns = [...ref.current!.querySelectorAll<HTMLButtonElement>('button:not([disabled])')]
+        const cur = document.activeElement as HTMLButtonElement
+        const i = btns.indexOf(cur)
+        if (e.key === 'Escape') {
+          // Esc: dal sottomenu si torna indietro, dal menu si torna dove si era
+          if (stack.length) setStack((st) => st.slice(0, -1))
+          else {
+            close()
+            opener.current?.focus()
+          }
+        } else if (e.key === 'ArrowLeft' && stack.length) setStack((st) => st.slice(0, -1))
+        else if (e.key === 'ArrowRight' && cur?.classList.contains('has-children')) cur.click()
         else if (e.key === 'ArrowDown') btns[(i + 1) % btns.length]?.focus()
         else if (e.key === 'ArrowUp') btns[(i - 1 + btns.length) % btns.length]?.focus()
+        else if (e.key === 'Home') btns[0]?.focus()
+        else if (e.key === 'End') btns[btns.length - 1]?.focus()
+        else if (e.key === 'Tab') return e.preventDefault()
         else return
         e.preventDefault()
       }}
     >
-      {state.items.map((it, i) =>
+      {items.map((it, i) =>
         it.separator ? (
           <hr key={i} />
         ) : (
@@ -229,13 +260,18 @@ function ContextMenu({ state, close }: { state: MenuState; close: () => void }):
             key={i}
             type="button"
             role="menuitem"
-            className={it.danger ? 'danger' : ''}
+            className={(it.danger ? 'danger' : '') + (it.children ? ' has-children' : '')}
+            disabled={it.disabled}
+            aria-haspopup={it.children ? 'menu' : undefined}
             onClick={() => {
+              if (it.children) return setStack((s) => [...s, it.children!])
+              if (it.keep) return it.action?.()
               close()
               it.action?.()
             }}
           >
             {it.label}
+            {it.children && <span className="menu-arrow">›</span>}
           </button>
         )
       )}

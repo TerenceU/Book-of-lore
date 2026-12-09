@@ -1,0 +1,133 @@
+// @vitest-environment happy-dom
+// Controllo del testo nell'editor vero, col dizionario italiano: errori, forme blu, correzione da sola, nomi del Mondo.
+import { readFileSync } from 'fs'
+import { join } from 'path'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { DEFAULT_EDITOR_PREFS, type EditorPrefs } from '@shared/autocorrect'
+import { autoFixFor } from '@shared/proofing'
+import { Autocorrect } from './autocorrect'
+import { Proofing, proofAt } from './proofing'
+import { WikiLink } from './wikiLink'
+import { createSpeller } from '../spell/hunspell'
+import { addToDictionary, isKnown, setSpeller, suggestions } from '../spell/lexicon'
+import { vault } from '../store'
+
+let prefs: EditorPrefs = { ...DEFAULT_EDITOR_PREFS }
+let editor: Editor | null = null
+const saved: Record<string, unknown> = {}
+
+beforeAll(async () => {
+  const dir = join(__dirname, '../spell/dict')
+  setSpeller(await createSpeller(readFileSync(join(dir, '../vendor/hunspell.wasm')), readFileSync(join(dir, 'it_IT.aff')), readFileSync(join(dir, 'it_IT.dic'))))
+  ;(window as unknown as { lore: unknown }).lore = {
+    readSetting: async (n: string) => saved[n] ?? null,
+    writeSetting: async (n: string, d: unknown) => void (saved[n] = d)
+  }
+  vault.load({
+    root: 'C:/mondo',
+    folders: ['Razze', 'Personaggi'],
+    files: [
+      { path: 'Razze/Passotto.md', text: '---\ntipo: razze\n---\n', mtime: 0 },
+      { path: 'Personaggi/Lorna.md', text: '---\ntipo: personaggi\naliases:\n  - la Rossa\n---\n', mtime: 0 }
+    ]
+  } as Parameters<typeof vault.load>[0])
+})
+
+function make(world = true): Editor {
+  editor = new Editor({
+    extensions: [
+      StarterKit,
+      Autocorrect.configure({ prefs: () => prefs, typo: (w) => (isKnown(w) === false ? autoFixFor(w, suggestions(w, 1)[0]) : null) }),
+      Proofing.configure({ spell: () => prefs.ortografia, world: () => world, colors: () => prefs.colori, onOpen: () => {} }),
+      WikiLink.configure({ onOpen: () => {}, exists: () => true })
+    ],
+    content: '<p></p>'
+  })
+  editor.commands.focus('end')
+  return editor
+}
+
+function type(ed: Editor, text: string): void {
+  for (const ch of text) {
+    const { from, to } = ed.state.selection
+    const handled = ed.view.someProp('handleTextInput', (f) => f(ed.view, from, to, ch, () => ed.state.tr.insertText(ch, from, to)))
+    if (!handled) ed.view.dispatch(ed.state.tr.insertText(ch, from, to))
+  }
+}
+const text = (ed: Editor): string => ed.state.doc.textBetween(0, ed.state.doc.content.size, '\n')
+/** Le sottolineature e i nomi colorati: «testo:tipo». */
+function marks(ed: Editor): string[] {
+  const out: string[] = []
+  ed.state.doc.descendants((n, pos) => {
+    if (!n.isText) return
+    for (let i = 0; i < n.text!.length; i++)
+      for (const m of proofAt(ed.state, pos + i + 1)) {
+        const s = `${ed.state.doc.textBetween(m.from, m.to)}:${m.spec.kind}`
+        if (!out.includes(s) && m.from === pos + i) out.push(s)
+      }
+  })
+  return out
+}
+
+afterEach(() => {
+  editor?.destroy()
+  editor = null
+  prefs = { ...DEFAULT_EDITOR_PREFS }
+})
+
+describe('controllo del testo', () => {
+  it('dopo un collegamento le sottolineature restano sulle parole giuste', () => {
+    const ed = make()
+    ed.commands.setContent({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Cercare ' },
+            { type: 'wikiLink', attrs: { target: 'Il re dei ladri', alias: 'il re dei ladri', heading: null } },
+            { type: 'text', text: '. Lorna vide i passotti e un erorre.' }
+          ]
+        }
+      ]
+    })
+    expect(marks(ed)).toEqual(['Lorna:world', 'passotti:world', 'erorre:spell'])
+  })
+
+  it('corregge da solo gli errori di battitura', () => {
+    const ed = make()
+    type(ed, 'coem sarrebbe a dier, in oltre. ')
+    expect(text(ed)).toBe('Come sarebbe a dire, in oltre. ')
+    expect(marks(ed)).toEqual(['in oltre:gram'])
+  })
+
+  it('senza correzione da sola, le parole sbagliate restano sottolineate (non quella che si scrive)', () => {
+    prefs = { ...prefs, battitura: false }
+    const ed = make()
+    type(ed, 'Coem sarrebbe a dier')
+    expect(marks(ed)).toEqual(['Coem:spell', 'sarrebbe:spell'])
+    type(ed, ' ')
+    expect(marks(ed)).toEqual(['Coem:spell', 'sarrebbe:spell', 'dier:spell'])
+  })
+
+  it('i nomi del Mondo non sono errori e si colorano, anche al plurale', () => {
+    const ed = make()
+    type(ed, 'I passotti guardano Lorna, detta la Rossa. ')
+    expect(text(ed)).toBe('I passotti guardano Lorna, detta la Rossa. ')
+    expect(marks(ed)).toEqual(['passotti:world', 'Lorna:world', 'la Rossa:world'])
+  })
+
+  it('i nomi a metà frase non si correggono da soli; il dizionario personale li accetta', () => {
+    const ed = make(false)
+    type(ed, 'Vide Pavonir. ')
+    expect(text(ed)).toBe('Vide Pavonir. ')
+    expect(marks(ed)).toEqual(['Pavonir:spell'])
+    addToDictionary('Pavonir')
+    ed.view.dispatch(ed.state.tr.setMeta('proofing$', 'refresh'))
+    type(ed, 'X')
+    expect(marks(ed)).toEqual([])
+    expect(saved.dizionario).toEqual({ parole: ['Pavonir'] })
+  })
+})

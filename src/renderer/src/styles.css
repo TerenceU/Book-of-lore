@@ -191,8 +191,13 @@ select option {
   background: var(--page-2);
   color: var(--ink);
 }
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
   accent-color: var(--leather-3);
+  /* misura fissa: accanto a un testo lungo non si restringono */
+  flex: none;
+  width: 1rem;
+  height: 1rem;
 }
 
 /* ---------- avvio ---------- */
@@ -2623,4 +2628,163 @@ body.scrittura-piena .content {
 }
 .export-auto-error {
   color: var(--red);
+}
+.context-menu {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.context-menu button.has-children {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.context-menu .menu-arrow {
+  opacity: 0.6;
+}
+.context-menu button:disabled {
+  opacity: 0.55;
+  font-style: italic;
+  cursor: default;
+}
+
+/* ---- opzioni › manoscritto › editor di testo ---- */
+.settings-nav button.sub {
+  margin-left: 1.1rem;
+  font-size: 0.92em;
+  position: relative;
+}
+.settings-nav button.sub::before {
+  content: '';
+  position: absolute;
+  left: -0.7rem;
+  top: -0.2rem;
+  height: 1rem;
+  width: 0.5rem;
+  border-left: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+}
+@media (max-width: 600px) {
+  .settings-nav button.sub {
+    margin-left: 0;
+  }
+  .settings-nav button.sub::before {
+    display: none;
+  }
+}
+.pref-group {
+  border: none;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+  padding: 0.6rem 0 0.8rem;
+}
+.pref-group legend {
+  font-weight: 600;
+  font-family: var(--display);
+  font-size: 1.1rem;
+  padding: 0;
+}
+.pref-indent {
+  padding-left: 1.3rem;
+  border-left: 2px solid var(--line);
+  margin-left: 0.3rem;
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.4rem;
+}
+.pref-check {
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-start;
+}
+.pref-check input {
+  margin: 0.3rem 0 0;
+}
+.pref-check small,
+.pref-personal small {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.pref-personal {
+  margin-left: 1.4rem;
+}
+.pref-personal textarea {
+  font: inherit;
+  width: 100%;
+  resize: vertical;
+  margin-top: 0.3rem;
+}
+.pref-text {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+/* nella griglia rientrata la scelta non si allarga a tutta riga */
+.pref-indent > .seg {
+  justify-self: start;
+  width: max-content;
+}
+.quotes-seg button {
+  min-width: 3.2rem;
+  font-size: 1.05rem;
+}
+.pref-example {
+  margin: 0;
+  font-style: italic;
+}
+
+/* ---- controllo del testo ---- */
+.ProseMirror .sp-err {
+  text-decoration: underline wavy #c0392b;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
+.ProseMirror .sp-gram {
+  text-decoration: underline wavy #2a6fd6;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
+.ProseMirror .lore-name {
+  color: var(--wc);
+  background: color-mix(in srgb, var(--wc) 9%, transparent);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--wc) 6%, transparent);
+}
+.ProseMirror .lore-name.sp-err,
+.ProseMirror .lore-name .sp-err {
+  text-decoration: none;
+}
+.type-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.35rem 1rem;
+}
+.type-color {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.type-color input[type='color'] {
+  width: 1.8rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
+.type-colors .link-btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
 }

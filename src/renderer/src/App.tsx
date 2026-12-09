@@ -15,6 +15,7 @@ import { loadWriting, onTimerDone } from './writingStore'
 import { startAutoExport, stopAutoExport } from './autoExport'
 import { isScene } from '@shared/manuscript'
 import { libriRoot } from './libri'
+import { openMenuAtFocus } from './keyMenu'
 
 /** Schede che non sono file (es. la linea del tempo). */
 const isVirtual = (p: string): boolean => p.startsWith("::")
@@ -280,6 +281,12 @@ function Workspace(): React.JSX.Element {
       if (e.key === 'F6' && !document.querySelector('.modal-back')) {
         e.preventDefault()
         cycleZone(e.shiftKey ? -1 : 1, () => setSideOpen(true))
+        return
+      }
+      if (!e.ctrlKey && !e.metaKey) return
+      // Ctrl+. : il menu del tasto destro, da tastiera
+      if (e.key === '.' || e.code === 'Period') {
+        if (openMenuAtFocus()) e.preventDefault()
         return
       }
       if (!e.ctrlKey) return

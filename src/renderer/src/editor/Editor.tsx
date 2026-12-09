@@ -5,7 +5,15 @@ import { Markdown } from '@tiptap/markdown'
 import Placeholder from '@tiptap/extension-placeholder'
 import { WikiLink } from './wikiLink'
 import { WikiSuggest } from './wikiSuggest'
+import { Autocorrect } from './autocorrect'
+import { Proofing, proofAt, refreshMeta } from './proofing'
+import { addToDictionary, ignoreWord, isKnown, suggestions } from '../spell/lexicon'
+import { autoFixFor } from '@shared/proofing'
 import { vault } from '../store'
+import { getEditorPrefs, useEditorPrefs } from '../editorPrefs'
+import { type MenuItem, useDialogs } from '../ui/dialogs'
+import { TYPES, type TypeDef } from '@shared/schema'
+import { dirName } from '@shared/links'
 
 interface Props {
   /** Markdown del corpo. */
@@ -13,9 +21,13 @@ interface Props {
   onChange: (md: string) => void
   onOpenLink: (target: string, newTab: boolean) => void
   placeholder?: string
+  /** Colora i nomi del Mondo (nel manoscritto). */
+  worldNames?: boolean
 }
 
-export function Editor({ value, onChange, onOpenLink, placeholder }: Props): React.JSX.Element {
+export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = false }: Props): React.JSX.Element {
+  const dialogs = useDialogs()
+  const edPrefs = useEditorPrefs()
   const last = useRef(value)
   const cb = useRef({ onChange, onOpenLink })
   cb.current = { onChange, onOpenLink }
@@ -32,12 +44,25 @@ export function Editor({ value, onChange, onOpenLink, placeholder }: Props): Rea
         onOpen: (t, n) => cb.current.onOpenLink(t, n),
         exists: (t) => !!vault.resolve(t)
       }),
-      WikiSuggest
+      WikiSuggest,
+      Autocorrect.configure({
+        prefs: getEditorPrefs,
+        typo: (w) => (isKnown(w) === false ? autoFixFor(w, suggestions(w, 1)[0]) : null)
+      }),
+      Proofing.configure({
+        spell: () => getEditorPrefs().ortografia,
+        world: () => worldNames && getEditorPrefs().mondo,
+        worldCase: () => getEditorPrefs().nomiEsatti,
+        colors: () => getEditorPrefs().colori,
+        onOpen: (path, newTab) => cb.current.onOpenLink(vault.linkTextFor(path), newTab)
+      })
     ],
     content: value,
     contentType: 'markdown',
     // il cursore non deve finire sotto la barra degli strumenti (in alto) o la barra di scrittura (in basso)
     editorProps: {
+      // il controllo lo fa il nostro dizionario (uguale su PC e telefono), non quello del sistema
+      attributes: { spellcheck: 'false', lang: 'it' },
       scrollThreshold: { top: 80, bottom: 120, left: 0, right: 0 },
       scrollMargin: { top: 80, bottom: 120, left: 0, right: 0 }
     },
@@ -57,8 +82,99 @@ export function Editor({ value, onChange, onOpenLink, placeholder }: Props): Rea
     editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
   }, [editor, value])
 
+  // opzioni cambiate (sottolineature, nomi del Mondo, colori): si ricalcola
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.view.dispatch(refreshMeta(editor.state))
+  }, [editor, edPrefs])
+
+  const onMenu = (e: React.MouseEvent): void => {
+    if (!editor) return
+    const { from, to, empty } = editor.state.selection
+    const selected = empty ? '' : editor.state.doc.textBetween(from, to, ' ').replace(/\s+/g, ' ').trim()
+    // sottolineature e nomi sotto il puntatore (sul telefono: la parola selezionata col tocco lungo)
+    const at = editor.view.posAtCoords({ left: e.clientX, top: e.clientY })
+    let marks = at ? proofAt(editor.state, at.pos) : []
+    if (!marks.length && !empty) marks = proofAt(editor.state, from)
+    // sul telefono il menu della tastiera resta; il nostro serve per correzioni e «Crea nel Mondo»
+    if (window.lore.platform === 'android' && !selected && !marks.length) return
+    e.preventDefault()
+    const items: MenuItem[] = []
+    const apos = (t: string): string => (getEditorPrefs().apostrofo ? t.replace(/'/g, '’') : t)
+    const put = (a: number, b: number, t: string) => () => editor.chain().focus().insertContentAt({ from: a, to: b }, t).run()
+
+    for (const m of marks) {
+      const sp = m.spec
+      if (sp.kind === 'gram') {
+        items.push({ label: sp.fix ? `✓ ${apos(sp.fix)}` : '✓ Togli la ripetizione', action: put(m.from, m.to, apos(sp.fix)) })
+        items.push({ label: sp.why, disabled: true })
+      } else if (sp.kind === 'spell') {
+        const sugg = suggestions(sp.word)
+        for (const sg of sugg) items.push({ label: apos(sg), action: put(m.from, m.to, apos(sg)) })
+        if (!sugg.length) items.push({ label: 'Nessun suggerimento', disabled: true })
+        items.push({ label: `Aggiungi «${sp.word}» al dizionario`, action: () => addToDictionary(sp.word) })
+        items.push({ label: 'Ignora', action: () => ignoreWord(sp.word) })
+      } else {
+        const note = vault.notes.get(sp.path)
+        if (!note) continue
+        const target = vault.linkTextFor(sp.path)
+        const text = editor.state.doc.textBetween(m.from, m.to)
+        items.push({ label: `${note.type?.icon ?? '📄'} Apri «${note.title}»`, action: () => cb.current.onOpenLink(target, false) })
+        items.push({
+          label: 'Trasforma in collegamento',
+          action: () =>
+            editor
+              .chain()
+              .focus()
+              .insertContentAt({ from: m.from, to: m.to }, { type: 'wikiLink', attrs: { target, alias: target === text ? null : text, heading: null } })
+              .run()
+        })
+      }
+      items.push({ label: '', separator: true })
+    }
+
+    if (selected && selected.length <= 120) {
+      items.push({
+        label: 'Crea nel Mondo',
+        children: TYPES.filter((t) => t.id !== 'capitoli').map((t) => ({
+          label: `${t.icon} ${t.singular}`,
+          action: () => void createFromSelection(t, from, to, selected)
+        }))
+      })
+      items.push({ label: '', separator: true })
+    }
+    if (window.lore.platform !== 'android') {
+      if (selected) {
+        items.push({ label: 'Taglia', action: () => (editor.commands.focus(), document.execCommand('cut')) })
+        items.push({ label: 'Copia', action: () => (editor.commands.focus(), document.execCommand('copy')) })
+      }
+      if (window.lore.paste) items.push({ label: 'Incolla', action: () => (editor.commands.focus(), void window.lore.paste!()) })
+    }
+    while (items.length && items[items.length - 1].separator) items.pop()
+    if (items.length) dialogs.menu(e.clientX, e.clientY, items)
+  }
+
+  /** Crea una scheda del Mondo col testo selezionato come nome, e al suo posto mette il collegamento. */
+  const createFromSelection = async (type: TypeDef, from: number, to: number, text: string): Promise<void> => {
+    if (!editor) return
+    const name = text.replace(/[[\]|#]/g, '').trim()
+    if (!name) return
+    try {
+      const existing = vault.resolve(name)
+      const path = existing ? existing.path : await vault.createNote(typeFolder(type), name, type)
+      const target = vault.linkTextFor(path)
+      editor
+        .chain()
+        .focus()
+        .insertContentAt({ from, to }, { type: 'wikiLink', attrs: { target, alias: target === text ? null : text, heading: null } })
+        .run()
+      dialogs.toast(existing ? `«${name}» c'era già: ora è collegata` : `Creata la scheda «${name}» in ${dirName(path) || type.plural}`)
+    } catch (err) {
+      dialogs.toast((err as Error).message)
+    }
+  }
+
   return (
-    <div className="editor-wrap">
+    <div className="editor-wrap" onContextMenu={onMenu}>
       {editor && <Toolbar editor={editor} />}
       <EditorContent editor={editor} className="editor" />
     </div>
@@ -101,4 +217,11 @@ function Toolbar({ editor }: { editor: Ed }): React.JSX.Element {
       {b('↷', 'Ripeti (Ctrl+Y)', false, () => c().redo().run())}
     </div>
   )
+}
+
+/** La cartella di una categoria del Mondo: quella che c'è già (anche col nome vecchio), o quella nuova. */
+function typeFolder(type: TypeDef): string {
+  const names = [type.folder, ...(type.legacyFolders ?? [])].map((n) => n.toLowerCase())
+  for (const n of names) for (const f of vault.folders) if (!f.includes('/') && f.toLowerCase() === n) return f
+  return type.folder
 }

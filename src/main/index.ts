@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron'
 import path from 'node:path'
 import { registerVault } from './vault'
 import { loadConfig, saveConfig } from './config'
@@ -24,7 +24,8 @@ function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
-      spellcheck: true
+      // il controllo ortografico lo fa l'app col suo dizionario italiano
+      spellcheck: false
     }
   })
   if (b?.maximized) win.maximize()
@@ -46,7 +47,6 @@ function createWindow(): void {
       if (/^https?:/.test(url)) shell.openExternal(url)
     }
   })
-  win.webContents.session.setSpellCheckerLanguages(['it-IT'])
 
   if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
   else win.loadFile(path.join(__dirname, '../renderer/index.html'))
@@ -55,6 +55,8 @@ function createWindow(): void {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   registerVault(() => win!)
+  // menu del tasto destro dell'editor: Incolla
+  ipcMain.handle('edit:paste', (e) => e.sender.paste())
   createWindow()
   startAutoUpdate()
 })

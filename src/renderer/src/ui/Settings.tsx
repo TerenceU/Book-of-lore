@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react'
 import type { UpdateState } from '@shared/api'
 import { Modal } from './dialogs'
 import { PrefsForm } from './WritingDiary'
+import { EditorPrefsForm } from './EditorPrefsForm'
 
 const REPO = 'https://github.com/TerenceU/Book-of-lore'
 
-type Section = 'info' | 'manoscritto' | 'updates'
+type Section = 'info' | 'manoscritto' | 'editor' | 'updates'
 
 export function SettingsButton({ className }: { className?: string }): React.JSX.Element {
   const [open, setOpen] = useState(false)
@@ -43,11 +44,22 @@ function SettingsDialog({ onClose }: { onClose: () => void }): React.JSX.Element
           <button type="button" className={section === 'manoscritto' ? 'active' : ''} onClick={() => setSection('manoscritto')}>
             Manoscritto
           </button>
+          <button type="button" className={'sub' + (section === 'editor' ? ' active' : '')} onClick={() => setSection('editor')}>
+            Editor di testo
+          </button>
           <button type="button" className={section === 'updates' ? 'active' : ''} onClick={() => setSection('updates')}>
             Aggiornamenti
           </button>
         </nav>
-        <div className="settings-body">{section === 'info' ? <Info /> : section === 'manoscritto' ? <PrefsForm /> : <UpdatesPanel />}</div>
+        <div className="settings-body">{section === 'info' ? (
+            <Info />
+          ) : section === 'manoscritto' ? (
+            <PrefsForm />
+          ) : section === 'editor' ? (
+            <EditorPrefsForm />
+          ) : (
+            <UpdatesPanel />
+          )}</div>
       </div>
       <div className="modal-buttons">
         <button type="button" onClick={onClose}>

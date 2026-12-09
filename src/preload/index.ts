@@ -3,6 +3,7 @@ import type { LoreApi, UpdateState, VaultEvent } from '../shared/api'
 
 const api: LoreApi = {
   platform: 'desktop',
+  paste: () => ipcRenderer.invoke('edit:paste'),
   updates: {
     status: () => ipcRenderer.invoke('update:status'),
     check: () => ipcRenderer.invoke('update:check'),

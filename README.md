@@ -43,6 +43,24 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
   testo attuale e si ripristinano (il testo di prima resta tra le versioni). Stanno in `.bookoflore/versioni/<id della scena>/`,
   così seguono la scena se la rinomini o la sposti; le vecchie si sfoltiscono (le ultime 30, poi una al giorno per un mese,
   poi una a settimana; quelle con un nome restano sempre).
+- **Aiuti mentre scrivi** (come Word; Opzioni › Manoscritto › **Editor di testo**, ognuno si spegne):
+  maiuscola dopo `.` `!` `?` e a inizio paragrafo (anche É, È; non dopo «Sig.», «ecc.», iniziali, numeri), `E'` → `È`,
+  correzione degli errori comuni (perchè → perché, pò → po', qual'è → qual è, un'altro → un altro…) più un elenco
+  personale «sbagliata → giusta», apostrofo tipografico ’, `...` → …, `--` → —, `<<` `>>` → « ».
+  Virgolette: scrivendo `"` escono «caporali», “alte” o "dritte", come scelto. Errori di battitura evidenti corretti
+  col dizionario (Coem → Come, sarrebbe → sarebbe, dier → dire; i nomi in maiuscolo a metà frase non si toccano).
+  Backspace subito dopo annulla la correzione.
+- **Controllo ortografico** con dizionario italiano incluso (Hunspell, lo stesso di LibreOffice), uguale su PC e telefono:
+  in rosso le parole sbagliate, in blu le forme da correggere (in oltre → inoltre, c'è l'ho → ce l'ho, «il il»).
+  Tasto destro (sul telefono tocco lungo): suggerimenti, «Aggiungi al dizionario» (vale per il mondo:
+  `.bookoflore/dizionario.json`), «Ignora». I nomi del Mondo non sono mai errori, anche al plurale.
+- **Nomi del Mondo nel manoscritto**: personaggi, luoghi, razze… scritti nel testo (titoli e altri nomi delle schede,
+  anche al plurale: «passotti» per la scheda Passotto; nome o cognome da soli con la maiuscola: «Finn» per Finn Morrow;
+  altri modi di chiamarli si aggiungono in «Altri nomi ed epiteti» della scheda) prendono il colore del loro tipo. In Opzioni › Editor di testo si sceglie se distinguere le maiuscole
+  («Rosa» sì, «una rosa» no) o no («manipolatrici» per Manipolatrici). I colori si scelgono in Opzioni ›
+  Editor di testo. Ctrl+clic apre la scheda, tasto destro › «Trasforma in collegamento».
+- **Crea nel Mondo dal testo**: seleziona una parola o una frase, tasto destro › «Crea nel Mondo» › categoria
+  (personaggio, luogo, oggetto…). Nasce la scheda e il testo diventa un collegamento; se la scheda esiste già, viene solo collegata.
 - Aspetto da libro rilegato: cornice in cuoio scuro, schede come pagine avorio; caratteri Cormorant Garamond ed EB Garamond (OFL). Si adatta alle finestre strette.
 
 ## Scaricare
@@ -102,6 +120,7 @@ Sviluppo dell'app Android: `npm run build:mobile` prepara `android/`, poi si apr
 | Frecce | si muovono nell'elenco (destra/sinistra aprono e chiudono) e tra le schede aperte |
 | Ctrl+Tab / Ctrl+W | scheda successiva / chiudi scheda |
 | Ctrl+clic | apre in una nuova scheda |
+| Ctrl+. | menu del tasto destro dove sei (nel testo: al cursore, con correzioni e «Crea nel Mondo»); frecce, → ← per i sottomenu, Invio, Esc torna indietro |
 
 Il formato dei file è descritto in [docs/FORMATO.md](docs/FORMATO.md).
 
@@ -148,3 +167,6 @@ FA_EXPORT=cartella-con-i-txt FA_OUT=cartella-di-prova npx vitest run src/shared/
 
 MIT. Azgaar's Fantasy Map Generator e Armoria, quando saranno incorporati, sono anch'essi sotto licenza MIT
 (© Azgaar).
+Il dizionario italiano (`src/renderer/src/spell/dict`, da [dictionary-it](https://github.com/wooorm/dictionaries)) è GPL-3.0
+e resta un file a parte; Hunspell in WebAssembly (`src/renderer/src/spell/vendor`) è preso da [hunspell-asm](https://github.com/kwonoj/hunspell-asm) (MIT;
+Hunspell: MPL 1.1 / GPL 2 / LGPL 2.1).

@@ -1,0 +1,174 @@
+// Opzioni › Manoscritto › Editor di testo: correzione automatica, virgolette, ortografia, nomi del Mondo.
+
+import { useEffect, useState } from 'react'
+import { DEFAULT_TYPE_COLORS, type QuoteStyle } from '@shared/autocorrect'
+import { TYPES } from '@shared/schema'
+import { setEditorPrefs, useEditorPrefs } from '../editorPrefs'
+
+const QUOTES: { id: QuoteStyle; label: string; example: string }[] = [
+  { id: 'caporali', label: '« »', example: '«Ciao», disse.' },
+  { id: 'alte', label: '“ ”', example: '“Ciao”, disse.' },
+  { id: 'dritte', label: '" "', example: '"Ciao", disse.' }
+]
+
+export function EditorPrefsForm(): React.JSX.Element {
+  const p = useEditorPrefs()
+  const check = (
+    key: 'maiuscole' | 'correzioni' | 'apostrofo' | 'punteggiatura' | 'ortografia' | 'battitura' | 'mondo',
+    title: string,
+    text: string
+  ): React.JSX.Element => (
+    <label className="pref-check">
+      <input type="checkbox" checked={p[key]} onChange={(e) => setEditorPrefs({ [key]: e.target.checked })} />
+      <span>
+        <b>{title}</b>
+        <small>{text}</small>
+      </span>
+    </label>
+  )
+  return (
+    <div className="prefs editor-prefs">
+      <fieldset className="pref-group">
+        <legend>Correzione automatica mentre scrivi</legend>
+        <div className="pref-indent">
+          {check('maiuscole', 'Maiuscola a inizio frase', 'Dopo . ! ? e a inizio paragrafo, anche con le accentate (é → É). Non dopo «ecc.», «dott.», iniziali e puntini.')}
+          {check('correzioni', 'Correggi gli errori comuni', 'perchè → perché, pò → po’, qual’è → qual è, un’altro → un altro, DOmani → Domani…')}
+          {p.correzioni && <PersonalFixes />}
+          {check(
+            'battitura',
+            'Correggi gli errori di battitura',
+            'Col primo suggerimento del dizionario, solo se manca, avanza o è scambiata una lettera: Coem → Come, sarrebbe → sarebbe, dier → dire. I nomi in maiuscolo a metà frase non si toccano.'
+          )}
+          {check('apostrofo', 'Apostrofo tipografico', 'l\'ora → l’ora, e E\' → È.')}
+          {check('punteggiatura', 'Puntini e lineetta', '... → …   e   -- → —')}
+        </div>
+      </fieldset>
+
+      <fieldset className="pref-group">
+        <legend>Virgolette</legend>
+        <div className="pref-indent">
+          <p className="pref-text">
+            Cosa diventa <kbd>"</kbd> quando lo scrivi (si apre dopo uno spazio, si chiude dopo una parola). <kbd>&lt;&lt;</kbd> e{' '}
+            <kbd>&gt;&gt;</kbd> diventano sempre « e ».
+          </p>
+          <div className="seg quotes-seg" role="radiogroup" aria-label="Virgolette">
+            {QUOTES.map((q) => (
+              <button
+                key={q.id}
+                type="button"
+                role="radio"
+                aria-checked={p.virgolette === q.id}
+                className={p.virgolette === q.id ? 'on' : ''}
+                title={q.example}
+                onClick={() => setEditorPrefs({ virgolette: q.id })}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+          <p className="pref-example">{QUOTES.find((q) => q.id === p.virgolette)!.example}</p>
+        </div>
+      </fieldset>
+
+      <fieldset className="pref-group">
+        <legend>Ortografia</legend>
+        <div className="pref-indent">
+          {check(
+            'ortografia',
+            'Sottolinea gli errori',
+            'In rosso le parole che non sono nel dizionario italiano, in blu le forme da correggere (in oltre → inoltre, il il). Tasto destro (sul telefono tocco lungo): suggerimenti, «Aggiungi al dizionario», «Ignora». I nomi del Mondo non sono mai errori.'
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset className="pref-group">
+        <legend>Nomi del Mondo nel manoscritto</legend>
+        <div className="pref-indent">
+          {check(
+            'mondo',
+            'Colora i nomi del Mondo',
+            'Personaggi, luoghi, razze… scritti nel testo (anche al plurale: passotti per Passotto) prendono il colore del loro tipo. Ctrl+clic apre la scheda; tasto destro › «Trasforma in collegamento».'
+          )}
+          {p.mondo && (
+            <div className="pref-indent">
+              <p className="pref-text">
+                <b>Maiuscole e minuscole</b>
+              </p>
+              <div className="seg" role="radiogroup" aria-label="Maiuscole nei nomi">
+                {[
+                  { v: true, label: 'Distingui', title: 'Rosa (personaggio) sì, «una rosa» no' },
+                  { v: false, label: 'Non distinguere', title: 'Anche «manipolatrici» per la scheda Manipolatrici' }
+                ].map((o) => (
+                  <button
+                    key={o.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={p.nomiEsatti === o.v}
+                    className={p.nomiEsatti === o.v ? 'on' : ''}
+                    onClick={() => setEditorPrefs({ nomiEsatti: o.v })}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <p className="pref-example">
+                {p.nomiEsatti
+                  ? 'Le parole italiane valgono come nome solo scritte come il nome: «Rosa» sì, «una rosa» no. Le parole inventate (passotti) sempre.'
+                  : 'Valgono anche in minuscolo: «manipolatrici» per la scheda Manipolatrici. Attenzione ai nomi che sono anche parole comuni (Rosa, Fiume).'}
+              </p>
+            </div>
+          )}
+          {p.mondo && <TypeColors />}
+        </div>
+      </fieldset>
+
+      <p className="hint">
+        Backspace subito dopo una correzione la annulla. Valgono in tutto l'editor (manoscritto e schede del Mondo), per tutti i
+        mondi, su questo dispositivo.
+      </p>
+    </div>
+  )
+}
+
+/** Un colore per ogni tipo del Mondo. */
+function TypeColors(): React.JSX.Element {
+  const p = useEditorPrefs()
+  const set = (id: string, c: string): void => setEditorPrefs({ colori: { ...p.colori, [id]: c } })
+  return (
+    <div className="pref-indent type-colors">
+      {TYPES.filter((t) => t.id !== 'capitoli').map((t) => (
+        <label key={t.id} className="type-color">
+          <input type="color" value={p.colori[t.id] ?? '#55504a'} onChange={(e) => set(t.id, e.target.value)} />
+          <span style={{ color: p.colori[t.id] }}>
+            {t.icon} {t.plural}
+          </span>
+        </label>
+      ))}
+      <button type="button" className="link-btn" onClick={() => setEditorPrefs({ colori: DEFAULT_TYPE_COLORS })}>
+        Colori di partenza
+      </button>
+    </div>
+  )
+}
+
+/** Elenco personale «sbagliato → giusto», salvato quando si esce dal campo. */
+function PersonalFixes(): React.JSX.Element {
+  const p = useEditorPrefs()
+  const [text, setText] = useState(p.personali)
+  useEffect(() => setText(p.personali), [p.personali])
+  return (
+    <label className="pref-indent pref-personal">
+      <span>
+        <b>Correzioni personali</b>
+        <small>Una per riga: sbagliato → giusto (anche = o -&gt;). Comodo per i nomi del tuo mondo.</small>
+      </span>
+      <textarea
+        rows={4}
+        value={text}
+        placeholder={'pavonr → Pavonir\nlorna → Lorna'}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => text !== p.personali && setEditorPrefs({ personali: text })}
+      />
+    </label>
+  )
+}

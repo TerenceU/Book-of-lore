@@ -53,6 +53,8 @@ export interface LoreApi {
   /** Dove gira l'app: sul PC (file locali) o sul telefono (file su OneDrive). */
   platform?: 'desktop' | 'android'
   updates?: Updates
+  /** Incolla nel punto in cui si sta scrivendo (solo PC). */
+  paste?(): Promise<void>
   /** Scollega l'account (solo telefono). */
   logout?(): Promise<void>
   /** Cartella aperta all'avvio (l'ultima usata), se esiste ancora. */
