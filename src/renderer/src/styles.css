@@ -2819,6 +2819,12 @@ body.scrittura-piena .panes.split .pane {
   text-underline-offset: 3px;
   text-decoration-skip-ink: none;
 }
+.ProseMirror .sp-maybe {
+  text-decoration: underline dotted color-mix(in srgb, #2a6fd6 70%, transparent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
 .ProseMirror .lore-name {
   color: var(--wc);
   background: color-mix(in srgb, var(--wc) 9%, transparent);

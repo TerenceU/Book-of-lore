@@ -18,6 +18,12 @@ export interface EditorPrefs {
   punteggiatura: boolean
   /** Sottolinea in rosso le parole sbagliate e in blu le forme da correggere (in oltre → inoltre). */
   ortografia: boolean
+  /** In blu gli accenti che dipendono dalla frase: da li a poco → lì, lui a fatto → ha. */
+  accenti: boolean
+  /** In blu la forma della frase: articoli (il studente → lo studente), maiuscola dopo il punto, spazi e punteggiatura. */
+  frasi: boolean
+  /** Segnala anche i casi dubbi con una sottolineatura tratteggiata (chi sa perché… → forse chissà). */
+  dubbi: boolean
   /** Corregge da solo gli errori di battitura evidenti col primo suggerimento del dizionario (Coem → Come). */
   battitura: boolean
   /** Colora nel manoscritto i nomi che esistono nel Mondo. */
@@ -59,6 +65,9 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   personali: '',
   punteggiatura: true,
   ortografia: true,
+  accenti: true,
+  frasi: true,
+  dubbi: true,
   battitura: true,
   mondo: true,
   nomiEsatti: true,
@@ -76,6 +85,9 @@ export function cleanEditorPrefs(raw: unknown): EditorPrefs {
     personali: typeof r.personali === 'string' ? r.personali : '',
     punteggiatura: bool(r.punteggiatura, true),
     ortografia: bool(r.ortografia, true),
+    accenti: bool(r.accenti, true),
+    frasi: bool(r.frasi, true),
+    dubbi: bool(r.dubbi, true),
     battitura: bool(r.battitura, true),
     mondo: bool(r.mondo, true),
     nomiEsatti: bool(r.nomiEsatti, true),

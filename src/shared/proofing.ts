@@ -1,6 +1,8 @@
 // Controllo del testo, come in Word: parole sbagliate (rosso), forme da scrivere unite o ripetute (blu),
 // nomi del Mondo riconosciuti nel testo (colorati per tipo). Qui solo le regole, senza dizionario:
-// il dizionario (Hunspell) lo passa chi chiama, con `isWord`.
+// il dizionario (Hunspell) lo passa chi chiama, con `isWord`. Accenti e forma della frase: grammar.ts.
+
+import { type GrammarOptions, contextHints } from './grammar'
 
 /** Una parola nel testo di un paragrafo: posizione (in caratteri) e testo. */
 export interface Token {
@@ -85,7 +87,15 @@ export const SPLIT_FIXES: Record<string, string> = {
   "c'è la fai": 'ce la fai',
   "c'è la fa": 'ce la fa',
   "c'è la facciamo": 'ce la facciamo',
-  "c'è la fanno": 'ce la fanno'
+  "c'è la fanno": 'ce la fanno',
+  "c'è ne": 'ce ne',
+  'li per li': 'lì per lì',
+  'più in la': 'più in là',
+  'fra se e se': 'fra sé e sé',
+  'tra se e se': 'tra sé e sé',
+  'di per se': 'di per sé',
+  'a se stante': 'a sé stante',
+  'a me mi': 'a me'
 }
 
 const SPLIT_MAX = Math.max(...Object.keys(SPLIT_FIXES).map((k) => k.split(' ').length))
@@ -102,8 +112,10 @@ const NO_REPEAT = new Set(
 export interface Hint {
   from: number
   to: number
-  /** Cosa scrivere al posto del testo da `from` a `to`. */
-  fix: string
+  /** Cosa scrivere al posto del testo da `from` a `to`; null se non c'è una correzione sola (parentesi non chiusa). */
+  fix: string | null
+  /** Caso dubbio: da controllare, non per forza sbagliato. */
+  soft?: boolean
   why: string
 }
 
@@ -114,7 +126,17 @@ const keepCap = (typed: string, fix: string): string => (/^\p{Lu}/u.test(typed) 
  * Le cose da sottolineare in blu in un paragrafo, dati il testo e le sue parole.
  * Tra due parole conta solo uno spazio semplice (niente punteggiatura in mezzo).
  */
-export function grammarHints(text: string, tokens: Token[]): Hint[] {
+export function grammarHints(text: string, tokens: Token[], opts?: GrammarOptions): Hint[] {
+  const base = splitHints(text, tokens)
+  if (!opts || (!opts.accents && !opts.sentences)) return base
+  // la prima regola che tocca un punto vince: forme fisse, poi accenti, poi frase
+  const kept: Hint[] = []
+  for (const h of [...base, ...contextHints(text, tokens, opts)])
+    if (!kept.some((k) => h.from < Math.max(k.to, k.from + 1) && Math.max(h.to, h.from + 1) > k.from)) kept.push(h)
+  return kept.sort((a, b) => a.from - b.from)
+}
+
+function splitHints(text: string, tokens: Token[]): Hint[] {
   const out: Hint[] = []
   const lower = tokens.map((t) => plainApos(t.text).toLowerCase())
   const joined = (i: number, j: number): boolean => /^ +$/.test(text.slice(tokens[i].to, tokens[j].from))
@@ -137,7 +159,9 @@ export function grammarHints(text: string, tokens: Token[]): Hint[] {
       continue
     }
     // parola ripetuta
-    if (i + 1 < tokens.length && lower[i] === lower[i + 1] && NO_REPEAT.has(lower[i]) && joined(i, i + 1)) {
+    // «si dà da fare»: il primo «da» è il verbo
+    const verbDa = lower[i] === 'da' && i > 0 && /^(?:mi|ti|ci|vi|gli|si|ne|lo|la|li|le)$/.test(lower[i - 1])
+    if (i + 1 < tokens.length && lower[i] === lower[i + 1] && NO_REPEAT.has(lower[i]) && joined(i, i + 1) && !verbDa) {
       out.push({ from: tokens[i].to, to: tokens[i + 1].to, fix: '', why: `«${tokens[i].text}» ripetuto` })
       i++
     }

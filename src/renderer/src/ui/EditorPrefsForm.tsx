@@ -14,7 +14,7 @@ const QUOTES: { id: QuoteStyle; label: string; example: string }[] = [
 export function EditorPrefsForm(): React.JSX.Element {
   const p = useEditorPrefs()
   const check = (
-    key: 'maiuscole' | 'correzioni' | 'apostrofo' | 'punteggiatura' | 'ortografia' | 'battitura' | 'mondo',
+    key: 'maiuscole' | 'correzioni' | 'apostrofo' | 'punteggiatura' | 'ortografia' | 'accenti' | 'frasi' | 'dubbi' | 'battitura' | 'mondo',
     title: string,
     text: string
   ): React.JSX.Element => (
@@ -77,6 +77,25 @@ export function EditorPrefsForm(): React.JSX.Element {
             'ortografia',
             'Sottolinea gli errori',
             'In rosso le parole che non sono nel dizionario italiano, in blu le forme da correggere (in oltre → inoltre, il il). Tasto destro (sul telefono tocco lungo): suggerimenti, «Aggiungi al dizionario», «Ignora». I nomi del Mondo non sono mai errori.'
+          )}
+          {p.ortografia && (
+            <div className="pref-indent">
+              {check(
+                'accenti',
+                'Accenti che dipendono dalla frase',
+                'In blu: da li a poco → lì, di la → là, lui a fatto → ha, non e vero → è, ne io ne tu → né, mi da → dà, di si → sì, fra se e se → sé, ce un → c’è, un pò → po’.'
+              )}
+              {check(
+                'frasi',
+                'Forma della frase',
+                'In blu: articoli (il studente → lo studente, un amica → un’amica, una libro → un libro), ed/ad davanti a consonante, maiuscola dopo il punto, spazi doppi o fuori posto vicino alla punteggiatura, parentesi aperte e mai chiuse.'
+              )}
+              {check(
+                'dubbi',
+                'Segnala anche i casi dubbi',
+                'Con una sottolineatura blu tratteggiata, più leggera: forme che possono essere giuste o sbagliate secondo il senso. Per esempio «chi sa perché è successo» (forse «chissà»), ma non «Chi sa perché è successo lo dica».'
+              )}
+            </div>
           )}
         </div>
       </fieldset>

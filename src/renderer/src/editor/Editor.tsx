@@ -51,6 +51,9 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
       }),
       Proofing.configure({
         spell: () => getEditorPrefs().ortografia,
+        accents: () => getEditorPrefs().accenti,
+        sentences: () => getEditorPrefs().frasi,
+        doubts: () => getEditorPrefs().dubbi,
         world: () => worldNames && getEditorPrefs().mondo,
         worldCase: () => getEditorPrefs().nomiEsatti,
         colors: () => getEditorPrefs().colori,
@@ -105,8 +108,9 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     for (const m of marks) {
       const sp = m.spec
       if (sp.kind === 'gram') {
-        items.push({ label: sp.fix ? `✓ ${apos(sp.fix)}` : '✓ Togli la ripetizione', action: put(m.from, m.to, apos(sp.fix)) })
-        items.push({ label: sp.why, disabled: true })
+        const fix = sp.fix
+        if (fix !== null) items.push({ label: fix.trim() ? `✓ ${apos(fix)}` : fix ? '✓ Uno spazio solo' : '✓ Togli la ripetizione', action: put(m.from, m.to, apos(fix)) })
+        for (const line of sp.why.split('\n')) items.push({ label: line, disabled: true })
       } else if (sp.kind === 'spell') {
         const sugg = suggestions(sp.word)
         for (const sg of sugg) items.push({ label: apos(sg), action: put(m.from, m.to, apos(sg)) })

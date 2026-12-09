@@ -14,6 +14,12 @@ import { vault } from '../store'
 export interface ProofingOptions {
   /** Sottolinea errori (rosso) e forme da correggere (blu). */
   spell: () => boolean
+  /** Accenti che dipendono dalla frase (lì, è, ha…), in blu. */
+  accents?: () => boolean
+  /** Forma della frase (articoli, maiuscole, spazi), in blu. */
+  sentences?: () => boolean
+  /** Casi dubbi, tratteggiati. */
+  doubts?: () => boolean
   /** Colora i nomi del Mondo. */
   world: () => boolean
   /** Nomi del Mondo solo con le maiuscole giuste. */
@@ -27,7 +33,7 @@ export interface ProofingOptions {
 /** Cosa c'è sotto una sottolineatura o un nome colorato. */
 export type ProofSpec =
   | { kind: 'spell'; word: string }
-  | { kind: 'gram'; fix: string; why: string }
+  | { kind: 'gram'; fix: string | null; why: string }
   | { kind: 'world'; path: string }
 
 interface ProofState {
@@ -95,16 +101,19 @@ function build(doc: PmNode, o: ProofingOptions, typing: number | null): Decorati
       }
     }
     if (spellOn) {
+      const hints = grammarHints(text, tokens, { accents: o.accents?.() ?? false, sentences: o.sentences?.() ?? false, doubts: o.doubts?.() ?? false, isWord: isDictWord })
       for (const t of tokens) {
         if (typing !== null && start + t.from <= typing && typing <= start + t.to) continue
         if (named.some(([a, b]) => t.from >= a && t.to <= b)) continue
+        // già sottolineata in blu con la correzione (perchè → perché)
+        if (hints.some((h) => h.fix !== null && !h.soft && t.from >= h.from && t.to <= h.to)) continue
         if (isKnown(t.text) === false)
           decos.push(Decoration.inline(start + t.from, start + t.to, { class: 'sp-err' }, { kind: 'spell', word: t.text } satisfies ProofSpec))
       }
-      for (const h of grammarHints(text, tokens)) {
+      for (const h of hints) {
         if (typing !== null && start + h.from <= typing && typing <= start + h.to) continue
         decos.push(
-          Decoration.inline(start + h.from, start + h.to, { class: 'sp-gram', title: h.why }, { kind: 'gram', fix: h.fix, why: h.why } satisfies ProofSpec)
+          Decoration.inline(start + h.from, start + h.to, { class: h.soft ? 'sp-maybe' : 'sp-gram', title: h.why }, { kind: 'gram', fix: h.fix, why: h.why } satisfies ProofSpec)
         )
       }
     }
