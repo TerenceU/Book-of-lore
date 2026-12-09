@@ -12,6 +12,8 @@ import { matchCase } from '@shared/thesaurus'
 import { CheckMenu } from './CheckMenu'
 import { addToDictionary, ignoreWord, isKnown, suggestions } from '../spell/lexicon'
 import { autoFixFor } from '@shared/proofing'
+import { parseUserFixes } from '@shared/autocorrect'
+import { PersonalFixPicker } from '../ui/PersonalFixes'
 import { vault } from '../store'
 import { getEditorPrefs, useEditorPrefs } from '../editorPrefs'
 import { type MenuItem, useDialogs } from '../ui/dialogs'
@@ -33,6 +35,8 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
   const edPrefs = useEditorPrefs()
   const last = useRef(value)
   /** Pannello Dizionario aperto: cosa si cerca e dove sta il testo da sostituire. */
+  /** Finestra delle correzioni personali aperta su questa parola. */
+  const [fixFor, setFixFor] = useState<{ from: number; to: number; word: string; suggestions: string[] } | null>(null)
   const [dict, setDict] = useState<{ from: number; to: number; target: DictionaryTarget } | null>(null)
   const cb = useRef({ onChange, onOpenLink })
   cb.current = { onChange, onOpenLink }
@@ -61,7 +65,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         doubts: () => getEditorPrefs().dubbi,
         style: () => {
           const p = getEditorPrefs()
-          return p.stile ? { frasi: p.stileFrasi, avverbi: p.stileAvverbi, semplici: p.stileSemplici, passivo: p.stilePassivo } : null
+          return p.stile ? { frasi: p.stileFrasi, avverbi: p.stileAvverbi, semplici: p.stileSemplici, passivo: p.stilePassivo, ripetizioni: p.stileRipetizioni, ripetizioniAmbito: p.ripetizioniAmbito } : null
         },
         world: () => worldNames && getEditorPrefs().mondo,
         worldCase: () => getEditorPrefs().nomiEsatti,
@@ -125,7 +129,8 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         if (sp.fix) items.push({ label: `✓ ${apos(sp.fix)}`, action: put(m.from, m.to, apos(sp.fix)) })
         items.push({ label: sp.why, disabled: true })
       } else if (sp.kind === 'spell') {
-        const sugg = suggestions(sp.word)
+        // prima le correzioni personali di questa parola, poi quelle del dizionario
+        const sugg = [...new Set([...ownFixes(sp.word), ...suggestions(sp.word)])].slice(0, 8)
         for (const sg of sugg) items.push({ label: apos(sg), action: put(m.from, m.to, apos(sg)) })
         if (!sugg.length) items.push({ label: 'Nessun suggerimento', disabled: true })
         items.push({ label: `Aggiungi «${sp.word}» al dizionario`, action: () => addToDictionary(sp.word) })
@@ -150,11 +155,25 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     }
 
     const dictWord = selected ? null : at ? wordAt(at.pos) : null
+    // una parola sola (sotto il puntatore o selezionata): le sue correzioni personali
+    const oneWord: [number, number, string] | null = dictWord ?? (selected && /^[\p{L}'’]+$/u.test(selected) ? [from, to, selected] : null)
+    if (oneWord && !marks.some((m) => m.spec.kind === 'spell')) {
+      // parola giusta per il dizionario ma con correzioni personali: le si propone lo stesso
+      for (const fx of ownFixes(oneWord[2])) items.push({ label: apos(fx), action: put(oneWord[0], oneWord[1], apos(fx)) })
+    }
     if ((selected && selected.length <= 120) || dictWord) {
       const [a, b, q] = selected ? [from, to, selected] : dictWord!
       items.push({ label: '📖 Dizionario', action: () => openDictionary(a, b, q) })
-      if (!selected) items.push({ label: '', separator: true })
     }
+    if (oneWord) {
+      // la parola scritta male va sotto una parola giusta (scelta o nuova) delle correzioni personali
+      const w = oneWord[2].replace(/['’]+$/, '')
+      items.push({
+        label: `✎ Aggiungi «${w}» alle correzioni…`,
+        action: () => setFixFor({ from: oneWord[0], to: oneWord[0] + w.length, word: w, suggestions: suggestions(w, 4) })
+      })
+    }
+    if (dictWord) items.push({ label: '', separator: true })
     if (selected && selected.length <= 120) {
       items.push({
         label: 'Crea nel Mondo',
@@ -174,6 +193,14 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     }
     while (items.length && items[items.length - 1].separator) items.pop()
     if (items.length) dialogs.menu(e.clientX, e.clientY, items)
+  }
+
+  /** La correzione personale di una parola sbagliata (lista vuota se non c'è), con la maiuscola come scritta. */
+  const ownFixes = (word: string): string[] => {
+    const fix = parseUserFixes(getEditorPrefs().personali)[word.replace(/’/g, "'").toLowerCase()]
+    if (!fix) return []
+    const out = /^\p{Lu}/u.test(word) ? fix[0].toUpperCase() + fix.slice(1) : fix
+    return out === word ? [] : [out]
   }
 
   /** La parola sotto il puntatore: [da, a, parola]. */
@@ -241,6 +268,24 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     <div className="editor-wrap" onContextMenu={onMenu}>
       {editor && <Toolbar editor={editor} worldNames={worldNames} />}
       <EditorContent editor={editor} className="editor" />
+      {fixFor !== null && (
+        <PersonalFixPicker
+          wrong={fixFor.word}
+          suggestions={fixFor.suggestions}
+          onDone={(right) => {
+            setFixFor(null)
+            if (!editor) return
+            const { from, to, word } = fixFor
+            // la parola sbagliata nel testo diventa subito quella giusta (se nel frattempo non è cambiata)
+            const still = to <= editor.state.doc.content.size && editor.state.doc.textBetween(from, to) === word
+            if (right && still) {
+              const out = /^\p{Lu}/u.test(word) ? right[0].toUpperCase() + right.slice(1) : right
+              editor.chain().focus().insertContentAt({ from, to }, out).run()
+            } else editor.commands.focus()
+            if (right) dialogs.toast(`«${word}» ora diventa da sola «${right}»`)
+          }}
+        />
+      )}
       {dict && (
         <DictionaryPanel
           target={dict.target}

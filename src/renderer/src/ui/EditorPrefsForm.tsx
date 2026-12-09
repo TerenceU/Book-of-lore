@@ -1,7 +1,7 @@
-// Opzioni › Manoscritto › Editor di testo: correzione automatica, virgolette, ortografia, nomi del Mondo.
+// Opzioni › Manoscritto › Editor di testo (virgolette, nomi del Mondo) e le caselle di Correzioni
+// (correzione automatica, ortografia, consigli di stile).
 
-import { useEffect, useState } from 'react'
-import { DEFAULT_TYPE_COLORS, type QuoteStyle } from '@shared/autocorrect'
+import { DEFAULT_TYPE_COLORS, type QuoteStyle, userFixList } from '@shared/autocorrect'
 import { TYPES } from '@shared/schema'
 import { setEditorPrefs, useEditorPrefs } from '../editorPrefs'
 
@@ -11,13 +11,12 @@ const QUOTES: { id: QuoteStyle; label: string; example: string }[] = [
   { id: 'dritte', label: '" "', example: '"Ciao", disse.' }
 ]
 
-export function EditorPrefsForm(): React.JSX.Element {
+type CheckKey = 'maiuscole' | 'correzioni' | 'apostrofo' | 'punteggiatura' | 'ortografia' | 'accenti' | 'frasi' | 'dubbi' | 'stile' | 'stileFrasi' | 'stileAvverbi' | 'stileSemplici' | 'stilePassivo' | 'stileRipetizioni' | 'battitura' | 'mondo'
+
+/** Una casella d'opzione con titolo e spiegazione. */
+function usePrefCheck(): (key: CheckKey, title: string, text: string) => React.JSX.Element {
   const p = useEditorPrefs()
-  const check = (
-    key: 'maiuscole' | 'correzioni' | 'apostrofo' | 'punteggiatura' | 'ortografia' | 'accenti' | 'frasi' | 'dubbi' | 'stile' | 'stileFrasi' | 'stileAvverbi' | 'stileSemplici' | 'stilePassivo' | 'battitura' | 'mondo',
-    title: string,
-    text: string
-  ): React.JSX.Element => (
+  return (key, title, text) => (
     <label className="pref-check">
       <input type="checkbox" checked={p[key]} onChange={(e) => setEditorPrefs({ [key]: e.target.checked })} />
       <span>
@@ -26,14 +25,28 @@ export function EditorPrefsForm(): React.JSX.Element {
       </span>
     </label>
   )
+}
+
+/** Opzioni › Manoscritto › Correzioni: correzione automatica, ortografia, consigli di stile. */
+export function CorrectionPrefsFields({ onPersonal }: { onPersonal: () => void }): React.JSX.Element {
+  const p = useEditorPrefs()
+  const check = usePrefCheck()
   return (
-    <div className="prefs editor-prefs">
+    <>
       <fieldset className="pref-group">
         <legend>Correzione automatica mentre scrivi</legend>
         <div className="pref-indent">
           {check('maiuscole', 'Maiuscola a inizio frase', 'Dopo . ! ? e a inizio paragrafo, anche con le accentate (é → É). Non dopo «ecc.», «dott.», iniziali e puntini.')}
           {check('correzioni', 'Correggi gli errori comuni', 'perchè → perché, pò → po’, qual’è → qual è, un’altro → un altro, DOmani → Domani…')}
-          {p.correzioni && <PersonalFixes />}
+          <div className="pref-indent pref-personal-link">
+            <b>Correzioni personali</b>
+            <small>
+              {personalCount(p.personali)} parole. Per ogni parola giusta, i modi sbagliati in cui ti capita di scriverla (Pavonir ← pavonr, pavnoir).{' '}
+              <button type="button" className="link-button" onClick={onPersonal}>
+                Apri l'elenco
+              </button>
+            </small>
+          </div>
           {check(
             'battitura',
             'Correggi gli errori di battitura',
@@ -41,32 +54,6 @@ export function EditorPrefsForm(): React.JSX.Element {
           )}
           {check('apostrofo', 'Apostrofo tipografico', 'l\'ora → l’ora, e E\' → È.')}
           {check('punteggiatura', 'Puntini e lineetta', '... → …   e   -- → —')}
-        </div>
-      </fieldset>
-
-      <fieldset className="pref-group">
-        <legend>Virgolette</legend>
-        <div className="pref-indent">
-          <p className="pref-text">
-            Cosa diventa <kbd>"</kbd> quando lo scrivi (si apre dopo uno spazio, si chiude dopo una parola). <kbd>&lt;&lt;</kbd> e{' '}
-            <kbd>&gt;&gt;</kbd> diventano sempre « e ».
-          </p>
-          <div className="seg quotes-seg" role="radiogroup" aria-label="Virgolette">
-            {QUOTES.map((q) => (
-              <button
-                key={q.id}
-                type="button"
-                role="radio"
-                aria-checked={p.virgolette === q.id}
-                className={p.virgolette === q.id ? 'on' : ''}
-                title={q.example}
-                onClick={() => setEditorPrefs({ virgolette: q.id })}
-              >
-                {q.label}
-              </button>
-            ))}
-          </div>
-          <p className="pref-example">{QUOTES.find((q) => q.id === p.virgolette)!.example}</p>
         </div>
       </fieldset>
 
@@ -106,16 +93,54 @@ export function EditorPrefsForm(): React.JSX.Element {
           {check(
             'stile',
             'Evidenzia lo stile (come Hemingway)',
-            'Colora le frasi difficili da leggere, gli avverbi, le parole con un’alternativa più semplice e la forma passiva. Non sono errori: sono consigli. Si accendono e si spengono anche dal menu ☰ in alto a destra nell’editor, dove c’è l’elenco delle segnalazioni.'
+            'Colora le frasi difficili da leggere, gli avverbi, le parole con un’alternativa più semplice e la forma passiva, le ripetizioni. Non sono errori: sono consigli. Si accendono e si spengono anche dal menu ☰ in alto a destra nell’editor, dove c’è l’elenco delle segnalazioni.'
           )}
           {p.stile && (
             <div className="pref-indent">
               {check('stileFrasi', 'Frasi difficili', 'In giallo oltre 25 parole o con parole lunghe, in rosso oltre 40.')}
-              {check('stileAvverbi', 'Avverbi', 'In azzurro gli avverbi in -mente e i rafforzativi (davvero, piuttosto…); nell’elenco anche le frasi con due o più avverbi.')}
+              {check('stileAvverbi', 'Avverbi e rafforzativi', 'In azzurro gli avverbi in -mente e i rafforzativi (molto, davvero, proprio, assolutamente, bellissimo…); nell’elenco anche le frasi con due o più.')}
               {check('stileSemplici', 'Parole più semplici', 'In viola: effettuare → fare, utilizzare → usare, pertanto → quindi, al fine di → per…')}
               {check('stilePassivo', 'Forma passiva', 'In verde: venne ucciso, fu scritta, è stato visto.')}
+              {check('stileRipetizioni', 'Ripetizioni nel paragrafo', 'Le parole usate più volte nello stesso paragrafo o nella stessa frase (anche al plurale: corona, corone); si sceglie in Correzioni, insieme ai colori. Articoli, preposizioni e nomi del Mondo non contano. Col tasto destro: sinonimi nel Dizionario.')}
             </div>
           )}
+        </div>
+      </fieldset>
+
+    </>
+  )
+}
+
+const personalCount = (text: string): number => userFixList(text).length
+
+export function EditorPrefsForm(): React.JSX.Element {
+  const p = useEditorPrefs()
+  const check = usePrefCheck()
+  return (
+    <div className="prefs editor-prefs">
+      <fieldset className="pref-group">
+        <legend>Virgolette</legend>
+        <div className="pref-indent">
+          <p className="pref-text">
+            Cosa diventa <kbd>"</kbd> quando lo scrivi (si apre dopo uno spazio, si chiude dopo una parola). <kbd>&lt;&lt;</kbd> e{' '}
+            <kbd>&gt;&gt;</kbd> diventano sempre « e ».
+          </p>
+          <div className="seg quotes-seg" role="radiogroup" aria-label="Virgolette">
+            {QUOTES.map((q) => (
+              <button
+                key={q.id}
+                type="button"
+                role="radio"
+                aria-checked={p.virgolette === q.id}
+                className={p.virgolette === q.id ? 'on' : ''}
+                title={q.example}
+                onClick={() => setEditorPrefs({ virgolette: q.id })}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+          <p className="pref-example">{QUOTES.find((q) => q.id === p.virgolette)!.example}</p>
         </div>
       </fieldset>
 
@@ -186,27 +211,5 @@ function TypeColors(): React.JSX.Element {
         Colori di partenza
       </button>
     </div>
-  )
-}
-
-/** Elenco personale «sbagliato → giusto», salvato quando si esce dal campo. */
-function PersonalFixes(): React.JSX.Element {
-  const p = useEditorPrefs()
-  const [text, setText] = useState(p.personali)
-  useEffect(() => setText(p.personali), [p.personali])
-  return (
-    <label className="pref-indent pref-personal">
-      <span>
-        <b>Correzioni personali</b>
-        <small>Una per riga: sbagliato → giusto (anche = o -&gt;). Comodo per i nomi del tuo mondo.</small>
-      </span>
-      <textarea
-        rows={4}
-        value={text}
-        placeholder={'pavonr → Pavonir\nlorna → Lorna'}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => text !== p.personali && setEditorPrefs({ personali: text })}
-      />
-    </label>
   )
 }

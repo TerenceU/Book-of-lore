@@ -4,10 +4,12 @@ import type { UpdateState } from '@shared/api'
 import { Modal } from './dialogs'
 import { PrefsForm } from './WritingDiary'
 import { EditorPrefsForm } from './EditorPrefsForm'
+import { MarksPrefsForm } from './MarksPrefsForm'
+import { PersonalFixesEditor } from './PersonalFixes'
 
 const REPO = 'https://github.com/TerenceU/Book-of-lore'
 
-type Section = 'info' | 'manoscritto' | 'editor' | 'updates'
+type Section = 'info' | 'manoscritto' | 'editor' | 'correzioni' | 'personali' | 'updates'
 
 export function SettingsButton({ className }: { className?: string }): React.JSX.Element {
   const [open, setOpen] = useState(false)
@@ -47,6 +49,12 @@ function SettingsDialog({ onClose }: { onClose: () => void }): React.JSX.Element
           <button type="button" className={'sub' + (section === 'editor' ? ' active' : '')} onClick={() => setSection('editor')}>
             Editor di testo
           </button>
+          <button type="button" className={'sub' + (section === 'correzioni' ? ' active' : '')} onClick={() => setSection('correzioni')}>
+            Correzioni
+          </button>
+          <button type="button" className={'sub sub2' + (section === 'personali' ? ' active' : '')} onClick={() => setSection('personali')}>
+            Correzioni personali
+          </button>
           <button type="button" className={section === 'updates' ? 'active' : ''} onClick={() => setSection('updates')}>
             Aggiornamenti
           </button>
@@ -57,6 +65,10 @@ function SettingsDialog({ onClose }: { onClose: () => void }): React.JSX.Element
             <PrefsForm />
           ) : section === 'editor' ? (
             <EditorPrefsForm />
+          ) : section === 'correzioni' ? (
+            <MarksPrefsForm onPersonal={() => setSection('personali')} />
+          ) : section === 'personali' ? (
+            <PersonalFixesEditor />
           ) : (
             <UpdatesPanel />
           )}</div>

@@ -31,9 +31,11 @@ const STYLE_GROUPS: Group[] = [
   { id: 'mdiff', label: 'Frasi molto difficili', swatch: 'st-moltoDifficile', pref: 'stileFrasi', match: (s) => s.kind === 'style' && s.style === 'moltoDifficile' },
   { id: 'diff', label: 'Frasi difficili', swatch: 'st-difficile', pref: 'stileFrasi', match: (s) => s.kind === 'style' && s.style === 'difficile' },
   { id: 'adv', label: 'Avverbi', swatch: 'st-avverbio', pref: 'stileAvverbi', match: (s) => s.kind === 'style' && s.style === 'avverbio' },
+  { id: 'raff', label: 'Rafforzativi', swatch: 'st-rafforzativo', pref: 'stileAvverbi', match: (s) => s.kind === 'style' && s.style === 'rafforzativo' },
   { id: 'advs', label: 'Frasi con troppi avverbi', swatch: 'st-avverbio', pref: 'stileAvverbi', match: (s) => s.kind === 'style' && s.style === 'troppiAvverbi' },
   { id: 'simple', label: 'Parole più semplici', swatch: 'st-semplice', pref: 'stileSemplici', match: (s) => s.kind === 'style' && s.style === 'semplice' },
-  { id: 'pass', label: 'Forma passiva', swatch: 'st-passivo', pref: 'stilePassivo', match: (s) => s.kind === 'style' && s.style === 'passivo' }
+  { id: 'pass', label: 'Forma passiva', swatch: 'st-passivo', pref: 'stilePassivo', match: (s) => s.kind === 'style' && s.style === 'passivo' },
+  { id: 'rip', label: 'Ripetizioni nel paragrafo', swatch: 'st-ripetizione', pref: 'stileRipetizioni', match: (s) => s.kind === 'style' && s.style === 'ripetizione' }
 ]
 
 interface Found {
@@ -179,9 +181,10 @@ export function CheckMenu({ editor, worldNames }: { editor: TiptapEditor; worldN
           {p.stile && (
             <div className="cm-indent">
               {toggle('stileFrasi', 'Frasi difficili', 'st-difficile')}
-              {toggle('stileAvverbi', 'Avverbi', 'st-avverbio')}
+              {toggle('stileAvverbi', 'Avverbi e rafforzativi', 'st-avverbio')}
               {toggle('stileSemplici', 'Parole più semplici', 'st-semplice')}
               {toggle('stilePassivo', 'Forma passiva', 'st-passivo')}
+              {toggle('stileRipetizioni', 'Ripetizioni nel paragrafo', 'st-ripetizione')}
             </div>
           )}
           {readable()}

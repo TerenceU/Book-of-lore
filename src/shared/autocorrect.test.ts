@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMMON_FIXES, cleanEditorPrefs, doubleQuote, fixWord, parseUserFixes, shouldCapitalize, singleQuote } from './autocorrect'
+import { COMMON_FIXES, cleanEditorPrefs, doubleQuote, fixWord, addUserFix, formatUserFixes, parseUserFixes, shouldCapitalize, userFixList, singleQuote } from './autocorrect'
 
 describe('maiuscola a inizio frase', () => {
   it('a inizio paragrafo, anche dopo virgolette o lineetta', () => {
@@ -51,6 +51,27 @@ describe('errori comuni', () => {
     expect(f).toEqual({ pavonr: 'Pavonir', lorna: 'Lorna' })
     expect(fixWord('pavonr', f)).toBe('Pavonir')
     expect(fixWord('lorna', f)).toBe('Lorna')
+  })
+  it('correzioni personali raggruppate per parola giusta', () => {
+    const t = 'pavonr → Pavonir\nlorna = Lorna\npavnoir -> Pavonir\nPavonr → Pavonir\nmezza →\nvecchia → Giusta | altra\n'
+    expect(parseUserFixes(t)).toMatchObject({ pavonr: 'Pavonir', pavnoir: 'Pavonir', lorna: 'Lorna', vecchia: 'Giusta' })
+    const list = userFixList(t)
+    expect(list).toEqual([
+      { word: 'Pavonir', wrongs: ['pavonr', 'pavnoir'] },
+      { word: 'Lorna', wrongs: ['lorna'] },
+      { word: 'Giusta', wrongs: ['vecchia'] }
+    ])
+    expect(formatUserFixes([...list, { word: 'Vuota', wrongs: [' '] }, { word: '', wrongs: ['x'] }])).toBe(
+      'pavonr → Pavonir\npavnoir → Pavonir\nlorna → Lorna\nvecchia → Giusta'
+    )
+  })
+  it('aggiungi una forma sbagliata a una parola giusta', () => {
+    const t = 'pavonr → Pavonir\nlorna → Lorna'
+    expect(addUserFix(t, 'pavnoir', 'Pavonir')).toBe('pavonr → Pavonir\npavnoir → Pavonir\nlorna → Lorna')
+    expect(addUserFix(t, 'finm', 'Finn')).toBe('pavonr → Pavonir\nlorna → Lorna\nfinm → Finn')
+    // stava sotto Pavonir: si sposta (e Pavonir, rimasto vuoto, sparisce)
+    expect(addUserFix(t, 'pavonr', 'Pavone')).toBe('lorna → Lorna\npavonr → Pavone')
+    expect(addUserFix(t, 'due parole', 'X')).toBe(t)
   })
   it('preferenze pulite', () => {
     expect(cleanEditorPrefs({ virgolette: 'boh', maiuscole: false })).toMatchObject({ virgolette: 'caporali', maiuscole: false, ortografia: true })

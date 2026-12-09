@@ -3,6 +3,8 @@
 
 export type QuoteStyle = 'caporali' | 'alte' | 'dritte'
 
+import { type MarkId, type MarkLook, DEFAULT_LOOKS, cleanLooks } from './marks'
+
 export interface EditorPrefs {
   /** Maiuscola a inizio frase e a inizio paragrafo. */
   maiuscole: boolean
@@ -34,6 +36,12 @@ export interface EditorPrefs {
   stileSemplici: boolean
   /** Forma passiva. */
   stilePassivo: boolean
+  /** La stessa parola più volte nello stesso paragrafo. */
+  stileRipetizioni: boolean
+  /** Ripetizioni contate nella stessa frase (più blando) o nello stesso paragrafo. */
+  ripetizioniAmbito: 'frase' | 'paragrafo'
+  /** Aspetto di ogni segnalazione: colorata o sottolineata, e il colore. */
+  aspetto: Record<MarkId, MarkLook>
   /** Corregge da solo gli errori di battitura evidenti col primo suggerimento del dizionario (Coem → Come). */
   battitura: boolean
   /** Colora nel manoscritto i nomi che esistono nel Mondo. */
@@ -83,6 +91,9 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   stileAvverbi: true,
   stileSemplici: true,
   stilePassivo: true,
+  stileRipetizioni: true,
+  ripetizioniAmbito: 'paragrafo',
+  aspetto: DEFAULT_LOOKS,
   battitura: true,
   mondo: true,
   nomiEsatti: true,
@@ -108,6 +119,9 @@ export function cleanEditorPrefs(raw: unknown): EditorPrefs {
     stileAvverbi: bool(r.stileAvverbi, true),
     stileSemplici: bool(r.stileSemplici, true),
     stilePassivo: bool(r.stilePassivo, true),
+    stileRipetizioni: bool(r.stileRipetizioni, true),
+    ripetizioniAmbito: r.ripetizioniAmbito === 'frase' ? 'frase' : 'paragrafo',
+    aspetto: cleanLooks(r.aspetto),
     battitura: bool(r.battitura, true),
     mondo: bool(r.mondo, true),
     nomiEsatti: bool(r.nomiEsatti, true),
@@ -251,13 +265,73 @@ export const COMMON_FIXES: Record<string, string> = {
 }
 
 /** «sbagliato → giusto» (o «sbagliato = giusto», «sbagliato -> giusto»), una per riga. */
-export function parseUserFixes(text: string): Record<string, string> {
-  const out: Record<string, string> = {}
+const FIX_LINE = /^\s*(.+?)\s*(?:→|->|=>|=)\s*(.+?)\s*$/
+
+/** Le righe «sbagliato → giusto» (se dopo c'è «| altro», vale il primo). */
+function fixLines(text: string): [string, string][] {
+  const out: [string, string][] = []
   for (const line of text.split(/\r?\n/)) {
-    const m = /^\s*(.+?)\s*(?:→|->|=>|=)\s*(.+?)\s*$/.exec(line)
-    if (m && !/\s/.test(m[1])) out[m[1].toLowerCase()] = m[2]
+    const m = FIX_LINE.exec(line)
+    const right = m?.[2].split('|')[0].trim()
+    if (m && right && !/\s/.test(m[1])) out.push([m[1], right])
   }
   return out
+}
+
+/** Correzioni personali: parola sbagliata (minuscola) → parola giusta. */
+export function parseUserFixes(text: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [wrong, right] of fixLines(text)) out[wrong.toLowerCase()] = right
+  return out
+}
+
+export interface UserFix {
+  /** La parola giusta. */
+  word: string
+  /** I modi sbagliati di scriverla, che diventano la parola giusta mentre scrivi. */
+  wrongs: string[]
+}
+
+/** Le correzioni personali raggruppate per parola giusta, nell'ordine del testo. */
+export function userFixList(text: string): UserFix[] {
+  const out: UserFix[] = []
+  for (const [wrong, right] of fixLines(text)) {
+    const same = out.find((f) => f.word === right)
+    if (!same) out.push({ word: right, wrongs: [wrong] })
+    else if (!same.wrongs.some((w) => w.toLowerCase() === wrong.toLowerCase())) same.wrongs.push(wrong)
+  }
+  return out
+}
+
+/**
+ * Mette una forma sbagliata sotto una parola giusta (che c'è già o è nuova, in fondo).
+ * Se la forma sbagliata stava sotto un'altra parola, si sposta.
+ */
+export function addUserFix(text: string, wrong: string, right: string): string {
+  const w = wrong.trim()
+  const r = right.trim()
+  if (!w || !r || /\s/.test(w)) return text
+  const list = userFixList(text)
+    .map((f) => ({ ...f, wrongs: f.wrongs.filter((x) => x.toLowerCase() !== w.toLowerCase()) }))
+    .filter((f) => f.wrongs.length)
+  const same = list.find((f) => f.word === r) ?? list.find((f) => f.word.toLowerCase() === r.toLowerCase())
+  if (same) same.wrongs.push(w)
+  else list.push({ word: r, wrongs: [w] })
+  return formatUserFixes(list)
+}
+
+/** Di nuovo in testo, una riga «sbagliato → giusto» per ogni forma sbagliata; si saltano i campi vuoti. */
+export function formatUserFixes(list: UserFix[]): string {
+  const lines: string[] = []
+  for (const f of list) {
+    const right = f.word.trim()
+    if (!right) continue
+    for (const w of f.wrongs) {
+      const wrong = w.trim()
+      if (wrong && !/\s/.test(wrong) && wrong !== right) lines.push(`${wrong} → ${right}`)
+    }
+  }
+  return lines.join('\n')
 }
 
 /** Riporta la forma maiuscola della parola scritta sulla correzione: Perchè → Perché, PERCHÈ → PERCHÉ. */

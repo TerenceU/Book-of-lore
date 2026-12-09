@@ -4,7 +4,7 @@
 import { ABBR, isParticipleAny } from './grammar'
 import type { Token } from './proofing'
 
-export type StyleKind = 'difficile' | 'moltoDifficile' | 'avverbio' | 'troppiAvverbi' | 'semplice' | 'passivo'
+export type StyleKind = 'difficile' | 'moltoDifficile' | 'avverbio' | 'rafforzativo' | 'troppiAvverbi' | 'semplice' | 'passivo' | 'ripetizione'
 
 export interface StyleHint {
   from: number
@@ -20,6 +20,12 @@ export interface StyleOptions {
   avverbi?: boolean
   semplici?: boolean
   passivo?: boolean
+  /** La stessa parola più volte nello stesso paragrafo. */
+  ripetizioni?: boolean
+  /** Dove si contano le ripetizioni: nella frase (più blando) o nel paragrafo (di base). */
+  ripetizioniAmbito?: 'frase' | 'paragrafo'
+  /** Pezzi da non contare come ripetizioni (i nomi del Mondo: un personaggio si nomina quanto serve). */
+  skip?: [number, number][]
   /** Il dizionario: un participio regolare vale solo se il verbo esiste (spietata non viene da «spietare»). */
   isWord?: (w: string) => boolean
 }
@@ -77,10 +83,39 @@ const letterCount = (s: string): number => (s.match(/\p{L}/gu) ?? []).length
 
 /** Parole in -mente che non sono avverbi. */
 const NOT_ADVERB = set('clemente demente veemente semente fremente gemente')
-/** Rafforzativi che di solito si possono togliere. */
-const INTENSIFIERS = set('davvero piuttosto abbastanza alquanto assai')
+/** Rafforzativi: parole che caricano la frase e di solito si possono togliere o sostituire con una più forte. */
+const INTENSIFIERS = set(
+  'davvero piuttosto abbastanza alquanto assai parecchio proprio troppo tanto molto estremamente veramente assolutamente ' +
+    'decisamente incredibilmente terribilmente tremendamente particolarmente totalmente completamente estremamente ' +
+    'infinitamente straordinariamente enormemente profondamente altamente sicuramente certamente persino perfino addirittura'
+)
+/** Dopo «molto», «tanto», «troppo» questi sono nomi: «molto tempo» non è un rafforzativo. */
+const QUANTITY_NOUNS = set('tempo denaro lavoro spazio rumore sangue vino pane fumo vento sonno coraggio dolore freddo caldo fuoco')
+/** Superlativi in -issimo («bellissimo»): rafforzano anche loro. Non: «prossimo», «massimo»… che non finiscono in -issimo. */
+const SUPERLATIVE_RE = /^\p{L}{3,}issim[oaie]$/u
 
-const isAdverb = (w: string): boolean => (w.length >= 7 && w.endsWith('mente') && !NOT_ADVERB.has(w)) || INTENSIFIERS.has(w)
+const isMenteAdverb = (w: string): boolean => w.length >= 7 && w.endsWith('mente') && !NOT_ADVERB.has(w) && !INTENSIFIERS.has(w)
+/** Prima di «proprio» questi lo fanno aggettivo: «il proprio nome», «della propria casa» non rafforzano niente. */
+const ARTICLES = set('il lo la i gli le un uno una del dello della dei degli delle al allo alla ai agli alle nel nella nei nelle sul sulla col dal dalla')
+const isIntensifier = (w: string, next: string | undefined, prev: string | undefined): boolean => {
+  if (w === 'proprio') return !(prev && ARTICLES.has(prev))
+  if (INTENSIFIERS.has(w)) return !((w === 'molto' || w === 'tanto' || w === 'troppo') && next && QUANTITY_NOUNS.has(next))
+  return SUPERLATIVE_RE.test(w)
+}
+
+/** Parole troppo comuni per contarle come ripetizioni: articoli, preposizioni, pronomi, ausiliari… */
+const COMMON = set(
+  'il lo la i gli le un uno una di a da in con su per tra fra del dello della dei degli delle dal dallo dalla dai dagli dalle ' +
+    'al allo alla ai agli alle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle col coi e ed o od ma però che chi cui non né ' +
+    'come se anche più meno già poi ora qui qua lì là ci vi si ne mi ti me te lui lei noi voi loro egli ella esso essa essi esse ' +
+    'suo sua suoi sue mio mia miei mie tuo tua tuoi tue nostro nostra vostro vostra ' +
+    'questo questa questi queste quello quella quelli quelle quel quei quegli ' +
+    'è era erano sono sei siamo siete fu furono sarà sarebbe sia fosse essere stato stata stati state ' +
+    'ho hai ha abbiamo avete hanno aveva avevano avevo ebbe avere avuto ' +
+    'tutto tutta tutti tutte ogni quando dove mentre perché poiché quindi allora così sempre mai ancora quasi solo cosa '
+)
+/** La radice per riconoscere la stessa parola al singolare e al plurale (corona / corone). */
+const stem = (w: string): string => (w.length >= 6 ? w.replace(/[aeiouàèéìòù]$/, '') : w)
 
 /** Forme complicate o burocratiche e l'alternativa semplice. Con `true` la sostituzione vale com'è. */
 const SIMPLER: [string, string, boolean?][] = [
@@ -151,8 +186,17 @@ export function styleHints(text: string, tokens: Token[], o: StyleOptions = {}):
       else if (n > 25 || g < 40) out.push({ from: s.from, to: s.to, kind: 'difficile', why: `Frase difficile da leggere (${n} parole): si può accorciare?` })
     }
     if (o.avverbi) {
-      const advs = words.filter((t) => isAdverb(low(t)))
-      for (const t of advs) out.push({ from: t.from, to: t.to, kind: 'avverbio', why: 'Avverbio: spesso un verbo più preciso lo rende inutile' })
+      const advs: Token[] = []
+      words.forEach((t, i) => {
+        const w = low(t)
+        if (isIntensifier(w, words[i + 1] && low(words[i + 1]), words[i - 1] && low(words[i - 1]))) {
+          advs.push(t)
+          out.push({ from: t.from, to: t.to, kind: 'rafforzativo', why: 'Rafforzativo: prova a toglierlo, o a usare una parola più forte al posto di due' })
+        } else if (isMenteAdverb(w)) {
+          advs.push(t)
+          out.push({ from: t.from, to: t.to, kind: 'avverbio', why: 'Avverbio: spesso un verbo più preciso lo rende inutile' })
+        }
+      })
       if (advs.length >= 2)
         out.push({ from: s.from, to: s.to, kind: 'troppiAvverbi', why: `Troppi avverbi nella stessa frase (${advs.length})` })
     }
@@ -182,7 +226,38 @@ export function styleHints(text: string, tokens: Token[], o: StyleOptions = {}):
     }
   }
 
+  if (o.ripetizioni) {
+    if (o.ripetizioniAmbito === 'frase')
+      for (const s of sentences(text)) out.push(...repetitions(tokens.filter((t) => t.from >= s.from && t.to <= s.to), o.skip ?? [], 'nella frase'))
+    else out.push(...repetitions(tokens, o.skip ?? [], 'nel paragrafo'))
+  }
+
   return out.sort((a, b) => a.from - b.from)
+}
+
+/** La stessa parola (anche al plurale o al femminile) usata più volte nello stesso pezzo di testo. */
+function repetitions(tokens: Token[], skip: [number, number][], where: string): StyleHint[] {
+  const groups = new Map<string, Token[]>()
+  for (const tok of tokens) {
+    // «dell'oro», «l'acqua»: conta solo la parola dopo l'apostrofo
+    const el = /^(\p{L}{1,6})['’](?=\p{L})/u.exec(tok.text)
+    const t = el ? { from: tok.from + el[0].length, to: tok.to, text: tok.text.slice(el[0].length) } : tok
+    const w = t.text.replace(/’/g, "'").replace(/'$/, '').toLowerCase()
+    if (w.length < 3 || COMMON.has(w) || /\d/.test(w)) continue
+    if (skip.some(([a, b]) => t.from < b && t.to > a)) continue
+    const k = stem(w)
+    let g = groups.get(k)
+    if (!g) groups.set(k, (g = []))
+    g.push(t)
+  }
+  const out: StyleHint[] = []
+  for (const g of groups.values()) {
+    if (g.length < 2) continue
+    const word = g[0].text.toLowerCase()
+    for (const t of g)
+      out.push({ from: t.from, to: t.to, kind: 'ripetizione', why: `«${word}» ripetuto ${g.length} volte ${where}` })
+  }
+  return out
 }
 
 /** Leggibilità di un testo intero (più paragrafi). */

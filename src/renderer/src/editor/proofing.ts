@@ -123,7 +123,7 @@ function build(doc: PmNode, o: ProofingOptions, typing: number | null): Decorati
       }
     }
     if (style)
-      for (const h of styleHints(text, tokens, { ...style, isWord: isDictWord }))
+      for (const h of styleHints(text, tokens, { ...style, isWord: isDictWord, skip: named }))
         decos.push(
           Decoration.inline(
             start + h.from,
