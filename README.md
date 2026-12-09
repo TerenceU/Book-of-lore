@@ -54,6 +54,11 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
   in rosso le parole sbagliate, in blu le forme da correggere (in oltre → inoltre, c'è l'ho → ce l'ho, «il il»).
   Tasto destro (sul telefono tocco lungo): suggerimenti, «Aggiungi al dizionario» (vale per il mondo:
   `.bookoflore/dizionario.json`), «Ignora». I nomi del Mondo non sono mai errori, anche al plurale.
+- **Dizionario**: seleziona una parola o una frase (o tasto destro su una parola) › «📖 Dizionario»: a destra si apre
+  un pannello con sinonimi (thesaurus incluso, anche senza internet), significati, altri sinonimi, contrari e parole
+  collegate dal Wikizionario, e per le frasi le parole il cui significato le contiene («colore dell'oro» → aurato).
+  Clic su una parola: va nel testo al posto della selezione (si può provarne una dopo l'altra, o rimettere quella di
+  prima); «›» la cerca a sua volta.
 - **Nomi del Mondo nel manoscritto**: personaggi, luoghi, razze… scritti nel testo (titoli e altri nomi delle schede,
   anche al plurale: «passotti» per la scheda Passotto; nome o cognome da soli con la maiuscola: «Finn» per Finn Morrow;
   altri modi di chiamarli si aggiungono in «Altri nomi ed epiteti» della scheda) prendono il colore del loro tipo. In Opzioni › Editor di testo si sceglie se distinguere le maiuscole
@@ -170,3 +175,5 @@ MIT. Azgaar's Fantasy Map Generator e Armoria, quando saranno incorporati, sono 
 Il dizionario italiano (`src/renderer/src/spell/dict`, da [dictionary-it](https://github.com/wooorm/dictionaries)) è GPL-3.0
 e resta un file a parte; Hunspell in WebAssembly (`src/renderer/src/spell/vendor`) è preso da [hunspell-asm](https://github.com/kwonoj/hunspell-asm) (MIT;
 Hunspell: MPL 1.1 / GPL 2 / LGPL 2.1).
+Il dizionario dei sinonimi (`src/renderer/src/spell/thes`, thesaurus italiano di LibreOffice, © Daniela Volta, LibreItalia e altri)
+è GPL-3.0 e resta un file a parte. Le voci del Wikizionario si leggono in rete (testi CC BY-SA).

@@ -1,0 +1,32 @@
+=={{-it-}}==
+{{-agg-|it}}
+{{Pn}} ''f sing''
+{{Tabs|dorato|dorati|dorata|dorate}}
+#femminile di [[dorato]]
+
+{{-verb form-|it}}
+{{Pn}}
+# participio passato femminile singolare di [[dorare]]
+
+{{-sill-}}
+; do | rà | ta
+
+{{-etim-}}
+{{Etim-link|dorare}}
+
+{{-sin-}}
+*[[ricoperta]] d’oro, [[placcata]], [[aurea]]
+* {{Fig}} ''(di colore)'' [[gialla]], [[bionda]], [[fulva]]
+
+{{-ant-}}
+*[[scura]], [[nera]]
+*''(gastronomia:di alimenti)'' [[indorata]], [[fritta]]
+
+{{-trad-}}
+{{Trad1|}}
+:*{{en}}: <!-- inserire dopo i : la/le traduzione/ni nelle altre lingue -->
+{{Trad2}}
+
+{{-ref-}}
+*{{Fonte|dizit|dorato}}
+*{{Fonte|writen}}

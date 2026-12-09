@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
@@ -6,7 +6,9 @@ import Placeholder from '@tiptap/extension-placeholder'
 import { WikiLink } from './wikiLink'
 import { WikiSuggest } from './wikiSuggest'
 import { Autocorrect } from './autocorrect'
-import { Proofing, proofAt, refreshMeta } from './proofing'
+import { Proofing, blockText, proofAt, refreshMeta } from './proofing'
+import { DictionaryPanel, type DictionaryTarget } from '../ui/DictionaryPanel'
+import { matchCase } from '@shared/thesaurus'
 import { CheckMenu } from './CheckMenu'
 import { addToDictionary, ignoreWord, isKnown, suggestions } from '../spell/lexicon'
 import { autoFixFor } from '@shared/proofing'
@@ -30,6 +32,8 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
   const dialogs = useDialogs()
   const edPrefs = useEditorPrefs()
   const last = useRef(value)
+  /** Pannello Dizionario aperto: cosa si cerca e dove sta il testo da sostituire. */
+  const [dict, setDict] = useState<{ from: number; to: number; target: DictionaryTarget } | null>(null)
   const cb = useRef({ onChange, onOpenLink })
   cb.current = { onChange, onOpenLink }
 
@@ -145,6 +149,12 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
       items.push({ label: '', separator: true })
     }
 
+    const dictWord = selected ? null : at ? wordAt(at.pos) : null
+    if ((selected && selected.length <= 120) || dictWord) {
+      const [a, b, q] = selected ? [from, to, selected] : dictWord!
+      items.push({ label: '📖 Dizionario', action: () => openDictionary(a, b, q) })
+      if (!selected) items.push({ label: '', separator: true })
+    }
     if (selected && selected.length <= 120) {
       items.push({
         label: 'Crea nel Mondo',
@@ -164,6 +174,47 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     }
     while (items.length && items[items.length - 1].separator) items.pop()
     if (items.length) dialogs.menu(e.clientX, e.clientY, items)
+  }
+
+  /** La parola sotto il puntatore: [da, a, parola]. */
+  const wordAt = (pos: number): [number, number, string] | null => {
+    if (!editor) return null
+    const $p = editor.state.doc.resolve(pos)
+    if (!$p.parent.isTextblock) return null
+    const text = blockText($p.parent)
+    const off = $p.parentOffset
+    const isW = (c: string | undefined): boolean => !!c && /[\p{L}'’]/u.test(c)
+    let a = off
+    let b = off
+    while (a > 0 && isW(text[a - 1])) a--
+    while (b < text.length && isW(text[b])) b++
+    const w = text.slice(a, b).replace(/^['’]+|['’]+$/g, '')
+    if (w.length < 2) return null
+    const lead = text.slice(a, b).length - text.slice(a, b).replace(/^['’]+/, '').length
+    const start = $p.start() + a + lead
+    return [start, start + w.length, w]
+  }
+
+  const openDictionary = (from: number, to: number, text: string): void => {
+    const sel = editor?.state.doc.textBetween(from, to, ' ') ?? ''
+    // si sostituisce solo un pezzo su una riga sola
+    const replaceable = !!sel && editor?.state.doc.resolve(from).parent === editor?.state.doc.resolve(to).parent
+    setDict({ from, to, target: { query: text, current: replaceable ? sel : null, original: replaceable ? sel : null } })
+  }
+
+  /** Mette la parola scelta nel Dizionario al posto del testo selezionato. */
+  const pickFromDictionary = (word: string): void => {
+    if (!editor || !dict || dict.target.current === null) return
+    const now = dict.from <= editor.state.doc.content.size && dict.to <= editor.state.doc.content.size ? editor.state.doc.textBetween(dict.from, dict.to, ' ') : ''
+    if (now !== dict.target.current) {
+      dialogs.toast('Il testo è cambiato: seleziona di nuovo le parole e riapri il Dizionario')
+      setDict({ ...dict, target: { ...dict.target, current: null } })
+      return
+    }
+    let t = word === dict.target.original ? word : matchCase(word, dict.target.current)
+    if (getEditorPrefs().apostrofo) t = t.replace(/'/g, '’')
+    editor.chain().focus().insertContentAt({ from: dict.from, to: dict.to }, t).setTextSelection({ from: dict.from, to: dict.from + t.length }).run()
+    setDict({ from: dict.from, to: dict.from + t.length, target: { ...dict.target, current: t } })
   }
 
   /** Crea una scheda del Mondo col testo selezionato come nome, e al suo posto mette il collegamento. */
@@ -190,6 +241,16 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     <div className="editor-wrap" onContextMenu={onMenu}>
       {editor && <Toolbar editor={editor} worldNames={worldNames} />}
       <EditorContent editor={editor} className="editor" />
+      {dict && (
+        <DictionaryPanel
+          target={dict.target}
+          onPick={pickFromDictionary}
+          onClose={() => {
+            setDict(null)
+            editor?.commands.focus()
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -1,0 +1,22 @@
+== {{-it-}} == 
+{{-sost form-|it}}
+{{Pn|w}} ''m pl'' 
+#{{Term|botanica|it}} plurale di [[petalo]]
+
+{{-sill-}}
+; pè | ta | li
+
+{{-etim-}}
+{{Etim-link|petalo}}
+
+{{-trad-}}
+{{Trad1|{{Term|botanica|it}}}}
+:*{{en}}: <!-- inserire dopo i : la/le traduzione/ni nelle altre lingue -->
+{{Trad2}}
+
+
+{{-ref-}}
+*{{Fonte|dizit|petalo}}
+
+== Altri progetti ==
+{{Interprogetto|w|commons=Category:Petals}}

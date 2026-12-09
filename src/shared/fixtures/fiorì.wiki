@@ -1,0 +1,12 @@
+=={{-it-}}==
+{{-verb form-|it}}
+{{Pn}}
+# terza persona singolare dell'indicativo passato remoto di [[fiorire]]
+
+{{-etim-}}
+{{Etim-link|fiorire}}
+
+{{-trad-}}
+{{Trad1|}}
+:*{{en}}: <!-- inserire dopo i : la/le traduzione/ni nelle altre lingue -->
+{{Trad2}}

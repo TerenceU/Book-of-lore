@@ -12,7 +12,7 @@ const pkg = JSON.parse(
   bookOfLore: { nativeLevel: number };
 };
 
-/** Sostituisce l'ingresso e allarga la Content-Security-Policy ai server di Microsoft. */
+/** Sostituisce l'ingresso e allarga la Content-Security-Policy ai servizi in rete (Microsoft, GitHub, Wikizionario). */
 function mobileHtml(): Plugin {
   const connect = [
     "'self'",
@@ -26,6 +26,7 @@ function mobileHtml(): Plugin {
     "https://*.livefilestore.com",
     "https://*.sharepoint.com",
     "https://*.onedrive.com",
+    "https://it.wiktionary.org",
   ].join(" ");
   return {
     name: "book-of-lore-mobile-html",
@@ -36,8 +37,8 @@ function mobileHtml(): Plugin {
         html
           .replace("/src/main.tsx", "/src/main.mobile.tsx")
           .replace(
-            "font-src 'self' data:",
-            `font-src 'self' data:; connect-src ${connect}`,
+            "connect-src 'self' https://it.wiktionary.org",
+            `connect-src ${connect}`,
           ),
     },
   };

@@ -1,0 +1,132 @@
+{{Vedi|Sole}}
+== {{-it-}} ==
+{{-agg form-|it}}
+{{Pn}} ''f pl'' {{Tabs|solo|soli|sola|sole}}
+# femminile plurale di [[sola]]
+[[File:"แสง" สุดท้าย อุทยานแห่งชาติรามคำแหง.jpg|thumb|il sole visto di giorno]]
+[[File:Atardecer Arbelaence - Foto Oswaldo Bernal.jpg|thumb|il sole]]
+[[File:Dülmen, Hausdülmen, Zaun einer Wiese -- 2021 -- 5073-7.jpg|thumb|il sole all'orizzonte]]
+[[File:Haltern am See, Westruper Heide -- 2021 -- 4714-8.jpg|thumb|il sole]]
+
+{{-sost-|it}}
+{{Pn|w}} '' m inv''
+# {{Est}} {{Term|astronomia|it}} ogni [[stella]] attorno alla quale ruotano dei pianeti
+#*''il sole è una stella media''
+#* ''il sole è in equilibrio tra la gravità che tende a rimpicciolirlo e la radiazione che tende ad ingrandirlo'' 
+# {{Fig}} {{Est}} [[luogo]] dove batte il sole
+# {{Term|giochi|it}}, {{Term|carte|it}} una delle carte  dei tarocchi
+
+{{-loc nom-|it}}
+{{Pn}}  
+# {{Term|araldica|it}} [[figura]] araldica [[convenzionale]]: è costituita da un [[cerchio]], su cui sono disegnati occhi, [[naso]] e [[bocca]], circondato da [[sedici]] raggi alternativamente diritti e ondeggianti e [[smaltato]] di [[oro]]
+
+{{-sill-}}
+; só | le
+
+{{-pron-}}
+{{IPA|[ˈsoːle]}}
+{{Audio|it-sole.ogg}}
+
+{{-etim-}}
+{{Vd|solo}}
+
+{{-quote-}}
+{{Quote
+| Quale 'utilità ricava l'uomo da tutto l'affanno per cui fatica sotto il '''sole'''?| [[w:Qoelet|Qoelet]]  {{Passo biblico|Qo|1,3}}}}
+
+{{-sin-}}
+* '''(aggettivo)''' [[solitarie]], [[isolate]], [[segregate]], senza compagnia, [[abbandonate]], [[derelitte]], [[appartate]], per conto loro
+*[[pure]], [[semplici]]
+*[[uniche]]
+*[[spaiate]], [[scompagnate]], [[scempie]]
+*[[ritirate]] [[separate]], [[staccate]]
+* '''(sostantivo)''' [[astro]], [[stella]], [[pianeta]],
+*[[giorno]], [[luce]]
+* [[caldo]], [[calore]]
+* {{Fig}} [[meta]], [[sogno]], [[ideale]]  
+* {{Fig}}  [[bellezza]], [[splendore]], [[meraviglia]], [[incanto]]
+*[[potenza]]
+  
+
+{{-ant-}}
+* '''(aggettivo)''' [[solitarie]], [[isolate]], [[segregate]], senza compagnia, [[abbandonate]], [[derelitte]], [[appartate]], per conto loro
+*[[pure]], [[semplici]]
+* '''(sostantivo)''' [[notte]], [[buio]], [[ombra]]
+* [[freddo]], [[fresco]]
+* [[realtà]], [[concretezza]]
+* [[orrore]], [[mostro]]
+* [[debolezza]]
+
+{{-der-}}
+* ''(sostantivo)'' [[assolare]], [[assolato]], [[doposole]], [[extrasolare]], [[geosolare]], [[girasole]], [[insolazione]], [[mirasole]], [[parasole]], [[prendisole]], [[solaio]], [[solare]], [[solarigrafo]], [[solarimetro]], [[solario]], [[solarità]], [[solarium]], [[solarizzare]], [[solarizzazione]], [[solata]], [[solatio]], [[soleggiamento]], [[soleggiare]], [[soleggiato]], [[soleggio]], [[solicchio]], [[solicello]], [[solina]], [[solivo]], [[solleone]], [[solstiziale]], [[solstizio]], [[tornasole]], [[unisolare]]
+
+{{-rel-}}
+*'''(aggettivo)''' [[abbagliante]], [[accecante]], [[arroventato]], [[brillante]], [[caldo]], cocente, debole, forte, implacabile, infuocato, pallido, pieno, radioso, rovente, [[sfolgorante]], [[splendente]], [[splendido]], [[tiepido]], [[timido]]
+
+ {{Est}} [[disco solare]]
+
+{{-prov-}}
+* ''[[colpo di sole]]'': {{Term|medicina|it}} [[esposizione]] eccessiva e  patologica  ai raggi del sole; scottatura, otre la normale abbronzatura del corpo... anche sino a svenire, appunto per un forte capogiro
+* ''chi sta vicino al sole si riscalda'': chi è amico dei potenti ne trae beneficio
+* ''chiaro come il {{Pn}}'': lampante
+
+{{-trad-}}
+{{Trad1|{{Term|astronomia|it}}}}
+:* {{sq}}: [[diell]] ''m''
+:* {{ar}}: [[شَمْس]] (šams) ''m''
+:* {{br}}: [[heol]] ''m''
+:* {{fo}}: [[sól]] ''f''
+:* {{fr}}: [[soleil]] ''m''
+:* {{fur}}: [[soreli]] ''m''
+:* {{el}}: [[ήλιος]] (ílios) ''m''
+:* {{en}}: [[sun]]
+:* {{is}}: [[sól]] ''f''
+:* {{la}}: [[sol]]
+:* {{mt}}: [[xemx]] ''f''
+{{mid}}
+:* {{mi}}: [[rā]]
+:* {{nl}}: [[zon]] ''f''
+:* {{fa}}: [[خورشید]] (xoršid)
+:* {{pl}}: [[słońce]] ''n''
+:* {{rm}}: [[sulegl]] ''m''
+:* {{ru}}: [[солнце]] ''n''
+:* {{sh}}: [[сунце]] (sunce) ''n''
+:* {{es}}: [[sol]] ''m''
+:* {{de}}: [[Sonne]] ''f''
+:* {{tr}}: [[güneş]]
+{{Trad2}}
+
+{{Trad1|{{Term|araldica|it}}}}
+:*{{sq}}:  [[diell]]
+:*{{fr}}:  [[soleil]]
+:*{{en}}:  [[sun]], [[sun in splendour]]
+:*{{nl}}:  [[zon]]
+{{mid}}
+:*{{es}}:  [[sol]]
+:*{{de}}:  [[Sonne]]
+:*{{tr}}:  [[güneş]]
+{{Trad2}}
+
+== {{-en-}} ==
+{{-sost-|en}}
+{{Pn}}
+# {{Term|anatomia|en}} [[pianta]]
+# [[suola]] (d'un calzatura)
+# {{Term|ittiologia|en}} [[sogliola]]
+
+{{-ref-}}
+* {{Fonte|trec}}
+* {{Fonte|dizit}}
+* {{Fonte|trec}}
+* {{Fonte|hoep}}
+* {{Fonte|sabco}}
+* {{Fonte|sin-co|solo}}
+* {{Fonte|sin-co}}
+* {{Term|araldica|it}} ''Vocabolario Araldico Ufficiale, a cura di Antonio Manno – edito a Roma nel 1907''
+* {{Term|araldica|it}} ''Dizionario araldico, di Piero Guelfi Camajani - edito a Milano nel 1940''
+* {{Term|araldica|it}} ''[http://www.archiviodistato.firenze.it/ceramellipapiani/static/figure.htm Glossario dell'Archivio di Stato di Firenze]''
+* {{Term|araldica|it}} ''[http://www.heraldica.org/shell/translatf.pl Traduttore di Heraldica.org]''
+*AA.VV., ''Dizionario sinonimi e contrari'', Mariotti, 2006, pagina 537
+
+== Altri progetti ==
+{{Interprogetto|etichetta= Sole (astronomia)|q|w=Sole|commons=Category:Sun|etichetta1=Sole (araldica)| w1=Sole (araldica)|}}
