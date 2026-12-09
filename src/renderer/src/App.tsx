@@ -16,15 +16,11 @@ import { startAutoExport, stopAutoExport } from './autoExport'
 import { isScene } from '@shared/manuscript'
 import { libriRoot } from './libri'
 import { openMenuAtFocus } from './keyMenu'
+import { closeTab, cycleTab, EMPTY_TABS, normalizeTabs, openBeside, openTab, remapTabs, showIn, toggleSplit, type Pane, type Tabs } from './tabs'
 
 /** Schede che non sono file (es. la linea del tempo). */
 const isVirtual = (p: string): boolean => p.startsWith("::")
 import type { ImportReport } from '@shared/api'
-
-interface Tabs {
-  list: string[]
-  active: string | null
-}
 
 const tabsKey = (): string => `bol-tabs:${vault.root}`
 
@@ -177,11 +173,9 @@ function Workspace(): React.JSX.Element {
   const dialogs = useDialogs()
   const [tabs, setTabs] = useState<Tabs>(() => {
     try {
-      const t = JSON.parse(localStorage.getItem(tabsKey()) ?? '') as Tabs
-      const list = t.list.filter((p) => isVirtual(p) || vault.notes.has(p))
-      return { list, active: t.active && list.includes(t.active) ? t.active : (list[0] ?? null) }
+      return normalizeTabs(JSON.parse(localStorage.getItem(tabsKey()) ?? '') as Tabs, (p) => isVirtual(p) || vault.notes.has(p))
     } catch {
-      return { list: [], active: null }
+      return EMPTY_TABS
     }
   })
   const [sideOpen, setSideOpen] = useState(() => window.innerWidth > 900)
@@ -201,26 +195,20 @@ function Workspace(): React.JSX.Element {
   const missing = tabs.list.filter((p) => !isVirtual(p) && !vault.notes.has(p))
   useEffect(() => {
     if (!missing.length) return
-    setTabs((t) => {
-      const map = (p: string | null): string | null => (p ? (isVirtual(p) ? p : (vault.currentPath(p) ?? null)) : null)
-      const list = [...new Set(t.list.map(map).filter((p): p is string => !!p))]
-      const active = map(t.active)
-      return { list, active: active && list.includes(active) ? active : (list[list.length - 1] ?? null) }
-    })
+    setTabs((t) => remapTabs(t, (p) => (isVirtual(p) ? p : (vault.currentPath(p) ?? null))))
   }, [missing.join('|')])
 
-  const openPath = useCallback((path: string, newTab: boolean) => {
-    setTabs((t) => {
-      if (t.list.includes(path)) return { ...t, active: path }
-      const list = [...t.list]
-      const i = t.active ? list.indexOf(t.active) : -1
-      // senza Ctrl la scheda attiva viene sostituita, come in un browser
-      if (!newTab && i >= 0) list[i] = path
-      else list.splice(i + 1, 0, path)
-      return { list, active: path }
-    })
+  // ogni scheda scelta si apre in una sua linguetta (o torna a quella già aperta), nel riquadro attivo.
+  // Il secondo argomento (il vecchio Ctrl+clic) non serve più: resta per chi lo passa ancora.
+  const openIn = useCallback((path: string, pane?: Pane) => {
+    setTabs((t) => openTab(pane ? { ...t, focus: pane } : t, path, pane))
     if (window.innerWidth <= 900) setSideOpen(false)
   }, [])
+  const openPath = useCallback((path: string, _newTab?: boolean) => openIn(path), [openIn])
+  const paneOpeners = {
+    main: useCallback((path: string, _n?: boolean) => openIn(path, 'main'), [openIn]),
+    side: useCallback((path: string, _n?: boolean) => openIn(path, 'side'), [openIn])
+  }
 
   const openLink = useCallback(
     async (target: string, newTab: boolean) => {
@@ -237,7 +225,7 @@ function Workspace(): React.JSX.Element {
   const renamed = useCallback((oldPath: string, newPath: string) => {
     const map = (p: string): string =>
       oldPath.endsWith('/') ? (p.startsWith(oldPath) ? newPath + p.slice(oldPath.length) : p) : p === oldPath ? newPath : p
-    setTabs((t) => ({ list: t.list.map(map), active: t.active && map(t.active) }))
+    setTabs((t) => remapTabs(t, map))
   }, [])
 
   // la vecchia cartella «Capitoli» ora si chiama «Libri»: si chiede una volta sola se rinominarla
@@ -268,13 +256,9 @@ function Workspace(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const close = (path: string): void =>
-    setTabs((t) => {
-      const i = t.list.indexOf(path)
-      const list = t.list.filter((p) => p !== path)
-      const active = t.active === path ? (list[i] ?? list[i - 1] ?? null) : t.active
-      return { list, active }
-    })
+  const close = (path: string): void => setTabs((t) => closeTab(t, path))
+  /** La scheda del riquadro attivo (quella evidenziata e collegata all'elenco). */
+  const focusedPath = tabs.split && tabs.focus === 'side' ? tabs.side : tabs.active
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -294,15 +278,15 @@ function Workspace(): React.JSX.Element {
       else if (e.key === 'l' || e.key === 'L') openPath(TIMELINE_TAB, true)
       else if (e.key === 'm' || e.key === 'M') openPath(MANUSCRIPT_TAB, true)
       else if (e.key === 'w' || e.key === 'W') {
-        if (tabs.active) close(tabs.active)
-      } else if (e.key === 'Tab' && tabs.list.length > 1) {
-        const i = tabs.list.indexOf(tabs.active ?? '')
-        const n = (i + (e.shiftKey ? -1 : 1) + tabs.list.length) % tabs.list.length
-        setTabs({ ...tabs, active: tabs.list[n] })
+        if (focusedPath) close(focusedPath)
+      } else if (e.key === 'Tab') {
+        setTabs((t) => cycleTab(t, e.shiftKey ? -1 : 1))
+      } else if (e.key === '\\') {
+        setTabs(toggleSplit)
       } else if (e.key === 't' || e.key === 'T') {
         // Ctrl+T: dall'albero al testo e ritorno
         const inTree = (document.activeElement as HTMLElement | null)?.closest('.sidebar')
-        if (inTree) document.querySelector<HTMLElement>('.note .ProseMirror')?.focus()
+        if (inTree) document.querySelector<HTMLElement>('.pane.focused .ProseMirror, .pane .ProseMirror')?.focus()
         else {
           setSideOpen(true)
           setTimeout(() => {
@@ -317,24 +301,25 @@ function Workspace(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const active = tabs.active ? vault.notes.get(tabs.active) : undefined
   const rootName = baseName((vault.root ?? '').replace(/\\/g, '/'))
 
   return (
     <div className={'app' + (sideOpen ? ' side-open' : '')}>
       <header className="topbar">
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={sideOpen ? 'Nascondi l\'elenco' : 'Mostra l\'elenco'}
-          aria-expanded={sideOpen}
-          onClick={() => setSideOpen(!sideOpen)}
-        >
-          ☰
-        </button>
-        <span className="world-name" title={vault.root ?? ''}>
-          {rootName}
-        </span>
+        <div className="topbar-left">
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={sideOpen ? 'Nascondi l\'elenco' : 'Mostra l\'elenco'}
+            aria-expanded={sideOpen}
+            onClick={() => setSideOpen(!sideOpen)}
+          >
+            ☰
+          </button>
+          <span className="world-name" title={vault.root ?? ''}>
+            {rootName}
+          </span>
+        </div>
         <div
           className="tabs"
           role="tablist"
@@ -353,27 +338,47 @@ function Workspace(): React.JSX.Element {
               close(tabs.list[i])
               setTimeout(() => document.querySelector<HTMLElement>('.tab.active .tab-label')?.focus())
             } else if (e.key === 'ArrowDown') {
-              document.querySelector<HTMLElement>('.note .ProseMirror')?.focus()
+              document.querySelector<HTMLElement>('.pane.focused .ProseMirror, .pane .ProseMirror')?.focus()
             } else return
             e.preventDefault()
             if (j !== i) {
               btns[j].focus()
-              setTabs({ ...tabs, active: tabs.list[j] })
+              setTabs((t) => showIn(t, t.list[j]))
             }
           }}
         >
           {tabs.list.map((p) => {
             const n = vault.notes.get(p)
+            const where: Pane | null = p === tabs.active ? 'main' : tabs.split && p === tabs.side ? 'side' : null
+            const cls = 'tab' + (p === focusedPath ? ' active' : where ? ' shown' : '') + (tabs.split && where ? ' in-' + where : '')
             return (
-              <div key={p} className={'tab' + (p === tabs.active ? ' active' : '')} role="presentation">
+              <div
+                key={p}
+                className={cls}
+                role="presentation"
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  dialogs.menu(e.clientX, e.clientY, [
+                    { label: 'Apri a sinistra', action: () => setTabs((t) => showIn(t, p, 'main')) },
+                    { label: 'Apri a destra (affiancata)', action: () => setTabs((t) => openBeside(t, p)) },
+                    { separator: true, label: '' },
+                    { label: 'Chiudi', action: () => close(p) },
+                    {
+                      label: 'Chiudi le altre',
+                      action: () => setTabs((t) => ({ list: [p], active: p, split: t.split, side: null, focus: 'main' }))
+                    }
+                  ])
+                }}
+              >
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={p === tabs.active}
-                  tabIndex={p === tabs.active ? 0 : -1}
+                  aria-selected={p === focusedPath}
+                  tabIndex={p === focusedPath ? 0 : -1}
                   className="tab-label"
-                  title={p}
-                  onClick={() => setTabs({ ...tabs, active: p })}
+                  title={where === 'side' && tabs.split ? `${p} — a destra` : p}
+                  // Alt+clic: la scheda va nel riquadro di destra
+                  onClick={(e) => setTabs((t) => (e.altKey ? openBeside(t, p) : showIn(t, p)))}
                   onAuxClick={(e) => e.button === 1 && close(p)}
                 >
                   {p === TIMELINE_TAB ? '⏳ Linea del tempo' : p === MANUSCRIPT_TAB ? '📖 Manoscritto' : <>{isScene(p) ? '✒' : n?.type?.icon} {n?.title ?? baseName(p)}</>}
@@ -385,6 +390,18 @@ function Workspace(): React.JSX.Element {
             )
           })}
         </div>
+        {window.lore.platform !== 'android' && (
+          <button
+            type="button"
+            className={'icon-button split-button' + (tabs.split ? ' on' : '')}
+            title={tabs.split ? 'Chiudi la vista affiancata (Ctrl+\\)' : 'Affianca due schede (Ctrl+\\)'}
+            aria-label="Vista affiancata"
+            aria-pressed={tabs.split}
+            onClick={() => setTabs(toggleSplit)}
+          >
+            ◫
+          </button>
+        )}
         <button
           type="button"
           className="icon-button"
@@ -425,29 +442,77 @@ function Workspace(): React.JSX.Element {
       </header>
       <div className="main">
         {sideOpen && <div className="side-backdrop" onClick={() => setSideOpen(false)} />}
-        <Sidebar activePath={tabs.active} onOpen={openPath} onRenamed={renamed} />
-        <main className="content">
-          {tabs.active === TIMELINE_TAB ? (
-            <TimelineView onOpen={openPath} />
-          ) : tabs.active === MANUSCRIPT_TAB ? (
-            <ManuscriptView onOpen={openPath} />
-          ) : active && isScene(active.path) ? (
-            <WritingView key={active.path} note={active} onOpenLink={openLink} onOpenPath={openPath} onRenamed={renamed} />
-          ) : active ? (
-            <NoteView key={active.path} note={active} onOpenLink={openLink} onOpenPath={openPath} onRenamed={renamed} />
-          ) : (
-            <div className="empty">
-              <p>Scegli una scheda dall'elenco, oppure creane una nuova con il pulsante + accanto a un tipo.</p>
-              {window.lore.platform === 'android' ? (
-                <p className="hint">📖 manoscritto · 🔍 cerca · ⏳ linea del tempo · ☰ apre l'elenco delle schede</p>
-              ) : (
-                <p className="hint">Ctrl+Spazio cerca · Ctrl+M manoscritto · Ctrl+L linea del tempo · F6 passa da una zona all'altra · Ctrl+T dall'elenco al testo · Ctrl+Tab cambia scheda · Ctrl+W la chiude</p>
-              )}
-            </div>
-          )}
-        </main>
+        <Sidebar activePath={focusedPath} onOpen={openPath} onRenamed={renamed} />
+        <div className={'panes' + (tabs.split ? ' split' : '')}>
+          {(tabs.split ? (['main', 'side'] as const) : (['main'] as const)).map((pane) => {
+            const path = pane === 'main' ? tabs.active : tabs.side
+            const focused = tabs.split && tabs.focus === pane
+            const takeFocus = (): void => {
+              if (tabs.split && tabs.focus !== pane) setTabs((t) => ({ ...t, focus: pane }))
+            }
+            return (
+              <main
+                key={pane}
+                className={'content pane pane-' + pane + (focused ? ' focused' : '')}
+                onMouseDownCapture={takeFocus}
+                onFocusCapture={takeFocus}
+              >
+                <PaneContent
+                  path={path}
+                  side={pane === 'side'}
+                  onOpenPath={paneOpeners[pane]}
+                  onOpenLink={openLink}
+                  onRenamed={renamed}
+                  onCloseSplit={() => setTabs(toggleSplit)}
+                />
+              </main>
+            )
+          })}
+        </div>
       </div>
       {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} onOpen={openPath} />}
+    </div>
+  )
+}
+
+interface PaneProps {
+  path: string | null
+  side: boolean
+  onOpenPath: (path: string, newTab?: boolean) => void
+  onOpenLink: (target: string, newTab: boolean) => void | Promise<void>
+  onRenamed: (oldPath: string, newPath: string) => void
+  onCloseSplit: () => void
+}
+
+/** Il contenuto di un riquadro: scheda, scena, manoscritto o linea del tempo. */
+function PaneContent({ path, side, onOpenPath, onOpenLink, onRenamed, onCloseSplit }: PaneProps): React.JSX.Element {
+  const note = path ? vault.notes.get(path) : undefined
+  if (path === TIMELINE_TAB) return <TimelineView onOpen={onOpenPath} />
+  if (path === MANUSCRIPT_TAB) return <ManuscriptView onOpen={onOpenPath} />
+  if (note && isScene(note.path))
+    return <WritingView key={note.path} note={note} onOpenLink={onOpenLink} onOpenPath={onOpenPath} onRenamed={onRenamed} />
+  if (note) return <NoteView key={note.path} note={note} onOpenLink={onOpenLink} onOpenPath={onOpenPath} onRenamed={onRenamed} />
+  if (side)
+    return (
+      <div className="empty">
+        <p>Riquadro di destra: scegli una scheda dall'elenco o dalle linguette in alto e si apre qui.</p>
+        <p className="hint">Il riquadro con il filo dorato è quello in cui si apre ciò che scegli. Alt+clic su una linguetta la manda a destra.</p>
+        <button type="button" onClick={onCloseSplit}>
+          Chiudi la vista affiancata
+        </button>
+      </div>
+    )
+  return (
+    <div className="empty">
+      <p>Scegli una scheda dall'elenco, oppure creane una nuova con il pulsante + accanto a un tipo.</p>
+      {window.lore.platform === 'android' ? (
+        <p className="hint">📖 manoscritto · 🔍 cerca · ⏳ linea del tempo · ☰ apre l'elenco delle schede</p>
+      ) : (
+        <p className="hint">
+          Ctrl+Spazio cerca · Ctrl+M manoscritto · Ctrl+L linea del tempo · F6 passa da una zona all'altra · Ctrl+T dall'elenco al testo · Ctrl+Tab cambia
+          scheda · Ctrl+W la chiude · Ctrl+\ affianca due schede
+        </p>
+      )}
     </div>
   )
 }
@@ -456,8 +521,8 @@ function Workspace(): React.JSX.Element {
 const ZONES: { box: string; target: string[] }[] = [
   { box: '.sidebar', target: ['.tree-row[tabindex="0"]', '.mst-row.active', '.mst-row', '.sidebar-search input'] },
   { box: '.tabs', target: ['.tab.active .tab-label', '.tab-label'] },
-  { box: '.note-body', target: ['.note .ProseMirror'] },
-  { box: '.writing-page', target: ['.writing .ProseMirror'] },
+  { box: '.note-body', target: ['.pane.focused .note .ProseMirror', '.note .ProseMirror'] },
+  { box: '.writing-page', target: ['.pane.focused .writing .ProseMirror', '.writing .ProseMirror'] },
   { box: '.note-side', target: ['.fields input, .fields select, .fields button', '.note-side summary'] }
 ]
 

@@ -316,8 +316,22 @@ input[type='radio'] {
   background: var(--leather-2);
   border-color: var(--leather-3);
 }
+/* ☰ e nome del mondo: con l'elenco aperto sono larghi quanto l'elenco,
+   così la prima linguetta parte dal bordo della pagina e non sopra l'elenco */
+.topbar-left {
+  display: flex;
+  align-items: flex-end;
+  align-self: stretch;
+  gap: 0.3rem;
+  min-width: 0;
+  flex: none;
+}
+.side-open .topbar-left {
+  width: calc(290px - 0.7rem);
+}
 .world-name {
   align-self: center;
+  min-width: 0;
   font-family: var(--display);
   font-weight: 600;
   font-size: 1.3rem;
@@ -338,6 +352,7 @@ input[type='radio'] {
   overflow-x: auto;
   scrollbar-width: none;
   align-self: stretch;
+  padding-left: 10px;
 }
 .tab {
   display: flex;
@@ -354,6 +369,26 @@ input[type='radio'] {
 .tab.active {
   background: var(--page);
   color: var(--ink);
+}
+/* vista affiancata: la linguetta mostrata nell'altro riquadro, e il filo dorato su quella del riquadro attivo */
+.tab.shown {
+  background: var(--page-2, var(--page));
+  color: var(--ink-soft, var(--ink));
+  opacity: 0.85;
+}
+.tab.in-main.active,
+.tab.in-side.active {
+  box-shadow: inset 0 2px 0 var(--gilt);
+}
+.tab.in-side .tab-label::after {
+  content: ' ▸';
+  font-size: 0.75em;
+  opacity: 0.6;
+}
+.icon-button.on {
+  background: var(--leather-2);
+  border-color: var(--gilt);
+  color: var(--gilt-bright);
 }
 .tab-label {
   border: none;
@@ -534,10 +569,28 @@ input[type='radio'] {
   overflow: auto;
   background: var(--page);
   margin: 0 10px 10px 0;
-  border-radius: 0 4px 4px 4px;
+  border-radius: 4px;
 }
-.app:not(.side-open) .content {
+.app:not(.side-open) .content.pane-main {
   margin-left: 10px;
+}
+/* i riquadri: uno solo, o due affiancati */
+.panes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+}
+.panes.split .pane-main {
+  margin-right: 0;
+}
+.panes.split .pane {
+  flex: 1 1 0;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+.panes.split .pane.focused {
+  outline-color: var(--gilt);
 }
 .empty {
   min-height: 100%;
@@ -1051,6 +1104,20 @@ input[type='radio'] {
   }
   .world-name {
     display: none;
+  }
+  .side-open .topbar-left {
+    width: auto;
+  }
+  .tabs {
+    padding-left: 0;
+  }
+  /* schermo stretto: i due riquadri uno sopra l'altro */
+  .panes.split {
+    flex-direction: column;
+  }
+  .panes.split .pane-main {
+    margin-right: 10px;
+    margin-bottom: 0;
   }
 }
 
@@ -2048,6 +2115,12 @@ body.scrittura-piena .side-backdrop {
 body.scrittura-piena .content {
   margin: 0 !important;
   border-radius: 0;
+}
+body.scrittura-piena .panes.split .pane:not(.focused) {
+  display: none;
+}
+body.scrittura-piena .panes.split .pane {
+  outline: none;
 }
 
 /* ---------- elenco: schede Mondo / Manoscritto ---------- */
