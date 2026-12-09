@@ -24,3 +24,12 @@ describe('dizionario italiano', () => {
     for (const w of ['perchè', "un'altro", 'dovè']) expect(wordOk(w, (x) => sp.correct(x)), w).toBe(false)
   })
 })
+
+describe('forma passiva col dizionario', () => {
+  it('un aggettivo in -ata non è un participio passivo', async () => {
+    const { styleHints } = await import('@shared/style')
+    const s = 'Sono stata spietata. Venne salutata. Fu notata dal padre.'
+    const h = styleHints(s, tokenize(s), { passivo: true, isWord: (w) => sp.correct(w) })
+    expect(h.map((x) => s.slice(x.from, x.to))).toEqual(['Venne salutata', 'Fu notata'])
+  })
+})

@@ -23,3 +23,19 @@ describe.skipIf(!file)('regole blu su un libro vero', () => {
     writeFileSync(process.env.GRAM_OUT ?? 'gram.txt', out.join('\n\n'))
   }, 120000)
 })
+
+describe.skipIf(!file)('consigli di stile su un libro vero', () => {
+  it('elenca i consigli', async () => {
+    const { styleHints, readability } = await import('@shared/style')
+    const buf = readFileSync(file!)
+    const md = await docxToMarkdown(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
+    const byKind = new Map<string, string[]>()
+    const paras = md.split(/\n+/).map((p) => p.replace(/^#+\s*/, '').replace(/[*_]/g, ''))
+    for (const text of paras)
+      for (const h of styleHints(text, tokenize(text), { frasi: true, avverbi: true, semplici: true, passivo: true }))
+        byKind.set(h.kind, [...(byKind.get(h.kind) ?? []), text.slice(h.from, h.to).slice(0, 120)])
+    const r = readability(paras.map((text) => ({ text, tokens: tokenize(text) })))
+    const out = [`Gulpease ${r.gulpease}, ${r.words} parole, ${r.sentences} frasi`, ...[...byKind].map(([k, l]) => `## ${k} (${l.length})\n${l.slice(0, 25).join('\n')}`)]
+    writeFileSync((process.env.GRAM_OUT ?? 'gram.txt') + '.stile.txt', out.join('\n\n'))
+  }, 120000)
+})

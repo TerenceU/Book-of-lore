@@ -14,7 +14,7 @@ const QUOTES: { id: QuoteStyle; label: string; example: string }[] = [
 export function EditorPrefsForm(): React.JSX.Element {
   const p = useEditorPrefs()
   const check = (
-    key: 'maiuscole' | 'correzioni' | 'apostrofo' | 'punteggiatura' | 'ortografia' | 'accenti' | 'frasi' | 'dubbi' | 'battitura' | 'mondo',
+    key: 'maiuscole' | 'correzioni' | 'apostrofo' | 'punteggiatura' | 'ortografia' | 'accenti' | 'frasi' | 'dubbi' | 'stile' | 'stileFrasi' | 'stileAvverbi' | 'stileSemplici' | 'stilePassivo' | 'battitura' | 'mondo',
     title: string,
     text: string
   ): React.JSX.Element => (
@@ -95,6 +95,25 @@ export function EditorPrefsForm(): React.JSX.Element {
                 'Segnala anche i casi dubbi',
                 'Con una sottolineatura blu tratteggiata, più leggera: forme che possono essere giuste o sbagliate secondo il senso. Per esempio «chi sa perché è successo» (forse «chissà»), ma non «Chi sa perché è successo lo dica».'
               )}
+            </div>
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset className="pref-group">
+        <legend>Consigli di stile</legend>
+        <div className="pref-indent">
+          {check(
+            'stile',
+            'Evidenzia lo stile (come Hemingway)',
+            'Colora le frasi difficili da leggere, gli avverbi, le parole con un’alternativa più semplice e la forma passiva. Non sono errori: sono consigli. Si accendono e si spengono anche dal menu ☰ in alto a destra nell’editor, dove c’è l’elenco delle segnalazioni.'
+          )}
+          {p.stile && (
+            <div className="pref-indent">
+              {check('stileFrasi', 'Frasi difficili', 'In giallo oltre 25 parole o con parole lunghe, in rosso oltre 40.')}
+              {check('stileAvverbi', 'Avverbi', 'In azzurro gli avverbi in -mente e i rafforzativi (davvero, piuttosto…); nell’elenco anche le frasi con due o più avverbi.')}
+              {check('stileSemplici', 'Parole più semplici', 'In viola: effettuare → fare, utilizzare → usare, pertanto → quindi, al fine di → per…')}
+              {check('stilePassivo', 'Forma passiva', 'In verde: venne ucciso, fu scritta, è stato visto.')}
             </div>
           )}
         </div>

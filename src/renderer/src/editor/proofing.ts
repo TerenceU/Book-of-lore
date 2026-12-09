@@ -7,6 +7,7 @@ import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Node as PmNode } from '@tiptap/pm/model'
 import { grammarHints, tokenize } from '@shared/proofing'
+import { type StyleKind, type StyleOptions, styleHints } from '@shared/style'
 import { TYPES } from '@shared/schema'
 import { isDictWord, isKnown, onLexiconChange, worldIndex } from '../spell/lexicon'
 import { vault } from '../store'
@@ -20,6 +21,8 @@ export interface ProofingOptions {
   sentences?: () => boolean
   /** Casi dubbi, tratteggiati. */
   doubts?: () => boolean
+  /** Consigli di stile (frasi difficili, avverbi…); null se spenti. */
+  style?: () => StyleOptions | null
   /** Colora i nomi del Mondo. */
   world: () => boolean
   /** Nomi del Mondo solo con le maiuscole giuste. */
@@ -33,7 +36,8 @@ export interface ProofingOptions {
 /** Cosa c'è sotto una sottolineatura o un nome colorato. */
 export type ProofSpec =
   | { kind: 'spell'; word: string }
-  | { kind: 'gram'; fix: string | null; why: string }
+  | { kind: 'gram'; fix: string | null; why: string; soft?: boolean }
+  | { kind: 'style'; style: StyleKind; why: string; fix?: string }
   | { kind: 'world'; path: string }
 
 interface ProofState {
@@ -71,7 +75,8 @@ export function blockText(node: PmNode): string {
 function build(doc: PmNode, o: ProofingOptions, typing: number | null): DecorationSet {
   const spellOn = o.spell()
   const worldOn = o.world()
-  if (!spellOn && !worldOn) return DecorationSet.empty
+  const style = o.style?.() ?? null
+  if (!spellOn && !worldOn && !style) return DecorationSet.empty
   const idx = worldOn ? worldIndex() : null
   const colors = o.colors()
   const decos: Decoration[] = []
@@ -113,10 +118,20 @@ function build(doc: PmNode, o: ProofingOptions, typing: number | null): Decorati
       for (const h of hints) {
         if (typing !== null && start + h.from <= typing && typing <= start + h.to) continue
         decos.push(
-          Decoration.inline(start + h.from, start + h.to, { class: h.soft ? 'sp-maybe' : 'sp-gram', title: h.why }, { kind: 'gram', fix: h.fix, why: h.why } satisfies ProofSpec)
+          Decoration.inline(start + h.from, start + h.to, { class: h.soft ? 'sp-maybe' : 'sp-gram', title: h.why }, { kind: 'gram', fix: h.fix, why: h.why, soft: h.soft } satisfies ProofSpec)
         )
       }
     }
+    if (style)
+      for (const h of styleHints(text, tokens, { ...style, isWord: isDictWord }))
+        decos.push(
+          Decoration.inline(
+            start + h.from,
+            start + h.to,
+            h.kind === 'troppiAvverbi' ? {} : { class: 'st-' + h.kind },
+            { kind: 'style', style: h.kind, why: h.why, fix: h.fix } satisfies ProofSpec
+          )
+        )
     return false
   })
   return DecorationSet.create(doc, decos)

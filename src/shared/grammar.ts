@@ -77,6 +77,15 @@ const NOT_PART = set(
 )
 const isParticiple = (w: string): boolean =>
   IRREG_PART.has(w) || (/^\p{Ll}{2,}(?:at|ut|it)o$/u.test(w) && !NOT_PART.has(w))
+
+/** Participio in tutte le forme (ucciso, uccisa, uccisi, uccise): per la forma passiva. */
+export function isParticipleAny(w: string): boolean {
+  const m = /^(\p{Ll}+)[oaie]$/u.exec(w)
+  if (!m) return false
+  const sing = m[1] + 'o'
+  if (/^stat/.test(w)) return false
+  return isParticiple(sing)
+}
 /** Avere + nome: ho fame, ha paura. */
 const AVERE_NOUN = set('bisogno fame sete paura sonno voglia freddo caldo')
 
@@ -219,7 +228,7 @@ export interface GrammarOptions {
 }
 
 /** Abbreviazioni dopo le quali il punto non chiude la frase. */
-const ABBR = set(
+export const ABBR = set(
   'ecc etc es pag pagg sig sigg sigra dott dr prof avv ing arch geom rag sr jr vs cfr ca cap art nn pp vol voll ed fig tab ' +
     'cit op ibid id ss sez par sec ms mss gen col ten magg cav on sen fr mons rev spett egr gent ill tel nr num sg circ rif prot'
 )

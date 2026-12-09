@@ -7,6 +7,7 @@ import { WikiLink } from './wikiLink'
 import { WikiSuggest } from './wikiSuggest'
 import { Autocorrect } from './autocorrect'
 import { Proofing, proofAt, refreshMeta } from './proofing'
+import { CheckMenu } from './CheckMenu'
 import { addToDictionary, ignoreWord, isKnown, suggestions } from '../spell/lexicon'
 import { autoFixFor } from '@shared/proofing'
 import { vault } from '../store'
@@ -54,6 +55,10 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         accents: () => getEditorPrefs().accenti,
         sentences: () => getEditorPrefs().frasi,
         doubts: () => getEditorPrefs().dubbi,
+        style: () => {
+          const p = getEditorPrefs()
+          return p.stile ? { frasi: p.stileFrasi, avverbi: p.stileAvverbi, semplici: p.stileSemplici, passivo: p.stilePassivo } : null
+        },
         world: () => worldNames && getEditorPrefs().mondo,
         worldCase: () => getEditorPrefs().nomiEsatti,
         colors: () => getEditorPrefs().colori,
@@ -99,7 +104,8 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     let marks = at ? proofAt(editor.state, at.pos) : []
     if (!marks.length && !empty) marks = proofAt(editor.state, from)
     // sul telefono il menu della tastiera resta; il nostro serve per correzioni e «Crea nel Mondo»
-    if (window.lore.platform === 'android' && !selected && !marks.length) return
+    const sentenceLevel = (s: (typeof marks)[number]['spec']): boolean => s.kind === 'style' && (s.style === 'difficile' || s.style === 'moltoDifficile' || s.style === 'troppiAvverbi')
+    if (window.lore.platform === 'android' && !selected && marks.every((m) => sentenceLevel(m.spec))) return
     e.preventDefault()
     const items: MenuItem[] = []
     const apos = (t: string): string => (getEditorPrefs().apostrofo ? t.replace(/'/g, '’') : t)
@@ -111,6 +117,9 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         const fix = sp.fix
         if (fix !== null) items.push({ label: fix.trim() ? `✓ ${apos(fix)}` : fix ? '✓ Uno spazio solo' : '✓ Togli la ripetizione', action: put(m.from, m.to, apos(fix)) })
         for (const line of sp.why.split('\n')) items.push({ label: line, disabled: true })
+      } else if (sp.kind === 'style') {
+        if (sp.fix) items.push({ label: `✓ ${apos(sp.fix)}`, action: put(m.from, m.to, apos(sp.fix)) })
+        items.push({ label: sp.why, disabled: true })
       } else if (sp.kind === 'spell') {
         const sugg = suggestions(sp.word)
         for (const sg of sugg) items.push({ label: apos(sg), action: put(m.from, m.to, apos(sg)) })
@@ -179,7 +188,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
 
   return (
     <div className="editor-wrap" onContextMenu={onMenu}>
-      {editor && <Toolbar editor={editor} />}
+      {editor && <Toolbar editor={editor} worldNames={worldNames} />}
       <EditorContent editor={editor} className="editor" />
     </div>
   )
@@ -187,7 +196,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
 
 type Ed = NonNullable<ReturnType<typeof useEditor>>
 
-function Toolbar({ editor }: { editor: Ed }): React.JSX.Element {
+function Toolbar({ editor, worldNames }: { editor: Ed; worldNames: boolean }): React.JSX.Element {
   const b = (label: string, title: string, active: boolean, run: () => void): React.JSX.Element => (
     <button
       type="button"
@@ -219,6 +228,7 @@ function Toolbar({ editor }: { editor: Ed }): React.JSX.Element {
       <span className="sep" />
       {b('↶', 'Annulla (Ctrl+Z)', false, () => c().undo().run())}
       {b('↷', 'Ripeti (Ctrl+Y)', false, () => c().redo().run())}
+      <CheckMenu editor={editor} worldNames={worldNames} />
     </div>
   )
 }

@@ -2867,3 +2867,159 @@ body.scrittura-piena .panes.split .pane {
   font: inherit;
   font-size: 0.9rem;
 }
+
+/* ---- consigli di stile (come Hemingway): evidenziati con colori tenui ---- */
+.ProseMirror .st-difficile,
+.cm-swatch.st-difficile {
+  background: rgba(222, 178, 52, 0.26);
+}
+.ProseMirror .st-moltoDifficile,
+.cm-swatch.st-moltoDifficile {
+  background: rgba(196, 78, 58, 0.2);
+}
+.ProseMirror .st-avverbio,
+.cm-swatch.st-avverbio {
+  background: rgba(64, 116, 196, 0.22);
+}
+.ProseMirror .st-semplice,
+.cm-swatch.st-semplice {
+  background: rgba(136, 84, 168, 0.22);
+}
+.ProseMirror .st-passivo,
+.cm-swatch.st-passivo {
+  background: rgba(86, 138, 64, 0.26);
+}
+
+/* ---- menu ☰ dei controlli ---- */
+.toolbar {
+  padding-right: 2.6rem;
+}
+.check-menu {
+  position: absolute;
+  right: 0;
+  top: 0.3rem;
+}
+.toolbar .check-menu .cm-button {
+  font-size: 1.05rem;
+}
+.cm-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  width: min(23rem, 92vw);
+  max-height: min(72vh, 40rem);
+  overflow: auto;
+  padding: 0.4rem 0.8rem 0.7rem;
+  background: var(--page-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  z-index: 30;
+  text-align: left;
+  text-indent: 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.cm-panel h3 {
+  margin: 0.7rem 0 0.25rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.cm-check {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.15rem 0;
+  cursor: pointer;
+}
+.cm-indent {
+  margin-left: 1.4rem;
+}
+.cm-swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.95rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  border: 1px solid var(--line);
+}
+.cm-swatch.sw-err {
+  border: none;
+  border-bottom: 2px solid #c0392b;
+}
+.cm-swatch.sw-gram {
+  border: none;
+  border-bottom: 2px solid #2a6fd6;
+}
+.cm-swatch.sw-maybe {
+  border: none;
+  border-bottom: 2px dotted #2a6fd6;
+}
+.cm-count {
+  margin-left: auto;
+  min-width: 1.6rem;
+  text-align: right;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.cm-read {
+  margin: 0.4rem 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+.cm-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.25rem 0.2rem;
+  border: none;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.cm-group-head:hover {
+  background: var(--wash);
+}
+.cm-caret {
+  width: 0.8rem;
+  color: var(--ink-faint);
+}
+.cm-list {
+  list-style: none;
+  margin: 0 0 0.3rem 1.4rem;
+  padding: 0;
+  border-left: 2px solid var(--line);
+}
+.cm-list button {
+  display: block;
+  width: 100%;
+  padding: 0.25rem 0.5rem;
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.cm-list button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.cm-snip b {
+  color: var(--ink);
+  background: var(--gilt-wash);
+  border-radius: 2px;
+}
+.cm-more,
+.cm-empty {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.88rem;
+  color: var(--ink-faint);
+}

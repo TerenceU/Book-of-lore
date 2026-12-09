@@ -24,6 +24,16 @@ export interface EditorPrefs {
   frasi: boolean
   /** Segnala anche i casi dubbi con una sottolineatura tratteggiata (chi sa perché… → forse chissà). */
   dubbi: boolean
+  /** Consigli di stile, come Hemingway (spenti di base). */
+  stile: boolean
+  /** Frasi difficili da leggere. */
+  stileFrasi: boolean
+  /** Avverbi e frasi con troppi avverbi. */
+  stileAvverbi: boolean
+  /** Parole con un'alternativa più semplice. */
+  stileSemplici: boolean
+  /** Forma passiva. */
+  stilePassivo: boolean
   /** Corregge da solo gli errori di battitura evidenti col primo suggerimento del dizionario (Coem → Come). */
   battitura: boolean
   /** Colora nel manoscritto i nomi che esistono nel Mondo. */
@@ -68,6 +78,11 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   accenti: true,
   frasi: true,
   dubbi: true,
+  stile: false,
+  stileFrasi: true,
+  stileAvverbi: true,
+  stileSemplici: true,
+  stilePassivo: true,
   battitura: true,
   mondo: true,
   nomiEsatti: true,
@@ -88,6 +103,11 @@ export function cleanEditorPrefs(raw: unknown): EditorPrefs {
     accenti: bool(r.accenti, true),
     frasi: bool(r.frasi, true),
     dubbi: bool(r.dubbi, true),
+    stile: bool(r.stile, false),
+    stileFrasi: bool(r.stileFrasi, true),
+    stileAvverbi: bool(r.stileAvverbi, true),
+    stileSemplici: bool(r.stileSemplici, true),
+    stilePassivo: bool(r.stilePassivo, true),
     battitura: bool(r.battitura, true),
     mondo: bool(r.mondo, true),
     nomiEsatti: bool(r.nomiEsatti, true),
