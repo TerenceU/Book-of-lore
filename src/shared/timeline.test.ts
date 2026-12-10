@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DATE_PAIRS, buildTimeline, groupByEra } from './timeline'
+import { DATE_PAIRS, ageMatches, buildTimeline, computedAge, dateInEra, groupByEra } from './timeline'
 import { TYPES } from './schema'
 import { Calendar } from './calendar'
 
@@ -60,5 +60,44 @@ describe('date per tutti i tipi', () => {
       const keys = ty.fields.filter((f) => f.kind === 'date').map((f) => f.key)
       expect(keys, ty.id).toEqual(expect.arrayContaining([p.start, p.end]))
     }
+  })
+})
+
+describe('date scritte rilasciando una scheda su un’era', () => {
+  const cal = { ere: [{ numero: 4, nome: 'Era del Sale' }], mesi: [{ nome: 'Gero', giorni: 30 }], eraPredefinita: 1 }
+  it('basta l’anno: l’era si aggiunge', () => {
+    expect(dateInEra('1441', 4, cal)).toBe('1441, Era 4')
+    expect(dateInEra(' 12 Gero 1441 ', 4, cal)).toBe('12 Gero 1441, Era 4')
+  })
+  it('se l’era è scritta, o la data è vuota o «in corso», resta com’è', () => {
+    expect(dateInEra('1441 E2', 4, cal)).toBe('1441 E2')
+    expect(dateInEra('', 4, cal)).toBe('')
+    expect(dateInEra('in corso', 4, cal)).toBe('in corso')
+    expect(dateInEra('1441', undefined, cal)).toBe('1441')
+  })
+})
+
+describe('età dei personaggi', () => {
+  const cal: Calendar = {
+    ere: [
+      { numero: 3, nome: '', inizio: 0, fine: 999 },
+      { numero: 4, nome: '' }
+    ],
+    mesi: []
+  }
+  it('da nascita e morte, anche attraverso le ere', () => {
+    expect(computedAge({ nascita: 'Anno 1441, Era 4', morte: 'Anno 1503, Era 4' }, cal)).toBe(62)
+    expect(computedAge({ nascita: 'Anno 990, Era 3', morte: 'Anno 20, Era 4' }, cal)).toBe(30)
+  })
+  it('non si dice se manca qualcosa', () => {
+    expect(computedAge({ nascita: 'Anno 1441, Era 4' }, cal)).toBeUndefined()
+    expect(computedAge({ nascita: 'Anno 1441, Era 4', morte: 'in corso' }, cal)).toBeUndefined()
+    // l'era 4 non ha fine: dall'era 4 all'era 5 non si sa quanti anni passano
+    expect(computedAge({ nascita: 'Anno 10, Era 4', morte: 'Anno 3, Era 5' }, cal)).toBeUndefined()
+  })
+  it('un’età già giusta non si riscrive', () => {
+    expect(ageMatches('62 anni', 62)).toBe(true)
+    expect(ageMatches(62, 62)).toBe(true)
+    expect(ageMatches('', 62)).toBe(false)
   })
 })

@@ -59,7 +59,7 @@ export const COMMON_FIELDS: FieldDef[] = [
 ]
 
 /** Chiavi gestite dall'app che non sono campi da mostrare nel modulo. */
-export const SYSTEM_KEYS = ['id', 'tipo', 'titolo']
+export const SYSTEM_KEYS = ['id', 'tipo', 'titolo', 'era']
 
 const rel = (
   key: string,

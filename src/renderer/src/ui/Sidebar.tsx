@@ -10,6 +10,7 @@ import { MANUSCRIPT_TAB, ManuscriptTree } from './ManuscriptView'
 import { firstSceneOf, generateInManuscript, inLibri, libriRoot, manuscriptFor } from '../libri'
 import { SideCard } from './SideCard'
 import { HOVER_DEVICE } from './PreviewCard'
+import { DRAG_TYPE, type DragItem, droppedItem } from './drag'
 import { focusSideTabs, sideTabsKeys } from './arrowNav'
 
 interface Props {
@@ -18,11 +19,6 @@ interface Props {
   onRenamed: (oldPath: string, newPath: string) => void
 }
 
-interface DragItem {
-  path: string
-  kind: "note" | "folder"
-}
-const DRAG_TYPE = "application/x-bookoflore"
 
 const EXPANDED_KEY = 'bol-expanded'
 const SIDE_KEY = 'bol-elenco'
@@ -349,7 +345,7 @@ function Row({
         onDragStart={(e) => {
           const item: DragItem = { path: node.path, kind: node.kind }
           e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(item))
-          e.dataTransfer.effectAllowed = "move"
+          e.dataTransfer.effectAllowed = "linkMove"
         }}
         onDragOver={(e) => {
           if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
@@ -360,11 +356,11 @@ function Row({
         onDragLeave={(e) => e.currentTarget.classList.remove("drop")}
         onDrop={(e) => {
           e.currentTarget.classList.remove("drop")
-          const raw = e.dataTransfer.getData(DRAG_TYPE)
-          if (!raw) return
+          const item = droppedItem(e.dataTransfer)
+          if (!item) return
           e.preventDefault()
           // su una cartella si entra; su una scheda si finisce accanto a lei
-          onMove(JSON.parse(raw) as DragItem, isFolder ? node.path : dirName(node.path))
+          onMove(item, isFolder ? node.path : dirName(node.path))
         }}
         onContextMenu={(e) => {
           e.preventDefault()

@@ -66,7 +66,7 @@ body {
 }
 
 ::selection {
-  background: var(--gilt-wash);
+  background: var(--wash);
 }
 
 * {
@@ -948,7 +948,7 @@ input[type='radio'] {
   margin: 0.1em 0;
 }
 .editor .ProseMirror .wikilink.ProseMirror-selectednode {
-  background: var(--gilt-wash);
+  background: var(--wash);
 }
 .editor .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
@@ -1182,7 +1182,7 @@ input[type='radio'] {
 }
 .hit-snippet mark,
 .conn-snippet mark {
-  background: var(--gilt-wash);
+  background: var(--wash);
   color: var(--ink);
   padding: 0 0.1em;
   border-radius: 2px;
@@ -1572,7 +1572,7 @@ input[type='radio'] {
 @keyframes event-flash {
   0%,
   35% {
-    background: var(--gilt-wash);
+    background: var(--wash);
     border-color: var(--gilt);
   }
   100% {
@@ -2618,7 +2618,7 @@ body.scrittura-piena .panes.split .pane {
   background: var(--wash);
 }
 .versions-list button.selected {
-  background: var(--gilt-wash);
+  background: var(--wash);
   border-color: var(--line-strong);
 }
 .version-label {
@@ -2994,7 +2994,7 @@ body.scrittura-piena .panes.split .pane {
 }
 .cm-snip b {
   color: var(--ink);
-  background: var(--gilt-wash);
+  background: var(--wash);
   border-radius: 2px;
 }
 .cm-more,
@@ -3060,7 +3060,7 @@ body.scrittura-piena .panes.split .pane {
   font-size: 0.9rem;
   color: var(--ink-soft);
   border-bottom: 1px solid var(--line);
-  background: var(--gilt-wash);
+  background: var(--wash);
 }
 .dict-target .link-button {
   margin-left: 0.5rem;
@@ -3124,7 +3124,7 @@ body.scrittura-piena .panes.split .pane {
 }
 .dict-chip button:hover,
 .dict-chip button:focus-visible {
-  background: var(--gilt-wash);
+  background: var(--wash);
 }
 .dict-meaning ol {
   margin: 0 0 0.3rem;
@@ -3350,7 +3350,7 @@ body.scrittura-piena .panes.split .pane {
   color: var(--ink);
 }
 .pfix-pick button.on {
-  background: var(--gilt-wash);
+  background: var(--wash);
 }
 .pfix-pick small {
   color: var(--ink-faint);
@@ -4033,4 +4033,69 @@ td.lingua-parola {
   background: var(--page-3);
   border-color: var(--line);
   outline: none;
+}
+
+/* ---- ere come pagine, rilascio dall'elenco sulla linea del tempo ---- */
+.era-page {
+  font-size: 0.85rem;
+}
+.era-banner {
+  margin: 0.4rem 0 0;
+  font-size: 0.92rem;
+  color: var(--ink-faint);
+}
+.era-banner .link-button {
+  margin-left: 0.4rem;
+}
+.era.drop-over,
+.era-drop.drop-over {
+  outline: 2px dashed var(--gilt);
+  outline-offset: 6px;
+  border-radius: 6px;
+  background: var(--wash);
+}
+.era-drop {
+  margin-top: 1.5rem;
+  padding: 1.2rem;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  text-align: center;
+  color: var(--ink-faint);
+}
+.dates-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+  margin-top: 0.8rem;
+}
+.dates-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.dates-field span {
+  font-weight: 600;
+}
+.dates-field input {
+  width: 100%;
+}
+/* anni dell'era su una riga sola: col collegamento alla pagina accanto si stringevano andando a capo */
+.era-meta {
+  flex-wrap: wrap;
+}
+.era-meta > span {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.era-number {
+  font: inherit;
+  font-weight: 700;
+  width: auto;
+  padding: 0 0.2rem;
+  text-align: center;
+}
+.era-clash {
+  display: block;
+  color: var(--red);
+  margin-top: 0.2rem;
 }

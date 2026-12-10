@@ -8,6 +8,11 @@ import { LinguaPanel } from './LinguaPanel'
 import { LinguaView } from './lingue/LinguaView'
 import { LinguaModo } from './lingue/LinguaModo'
 import { useDialogs } from './dialogs'
+import { ERA_KEY, eraNumberOf } from '@shared/ere'
+import { eraOf } from '@shared/calendar'
+import { currentEraPages, useCalendar } from '../calendarStore'
+import { AGE_KEY, ageMatches, computedAge } from '@shared/timeline'
+import { TIMELINE_TAB, revealEra } from './TimelineView'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../shortcuts'
 
 interface Props {
@@ -87,6 +92,18 @@ export function NoteView({ note, onOpenLink, onOpenPath, onRenamed }: Props): Re
   }
 
   const type = note.type
+  const eraNum = eraNumberOf(fm)
+  const cal = useCalendar()
+
+  // l'età di un personaggio si calcola da Nascita e Morte: appena si apre la scheda e quando cambiano
+  const age = type?.id === 'personaggi' && !note.fmError ? computedAge(fm, cal) : undefined
+  useEffect(() => {
+    if (age === undefined || ageMatches(fm[AGE_KEY], age)) return
+    const nfm = { ...fm, [AGE_KEY]: String(age) }
+    setFm(nfm)
+    schedule(nfm, body)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [age])
 
   // una lingua senza id (scheda scritta a mano) ne riceve uno: serve a trovare il suo file
   useEffect(() => {
@@ -170,6 +187,18 @@ export function NoteView({ note, onOpenLink, onOpenPath, onRenamed }: Props): Re
             {status === 'salvato' ? 'Salvato' : status === 'salvataggio' ? 'Salvataggio…' : status === 'errore' ? 'Errore!' : 'Modificato'}
           </span>
         </div>
+        {eraNum !== undefined && (
+          <EraBanner
+            path={note.path}
+            numero={eraNum}
+            onOpenPath={onOpenPath}
+            onNumber={(n) => {
+              const nfm = { ...fm, [ERA_KEY]: n }
+              setFm(nfm)
+              schedule(nfm, body)
+            }}
+          />
+        )}
         {note.fmError && (
           <p className="warning">
             Il frontmatter di questo file non è YAML valido ({note.fmError}). Il testo viene salvato, i campi no: correggilo con un editor
@@ -179,6 +208,75 @@ export function NoteView({ note, onOpenLink, onOpenPath, onRenamed }: Props): Re
       </header>
       {type?.id === 'lingue' && typeof fm.id === 'string' && fm.id ? <LinguaView id={fm.id} nome={note.title} scheda={grid} /> : grid}
     </article>
+  )
+}
+
+/**
+ * Sulla pagina di un'era: il suo numero (si cambia da qui, e le ere si riordinano), gli anni e il ritorno alla
+ * sua sezione nella linea del tempo. Avvisa se un'altra pagina dice lo stesso numero.
+ */
+function EraBanner({
+  path,
+  numero,
+  onOpenPath,
+  onNumber
+}: {
+  path: string
+  numero: number
+  onOpenPath: (p: string, newTab: boolean) => void
+  onNumber: (n: number) => void
+}): React.JSX.Element {
+  const era = eraOf(useCalendar(), numero)
+  const [text, setText] = useState(String(numero))
+  useEffect(() => setText(String(numero)), [numero])
+  const others = currentEraPages().filter((p) => p.numero === numero && p.path !== path)
+  const commit = (): void => {
+    const n = Number(text)
+    if (text.trim() && Number.isInteger(n) && n >= 0 && n !== numero) onNumber(n)
+    else setText(String(numero))
+  }
+  const years = era ? `anni ${era.inizio ?? 0} – ${era.fine ?? 'in corso'}` : 'non ancora nel calendario'
+  return (
+    <p className="era-banner">
+      ⏳ <b>Era</b>{' '}
+      <input
+        className="era-number"
+        inputMode="numeric"
+        aria-label="Numero dell'era (cambiarlo riordina le ere)"
+        title="Numero dell'era: cambiarlo riordina le ere nella linea del tempo. Le date già scritte nelle altre schede non cambiano."
+        value={text}
+        size={Math.max(text.length, 1) + 1}
+        onChange={(e) => setText(e.target.value.replace(/\D/g, ''))}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            commit()
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            setText(String(numero))
+          }
+        }}
+      />{' '}
+      della linea del tempo · {years}{' '}
+      <button
+        type="button"
+        className="link-button"
+        onClick={(e) => {
+          revealEra(numero)
+          onOpenPath(TIMELINE_TAB, e.ctrlKey || e.metaKey)
+        }}
+      >
+        vai alla linea del tempo
+      </button>
+      {others.length > 0 && (
+        <span className="era-clash">
+          {' '}
+          ⚠ Anche {others.map((o) => `«${o.title}»`).join(', ')} dice Era {numero}: finché non cambi uno dei numeri le ere non si
+          aggiornano.
+        </span>
+      )}
+    </p>
   )
 }
 

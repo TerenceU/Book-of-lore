@@ -4,14 +4,30 @@ import { useDialogs } from './dialogs'
 import { DATE_PAIRS, TimelineItem, buildTimeline, groupByEra } from '@shared/timeline'
 import { TYPE_BY_ID } from '@shared/schema'
 import { fold } from '@shared/search'
-import { vault, useVault } from '../store'
-import { saveCalendar, useCalendar } from '../calendarStore'
+import { type Note, vault, useVault } from '../store'
+import { currentEraNotes, saveCalendar, useCalendar } from '../calendarStore'
+import { ERA_KEY, type EraNote, eraNumberOf, eraTitle } from '@shared/ere'
+import { DRAG_TYPE, type DragItem, droppedItem } from './drag'
+import { baseName } from '@shared/links'
+import { inLibri } from '../libri'
+import { DatesDialog } from './DatesDialog'
 
 const toNum = (s: string): number | undefined => (s.trim() === '' || !Number.isFinite(Number(s)) ? undefined : Number(s))
 
 export const TIMELINE_TAB = '::linea-del-tempo'
 
 const HIDDEN_KEY = 'bol-timeline-hidden'
+
+// ---- portare in vista un'era (dalla sua pagina in Eventi) ----
+
+let wantedEra: number | null = null
+const revealListeners = new Set<() => void>()
+
+/** Chiede alla linea del tempo (già aperta o che si sta per aprire) di scorrere fino a un'era. */
+export function revealEra(numero: number): void {
+  wantedEra = numero
+  revealListeners.forEach((fn) => fn())
+}
 
 export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolean) => void }): React.JSX.Element {
   const version = useVault()
@@ -34,6 +50,18 @@ export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolea
     const t = window.setTimeout(() => setFlash(null), 1800)
     return () => window.clearTimeout(t)
   }, [flash, version])
+
+  useEffect(() => {
+    const go = (): void => {
+      if (wantedEra === null) return
+      const id = `era-${wantedEra}`
+      wantedEra = null
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    }
+    go()
+    revealListeners.add(go)
+    return () => void revealListeners.delete(go)
+  }, [])
 
   const toggle = (t: string): void =>
     setHidden((s) => {
@@ -74,7 +102,50 @@ export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolea
     ...eraNums.map((n) => ({ era: n, items: byEra.get(n) ?? [] }))
   ]
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const eraPages = useMemo(currentEraNotes, [version])
+
   const dialogs = useDialogs()
+  /** Scheda trascinata dall'elenco e rilasciata su un'era: si chiedono le sue date. */
+  const [dropped, setDropped] = useState<{ path: string; era: number | undefined } | null>(null)
+  const [over, setOver] = useState<string | null>(null)
+  const dropProps = (key: string, era: number | undefined): React.HTMLAttributes<HTMLElement> => ({
+    onDragOver: (e) => {
+      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'link'
+      if (over !== key) setOver(key)
+    },
+    onDragLeave: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o === key ? null : o))
+    },
+    onDrop: (e) => {
+      setOver(null)
+      const item = droppedItem(e.dataTransfer)
+      if (!item) return
+      e.preventDefault()
+      void datedNoteOf(item).then(
+        (path) => {
+          const n = path ? vault.notes.get(path) : undefined
+          if (!n) return dialogs.toast(`«${baseName(item.path)}» è una cartella: nella linea del tempo vanno le schede e i libri.`)
+          accept(n, era)
+        },
+        (err: Error) => dialogs.toast(err.message)
+      )
+    }
+  })
+  const accept = (n: Note, era: number | undefined): void => {
+    if (eraNumberOf(n.fm) !== undefined) return dialogs.toast(`«${n.title}» è la pagina di un'era: è già nella linea del tempo.`)
+    if (!n.type || !DATE_PAIRS[n.type.id])
+      return dialogs.toast(
+        `«${n.title}» non ha date: nella linea del tempo vanno ${Object.keys(DATE_PAIRS)
+          .map((t) => TYPE_BY_ID.get(t)?.plural.toLowerCase())
+          .join(', ')}.`
+      )
+    setDropped({ path: n.path, era })
+  }
+  const droppedNote = dropped ? vault.notes.get(dropped.path) : undefined
+
   const save = (c: Calendar): void => {
     saveCalendar(c).catch((e) => dialogs.toast(`Calendario non salvato: ${(e as Error).message}`))
   }
@@ -127,6 +198,16 @@ export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolea
 
       {cal.ere.length > 0 && <EraBand cal={cal} counts={countByEra(items)} />}
 
+      {sections.length === 0 && (
+        <div className={'era-drop' + (over === 'vuota' ? ' drop-over' : '')} {...dropProps('vuota', undefined)}>
+          Trascina qui una scheda dall'elenco per darle le date.
+        </div>
+      )}
+
+      {droppedNote && dropped && (
+        <DatesDialog note={droppedNote} era={dropped.era} cal={cal} onClose={() => setDropped(null)} onSaved={onSaved} />
+      )}
+
       {groups.length === 0 && (
         <p className="empty-note">
           Nessuna data trovata. Le date si leggono dai campi Inizio e Fine degli eventi, Nascita e Morte dei personaggi,
@@ -135,11 +216,16 @@ export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolea
       )}
 
       {sections.map((s) => (
-        <section key={s.era ?? 'nessuna'} className="era" id={s.era !== undefined ? `era-${s.era}` : 'era-nessuna'}>
+        <section
+          key={s.era ?? 'nessuna'}
+          className={'era' + (over === `era-${s.era}` ? ' drop-over' : '')}
+          id={s.era !== undefined ? `era-${s.era}` : 'era-nessuna'}
+          {...dropProps(`era-${s.era}`, s.era)}
+        >
           {s.era === undefined ? (
             <h2 className="era-title">{eraLabel(cal, undefined)}</h2>
           ) : (
-            <EraHead cal={cal} numero={s.era} count={s.items.length} save={save} />
+            <EraHead cal={cal} numero={s.era} count={s.items.length} save={save} page={eraPages.get(s.era)} onOpen={onOpen} />
           )}
           {s.items.length > 0 ? (
             <ol className="events">
@@ -213,6 +299,18 @@ export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolea
 }
 
 const entryId = (path: string, field: string): string => `ev:${path}|${field}`
+
+/**
+ * La scheda da mettere nella linea del tempo per ciò che si è trascinato. Una cartella vale per la sua nota
+ * cartella: un libro (o atto, capitolo) di Mondo › Libri la riceve se non l'ha ancora. Null: cartella e basta.
+ */
+export async function datedNoteOf(item: DragItem): Promise<string | null> {
+  if (item.kind === 'note') return item.path
+  const own = `${item.path}/${baseName(item.path)}.md`
+  if (vault.notes.has(own)) return own
+  if (!inLibri(item.path)) return null
+  return vault.createNote(item.path, baseName(item.path), undefined, { body: '' })
+}
 
 function Entry({
   it,
@@ -359,30 +457,64 @@ function EraHead({
   cal,
   numero,
   count,
-  save
+  save,
+  page,
+  onOpen
 }: {
   cal: Calendar
   numero: number
   count: number
   save: (c: Calendar) => void
+  /** La scheda dell'era in Eventi/Ere. */
+  page?: EraNote
+  onOpen: (path: string, newTab: boolean) => void
 }): React.JSX.Element {
   const dialogs = useDialogs()
   const era = eraOf(cal, numero)
   const len = era?.fine !== undefined ? era.fine - (era.inizio ?? 0) + 1 : undefined
+  const note = page ? vault.notes.get(page.path) : undefined
+  const written = !!note?.body.trim()
+
+  /** Il nome dell'era è il titolo della sua scheda: si rinomina quella, e il calendario la segue. */
+  const rename = async (nome: string): Promise<void> => {
+    if (!page) return save(withEra(cal, numero, { nome }))
+    try {
+      await vault.renameNote(page.path, eraTitle({ numero, nome }))
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
+  }
+
   const remove = async (): Promise<void> => {
     const ok = await dialogs.confirm(
       `Togliere l'era ${numero}?`,
-      `Si tolgono dal calendario il nome, gli anni e i mesi dell'era. Le date scritte nelle schede non cambiano${count ? ` (${count} voci restano in «Era ${numero}»)` : ''}.`,
+      `Si tolgono dal calendario il nome, gli anni e i mesi dell'era. Le date scritte nelle schede non cambiano${count ? ` (${count} voci restano in «Era ${numero}»)` : ''}.` +
+        (note
+          ? written
+            ? ` La sua scheda «${note.title}» resta in Eventi come evento normale.`
+            : ` La sua scheda vuota «${note.title}» va nel cestino.`
+          : ''),
       'Togli',
       true
     )
-    if (ok) save({ ...cal, ere: cal.ere.filter((e) => e.numero !== numero), eraPredefinita: cal.eraPredefinita === numero ? undefined : cal.eraPredefinita })
+    if (!ok) return
+    try {
+      // prima la scheda, poi il calendario: altrimenti la scheda rimetterebbe l'era
+      if (note && written) {
+        const fm = { ...note.fm }
+        delete fm[ERA_KEY]
+        await vault.save(note.path, fm, note.body)
+      } else if (note) await vault.trash(note.path)
+    } catch (e) {
+      return dialogs.toast((e as Error).message)
+    }
+    save({ ...cal, ere: cal.ere.filter((e) => e.numero !== numero), eraPredefinita: cal.eraPredefinita === numero ? undefined : cal.eraPredefinita })
   }
   return (
     <header className="era-head">
       <h2 className="era-title">
         <span className="era-num">Era {numero}</span>
-        <Inline value={era?.nome} placeholder="dai un nome a quest'era" label={`Nome dell'era ${numero}`} onCommit={(v) => save(withEra(cal, numero, { nome: v }))} />
+        <Inline value={era?.nome} placeholder="dai un nome a quest'era" label={`Nome dell'era ${numero}`} onCommit={(v) => void rename(v)} />
       </h2>
       <div className="era-meta">
         <span>
@@ -392,6 +524,11 @@ function EraHead({
           <Inline numeric value={era?.fine} placeholder="in corso" label={`Ultimo anno dell'era ${numero}`} onCommit={(v) => save(withEra(cal, numero, { fine: toNum(v) }))} />
           {len !== undefined && len > 0 && <span className="era-len"> · {len} anni</span>}
         </span>
+        {page && (
+          <button type="button" className="link-button era-page" title="La scheda dell'era in Eventi (Ctrl+clic: accanto)" onClick={(e) => onOpen(page.path, e.ctrlKey || e.metaKey)}>
+            📄 apri la pagina dell'era
+          </button>
+        )}
         {era && (
           <button type="button" className="link-button era-remove" onClick={remove}>
             togli l'era

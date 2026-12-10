@@ -21,7 +21,7 @@ import { addToDictionary, ignoreWord, isKnown, suggestions } from '../spell/lexi
 import { autoFixFor } from '@shared/proofing'
 import { parseUserFixes } from '@shared/autocorrect'
 import { PersonalFixPicker } from '../ui/PersonalFixes'
-import { vault } from '../store'
+import { typeFolder, vault } from '../store'
 import { getEditorPrefs, onEditorPrefsChange } from '../editorPrefs'
 import { type MenuItem, useDialogs } from '../ui/dialogs'
 import { TYPES, type TypeDef } from '@shared/schema'
@@ -445,10 +445,3 @@ const Toolbar = memo(function Toolbar({ editor, worldNames, path }: { editor: Ed
     </div>
   )
 })
-
-/** La cartella di una categoria del Mondo: quella che c'è già (anche col nome vecchio), o quella nuova. */
-function typeFolder(type: TypeDef): string {
-  const names = [type.folder, ...(type.legacyFolders ?? [])].map((n) => n.toLowerCase())
-  for (const n of names) for (const f of vault.folders) if (!f.includes('/') && f.toLowerCase() === n) return f
-  return type.folder
-}

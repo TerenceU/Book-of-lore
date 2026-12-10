@@ -375,6 +375,13 @@ class Vault {
 
 export const vault = new Vault()
 
+/** La cartella di una categoria del Mondo: quella che c'è già (anche col nome vecchio), o quella nuova. */
+export function typeFolder(type: TypeDef): string {
+  const names = [type.folder, ...(type.legacyFolders ?? [])].map((n) => n.toLowerCase())
+  for (const n of names) for (const f of vault.folders) if (!f.includes('/') && f.toLowerCase() === n) return f
+  return type.folder
+}
+
 export function useVault(): number {
   return useSyncExternalStore(vault.subscribe, () => vault.version)
 }

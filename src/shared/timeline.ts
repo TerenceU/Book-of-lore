@@ -2,6 +2,7 @@
 
 import { Calendar, WorldDate, compareDates, parseDate, yearsBetween } from './calendar'
 import { Frontmatter } from './note'
+import { eraNumberOf } from './ere'
 import { DATE_PAIRS, TYPE_BY_ID } from './schema'
 
 export interface TimelineSource {
@@ -52,6 +53,8 @@ export function buildTimeline(notes: TimelineSource[], cal: Calendar, types?: Se
   }
   for (const n of notes) {
     if (types && !types.has(n.type ?? '')) continue
+    // la pagina di un'era: l'era ha già la sua sezione nella linea del tempo
+    if (eraNumberOf(n.fm) !== undefined) continue
     const base = { path: n.path, title: n.title, type: n.type }
     const pair = n.type ? DATE_PAIRS[n.type] : undefined
     const used = new Set<string>()
@@ -107,3 +110,30 @@ export function groupByEra(items: TimelineItem[]): { era: number | undefined; it
   }
   return out
 }
+
+/** Una data scritta per un'era precisa (rilasciando una scheda su di lei): se non dice l'era, la si aggiunge. */
+export function dateInEra(raw: string, era: number | undefined, cal: Calendar): string {
+  const t = raw.trim()
+  if (!t || era === undefined) return t
+  const d = parseDate(t, { ...cal, eraPredefinita: undefined })
+  return d && !d.ongoing && d.era === undefined ? `${t}, Era ${era}` : t
+}
+
+/** Campo dell'età dei personaggi. */
+export const AGE_KEY = 'eta'
+
+/**
+ * L'età di un personaggio da Nascita e Morte, anche in ere diverse se il calendario conosce la durata di quelle
+ * in mezzo. Undefined se non si può dire (date mancanti, non comprese, ancora vivo).
+ */
+export function computedAge(fm: Frontmatter, cal: Calendar): number | undefined {
+  const pair = DATE_PAIRS.personaggi
+  const birth = parseDate(text(fm[pair.start]), cal)
+  const death = parseDate(text(fm[pair.end]), cal)
+  if (!birth || !death || birth.ongoing || death.ongoing) return undefined
+  const y = yearsBetween(birth, death, cal)
+  return y !== undefined && y >= 0 ? y : undefined
+}
+
+/** L'età scritta nella scheda, se dice già questi anni (anche «62 anni»), non va riscritta. */
+export const ageMatches = (written: unknown, age: number): boolean => Number(/\d+/.exec(text(written))?.[0]) === age

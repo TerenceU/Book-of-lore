@@ -9,6 +9,8 @@ export interface Era {
   fine?: number
   /** Mesi propri dell'era; se mancano valgono quelli comuni del calendario. */
   mesi?: Month[]
+  /** Id della scheda dell'era in Eventi/Ere (vedi ere.ts). */
+  pagina?: string
 }
 
 export interface Month {
@@ -204,6 +206,7 @@ export function cleanCalendar(raw: unknown): Calendar {
             const era: Era = { numero: e.numero, nome: String(e.nome ?? ''), inizio: num(e.inizio), fine: num(e.fine) }
             const mesi = months(e.mesi)
             if (mesi.length) era.mesi = mesi
+            if (typeof e.pagina === 'string' && e.pagina) era.pagina = e.pagina
             return era
           })
           .sort((a, b) => a.numero - b.numero)
