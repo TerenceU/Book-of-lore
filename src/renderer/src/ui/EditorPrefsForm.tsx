@@ -3,12 +3,14 @@
 
 import { DEFAULT_TYPE_COLORS, type QuoteStyle, userFixList } from '@shared/autocorrect'
 import { TYPES } from '@shared/schema'
+import { useState } from 'react'
 import { setEditorPrefs, useEditorPrefs } from '../editorPrefs'
+import { QuotesDialog } from './QuotesDialog'
 
 const QUOTES: { id: QuoteStyle; label: string; example: string }[] = [
-  { id: 'caporali', label: '« »', example: '«Ciao», disse.' },
-  { id: 'alte', label: '“ ”', example: '“Ciao”, disse.' },
-  { id: 'dritte', label: '" "', example: '"Ciao", disse.' }
+  { id: 'caporali', label: '« »', example: '«Ciao», disse. «Mi ha detto “vieni”.»' },
+  { id: 'alte', label: '“ ”', example: '“Ciao”, disse. “Mi ha detto ‘vieni’.”' },
+  { id: 'dritte', label: '" "', example: '"Ciao", disse. "Mi ha detto ‘vieni’."' }
 ]
 
 type CheckKey = 'maiuscole' | 'correzioni' | 'apostrofo' | 'punteggiatura' | 'ortografia' | 'accenti' | 'frasi' | 'dubbi' | 'stile' | 'stileFrasi' | 'stileAvverbi' | 'stileSemplici' | 'stilePassivo' | 'stileRipetizioni' | 'battitura' | 'mondo'
@@ -116,14 +118,16 @@ const personalCount = (text: string): number => userFixList(text).length
 export function EditorPrefsForm(): React.JSX.Element {
   const p = useEditorPrefs()
   const check = usePrefCheck()
+  const [regen, setRegen] = useState(false)
   return (
     <div className="prefs editor-prefs">
+      {regen && <QuotesDialog onClose={() => setRegen(false)} />}
       <fieldset className="pref-group">
         <legend>Virgolette</legend>
         <div className="pref-indent">
           <p className="pref-text">
-            Cosa diventa <kbd>"</kbd> quando lo scrivi (si apre dopo uno spazio, si chiude dopo una parola). <kbd>&lt;&lt;</kbd> e{' '}
-            <kbd>&gt;&gt;</kbd> diventano sempre « e ».
+            Cosa diventa <kbd>"</kbd> quando lo scrivi (si apre dopo uno spazio, si chiude dopo una parola; dentro un dialogo già aperto
+            si usano quelle del livello dopo). <kbd>&lt;&lt;</kbd> e <kbd>&gt;&gt;</kbd> diventano sempre « e ».
           </p>
           <div className="seg quotes-seg" role="radiogroup" aria-label="Virgolette">
             {QUOTES.map((q) => (
@@ -141,6 +145,12 @@ export function EditorPrefsForm(): React.JSX.Element {
             ))}
           </div>
           <p className="pref-example">{QUOTES.find((q) => q.id === p.virgolette)!.example}</p>
+          <p className="pref-text">
+            Per avere lo stesso stile anche nel testo già scritto (e nell'esportazione Word e PDF):{' '}
+            <button type="button" className="link-btn" onClick={() => setRegen(true)}>
+              Rigenera virgolette in tutti i manoscritti…
+            </button>
+          </p>
         </div>
       </fieldset>
 

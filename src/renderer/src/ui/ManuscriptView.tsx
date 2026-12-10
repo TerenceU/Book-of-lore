@@ -21,6 +21,7 @@ import { FireButton } from './WritingDiary'
 import { MenuItem, Modal, useDialogs } from './dialogs'
 import { createGroup, findMsNode, msTree, openMondoNotes } from '../libri'
 import { ExportDialog } from './ExportDialog'
+import { QuotesDialog } from './QuotesDialog'
 import { openTicReport } from '../ticReport'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../shortcuts'
 import { focusSideTabs } from './arrowNav'
@@ -180,6 +181,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
         { label: 'Sposta in…', action: () => setMoving(n) },
         { label: 'Esporta (Word o PDF)…', action: () => setExporting(n) },
         { label: '🔎 Rapporto tic di scrittura', action: () => openTicReport({ path: n.path, name: n.name }) },
+        { label: '« » Rigenera virgolette…', action: () => setQuoting(n) },
         { label: '', separator: true },
         ...STATUSES.map((st) => ({ label: `${n.status === st.id ? '● ' : '○ '}${st.label}`, action: () => void setStatus(n, st.id) })),
         { label: '', separator: true },
@@ -196,6 +198,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
       ...(n.level !== 'libro' ? [{ label: 'Sposta in…', action: () => setMoving(n) }] : []),
       { label: 'Esporta (Word o PDF)…', action: () => setExporting(n) },
       { label: '🔎 Rapporto tic di scrittura', action: () => openTicReport({ path: n.path, name: n.name }) },
+      { label: '« » Rigenera virgolette…', action: () => setQuoting(n) },
       { label: '', separator: true },
       { label: 'Elimina…', danger: true, action: () => void remove(n) }
     ]
@@ -233,6 +236,17 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
   const [moving, setMoving] = useState<MsNode | null>(null)
   const [exporting, setExporting] = useState<MsNode | null>(null)
   const exportDialog = exporting && <ExportDialog node={exporting} onClose={() => setExporting(null)} />
+  const [quoting, setQuoting] = useState<MsNode | null>(null)
+  const quotesDialog = quoting && (
+    <QuotesDialog
+      scope={{ path: quoting.path, name: quoting.name }}
+      onClose={() => setQuoting(null)}
+      onOpen={(p) => {
+        setQuoting(null)
+        onOpen(p, true)
+      }}
+    />
+  )
   const picker = moving && (
     <MovePicker
       node={moving}
@@ -275,7 +289,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
     })
   }
 
-  return { busy, add, move, rename, synopsis, importFile, menu, moveTo, picker: <>{picker}{exportDialog}</>, exportNode: setExporting }
+  return { busy, add, move, rename, synopsis, importFile, menu, moveTo, picker: <>{picker}{exportDialog}{quotesDialog}</>, exportNode: setExporting }
 }
 
 /** Pulsante + file nascosto per importare. */

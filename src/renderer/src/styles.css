@@ -2806,6 +2806,46 @@ body.scrittura-piena .panes.split .pane {
   font-style: italic;
 }
 
+/* ---- rigenera virgolette ---- */
+.quotes-dialog {
+  display: grid;
+  gap: 0.5rem;
+  border-top: none;
+}
+.quotes-dialog > p {
+  margin: 0;
+}
+.quotes-dialog > .seg {
+  justify-self: start;
+  width: max-content;
+}
+.quotes-doubts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 40vh;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+.quotes-doubts li {
+  padding: 0.45rem 0.2rem;
+  border-bottom: 1px solid var(--line);
+}
+.quotes-doubt-head {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.quotes-doubt-head .link-btn {
+  margin-left: auto;
+}
+.quotes-doubt-text {
+  margin-top: 0.2rem;
+  font-family: var(--serif);
+  color: var(--ink);
+}
+
 /* ---- controllo del testo ---- */
 /* colori e sottolineature delle segnalazioni (errori, consigli di stile): li scrive editorPrefs.ts da shared/marks.ts, come scelto in Opzioni › Correzioni */
 .ProseMirror .lore-name {

@@ -54,6 +54,13 @@ describe('correzione automatica nell’editor', () => {
     expect(text(ed)).toBe('Disse «ciao» e «va» “sì” "no"')
   })
 
+  it('dentro un dialogo le virgolette vanno al livello dopo', () => {
+    prefs = { ...prefs, virgolette: 'caporali' }
+    const ed = make()
+    type(ed, '"mi ha detto "vieni" e basta"')
+    expect(text(ed)).toBe('«Mi ha detto “vieni” e basta»')
+  })
+
   it('apostrofo, E\' → È, errori comuni, puntini e trattini', () => {
     const ed = make()
     type(ed, "E' l'ora perchè un pò di tempo... -- qual'è ")

@@ -3,7 +3,8 @@
 // Sul telefono la tastiera ha già le sue correzioni (e mentre compone una parola l'editor non interviene).
 
 import { Extension, InputRule } from '@tiptap/core'
-import { COMMON_FIXES, type EditorPrefs, doubleQuote, fixWord, parseUserFixes, shouldCapitalize, singleQuote } from '@shared/autocorrect'
+import { COMMON_FIXES, type EditorPrefs, fixWord, parseUserFixes, shouldCapitalize, singleQuote } from '@shared/autocorrect'
+import { typedQuote } from '@shared/quotes'
 
 /** Caratteri che chiudono una parola e fanno scattare la correzione degli errori comuni. */
 const WORD_END = /[\s.,;:!?»”)\]…]$/u
@@ -59,10 +60,10 @@ export const Autocorrect = Extension.create<AutocorrectOptions>({
       }),
       // « e » da << e >>
       rule((text) => (text.endsWith('<<') ? at(text, 2, '«') : text.endsWith('>>') ? at(text, 2, '»') : null)),
-      // " → « » o “ ”
+      // " → « » o “ ” (dentro un dialogo aperto, quelle del livello dopo: «Mi disse “vieni”»)
       rule((text) => {
         if (typed(text) !== '"') return null
-        const q = doubleQuote(text.slice(-2, -1) || undefined, p().virgolette)
+        const q = typedQuote(text.slice(0, -1), p().virgolette)
         return q ? at(text, 1, q) : null
       }),
       // E' → È, ' → ’
