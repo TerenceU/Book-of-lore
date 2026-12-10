@@ -4,11 +4,11 @@
 
 import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
-import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { Decoration, type DecorationAttrs, DecorationSet } from '@tiptap/pm/view'
 import type { Node as PmNode } from '@tiptap/pm/model'
-import { grammarHints, tokenize } from '@shared/proofing'
+import { type WorldIndex, grammarHints, tokenize } from '@shared/proofing'
 import { type StyleKind, type StyleOptions, styleHints } from '@shared/style'
-import { TYPES } from '@shared/schema'
+import { TYPE_BY_ID } from '@shared/schema'
 import type { TicKind, TicMatcher } from '@shared/tics'
 import { onTicsChange } from '../ticsStore'
 import { isDictWord, isKnown, onLexiconChange, worldIndex } from '../spell/lexicon'
@@ -31,8 +31,6 @@ export interface ProofingOptions {
   world: () => boolean
   /** Nomi del Mondo solo con le maiuscole giuste. */
   worldCase?: () => boolean
-  /** Colore per id del tipo. */
-  colors: () => Record<string, string>
   /** Ctrl+clic su un nome del Mondo. */
   onOpen: (path: string, newTab: boolean) => void
 }
@@ -53,10 +51,12 @@ interface ProofState {
 
 export const proofKey = new PluginKey<ProofState>('proofing')
 
-const REFRESH = 'refresh'
-
-/** Chiede all'editor di ricalcolare sottolineature e colori (preferenze o dizionario cambiati). */
-export const refreshMeta = (state: EditorState) => state.tr.setMeta(proofKey, REFRESH)
+/**
+ * Chiede all'editor di rifare le sottolineature (preferenze, nomi o tic cambiati: i paragrafi si ricontrollano
+ * solo se le impostazioni sono davvero diverse). Con `forget` si ricontrolla tutto: serve quando cambia il
+ * dizionario, perché le stesse parole ora possono essere giuste o sbagliate.
+ */
+export const refreshMeta = (state: EditorState, forget = false) => state.tr.setMeta(proofKey, forget ? 'forget' : 'refresh')
 
 /** Le sottolineature e i nomi sotto una posizione del testo. */
 export function proofAt(state: EditorState, pos: number): { from: number; to: number; spec: ProofSpec }[] {
@@ -79,120 +79,191 @@ export function blockText(node: PmNode, senzaLingue = false): string {
   return out
 }
 
-function build(doc: PmNode, o: ProofingOptions, typing: number | null): DecorationSet {
-  const spellOn = o.spell()
-  const worldOn = o.world()
+/** Una segnalazione dentro un paragrafo, con le posizioni contate dall'inizio del paragrafo. */
+interface BlockMark {
+  from: number
+  to: number
+  attrs: DecorationAttrs
+  spec: ProofSpec
+  /** Non si mostra mentre il cursore ci sta dentro (la parola che si sta scrivendo). */
+  live?: boolean
+}
+
+/** Le impostazioni di un calcolo: se cambiano, i paragrafi già controllati vanno ricontrollati. */
+interface Context {
+  spell: boolean
+  accents: boolean
+  sentences: boolean
+  doubts: boolean
+  style: StyleOptions | null
+  styleKey: string
+  tics: TicMatcher | null
+  idx: WorldIndex | null
+  worldCase: boolean
+}
+
+function contextOf(o: ProofingOptions): Context | null {
+  const spell = o.spell()
   const style = o.style?.() ?? null
   const tics = o.tics?.() ?? null
-  if (!spellOn && !worldOn && !style && !tics?.size) return DecorationSet.empty
-  const idx = worldOn ? worldIndex() : null
-  const colors = o.colors()
-  const decos: Decoration[] = []
-  doc.descendants((node, pos) => {
-    if (!node.isTextblock) return true
-    if (node.type.spec.code) return false
-    const text = blockText(node, true)
-    const start = pos + 1
-    const tokens = tokenize(text)
-    const named: [number, number][] = []
-    if (idx && idx.size) {
-      for (const m of idx.find(text, tokens, isDictWord, o.worldCase?.() ?? true)) {
-        const t = TYPES.find((x) => x.id === m.entry.typeId)
-        named.push([m.from, m.to])
-        decos.push(
-          Decoration.inline(
-            start + m.from,
-            start + m.to,
-            {
-              class: 'lore-name',
-              style: `--wc: ${colors[m.entry.typeId] ?? 'currentColor'}`,
-              title: `${t ? `${t.icon} ${t.singular}: ` : ''}${vault.notes.get(m.entry.path)?.title ?? m.entry.name} — Ctrl+clic per aprire`
-            },
-            { kind: 'world', path: m.entry.path } satisfies ProofSpec
-          )
-        )
-      }
-    }
-    if (spellOn) {
-      const hints = grammarHints(text, tokens, {
-        accents: o.accents?.() ?? false,
-        sentences: o.sentences?.() ?? false,
-        doubts: o.doubts?.() ?? false,
-        isWord: isDictWord
+  const idx = o.world() ? worldIndex() : null
+  if (!spell && !idx && !style && !tics?.size) return null
+  return {
+    spell,
+    accents: o.accents?.() ?? false,
+    sentences: o.sentences?.() ?? false,
+    doubts: o.doubts?.() ?? false,
+    style,
+    styleKey: JSON.stringify(style),
+    tics: tics?.size ? tics : null,
+    idx: idx?.size ? idx : null,
+    worldCase: o.worldCase?.() ?? true
+  }
+}
+
+const sameContext = (a: Context | null, b: Context | null): boolean =>
+  !!a &&
+  !!b &&
+  a.spell === b.spell &&
+  a.accents === b.accents &&
+  a.sentences === b.sentences &&
+  a.doubts === b.doubts &&
+  a.styleKey === b.styleKey &&
+  a.tics === b.tics &&
+  a.idx === b.idx &&
+  a.worldCase === b.worldCase
+
+/** Tutte le segnalazioni di un paragrafo. */
+function checkBlock(node: PmNode, c: Context): BlockMark[] {
+  const text = blockText(node, true)
+  const tokens = tokenize(text)
+  const out: BlockMark[] = []
+  const named: [number, number][] = []
+  if (c.idx)
+    for (const m of c.idx.find(text, tokens, isDictWord, c.worldCase)) {
+      const t = TYPE_BY_ID.get(m.entry.typeId)
+      named.push([m.from, m.to])
+      out.push({
+        from: m.from,
+        to: m.to,
+        // il colore viene dalla classe wc-<tipo> (editorPrefs.ts): cambiarlo non ricalcola il testo
+        attrs: {
+          class: `lore-name wc-${m.entry.typeId}`,
+          title: `${t ? `${t.icon} ${t.singular}: ` : ''}${vault.notes.get(m.entry.path)?.title ?? m.entry.name} — Ctrl+clic per aprire`
+        },
+        spec: { kind: 'world', path: m.entry.path }
       })
-      for (const t of tokens) {
-        if (typing !== null && start + t.from <= typing && typing <= start + t.to) continue
-        if (named.some(([a, b]) => t.from >= a && t.to <= b)) continue
-        // già sottolineata in blu con la correzione (perchè → perché)
-        if (hints.some((h) => h.fix !== null && !h.soft && t.from >= h.from && t.to <= h.to)) continue
-        if (isKnown(t.text) === false)
-          decos.push(
-            Decoration.inline(start + t.from, start + t.to, { class: 'sp-err' }, { kind: 'spell', word: t.text } satisfies ProofSpec)
-          )
-      }
-      for (const h of hints) {
-        if (typing !== null && start + h.from <= typing && typing <= start + h.to) continue
-        decos.push(
-          Decoration.inline(start + h.from, start + h.to, { class: h.soft ? 'sp-maybe' : 'sp-gram', title: h.why }, {
-            kind: 'gram',
-            fix: h.fix,
-            why: h.why,
-            soft: h.soft
-          } satisfies ProofSpec)
-        )
-      }
     }
-    if (style)
-      for (const h of styleHints(text, tokens, { ...style, isWord: isDictWord, skip: named }))
-        decos.push(
-          Decoration.inline(start + h.from, start + h.to, h.kind === 'troppiAvverbi' ? {} : { class: 'st-' + h.kind }, {
-            kind: 'style',
-            style: h.kind,
-            why: h.why,
-            fix: h.fix
-          } satisfies ProofSpec)
-        )
-    if (tics?.size)
-      for (const m of tics.match(text, tokens)) {
-        if (named.some(([a, b]) => m.from < b && m.to > a)) continue
-        decos.push(
-          Decoration.inline(start + m.from, start + m.to, { class: 'tc-' + m.tic.kind, title: m.tic.why }, {
-            kind: 'tic',
-            tic: m.tic.kind,
-            id: m.tic.id,
-            label: m.tic.label,
-            why: m.tic.why
-          } satisfies ProofSpec)
-        )
+  if (c.spell) {
+    const hints = grammarHints(text, tokens, { accents: c.accents, sentences: c.sentences, doubts: c.doubts, isWord: isDictWord })
+    for (const t of tokens) {
+      if (named.some(([a, b]) => t.from >= a && t.to <= b)) continue
+      // già sottolineata in blu con la correzione (perchè → perché)
+      if (hints.some((h) => h.fix !== null && !h.soft && t.from >= h.from && t.to <= h.to)) continue
+      if (isKnown(t.text) === false) out.push({ from: t.from, to: t.to, attrs: { class: 'sp-err' }, spec: { kind: 'spell', word: t.text }, live: true })
+    }
+    for (const h of hints)
+      out.push({
+        from: h.from,
+        to: h.to,
+        attrs: { class: h.soft ? 'sp-maybe' : 'sp-gram', title: h.why },
+        spec: { kind: 'gram', fix: h.fix, why: h.why, soft: h.soft },
+        live: true
+      })
+  }
+  if (c.style)
+    for (const h of styleHints(text, tokens, { ...c.style, isWord: isDictWord, skip: named }))
+      out.push({
+        from: h.from,
+        to: h.to,
+        attrs: h.kind === 'troppiAvverbi' ? {} : { class: 'st-' + h.kind },
+        spec: { kind: 'style', style: h.kind, why: h.why, fix: h.fix }
+      })
+  if (c.tics)
+    for (const m of c.tics.match(text, tokens)) {
+      if (named.some(([a, b]) => m.from < b && m.to > a)) continue
+      out.push({
+        from: m.from,
+        to: m.to,
+        attrs: { class: 'tc-' + m.tic.kind, title: m.tic.why },
+        spec: { kind: 'tic', tic: m.tic.kind, id: m.tic.id, label: m.tic.label, why: m.tic.why }
+      })
+    }
+  return out
+}
+
+/**
+ * Controlla il testo un paragrafo alla volta. ProseMirror tiene lo stesso oggetto per i paragrafi che non
+ * cambiano: a ogni tasto si ricontrolla solo quello toccato, gli altri si prendono dalla memoria.
+ */
+class Checker {
+  private ctx: Context | null = null
+  private blocks = new WeakMap<PmNode, BlockMark[]>()
+
+  constructor(private o: ProofingOptions) {}
+
+  /** Dimentica i paragrafi già controllati (il dizionario è cambiato). */
+  reset(): void {
+    this.ctx = null
+  }
+
+  /** Le impostazioni sono cambiate dall'ultimo controllo. */
+  changed(): boolean {
+    return !sameContext(contextOf(this.o), this.ctx)
+  }
+
+  build(doc: PmNode, typing: number | null): DecorationSet {
+    const c = contextOf(this.o)
+    if (!sameContext(c, this.ctx)) this.blocks = new WeakMap()
+    this.ctx = c
+    if (!c) return DecorationSet.empty
+    const decos: Decoration[] = []
+    doc.descendants((node, pos) => {
+      if (!node.isTextblock) return true
+      if (node.type.spec.code) return false
+      let marks = this.blocks.get(node)
+      if (!marks) this.blocks.set(node, (marks = checkBlock(node, c)))
+      const start = pos + 1
+      for (const m of marks) {
+        if (m.live && typing !== null && start + m.from <= typing && typing <= start + m.to) continue
+        decos.push(Decoration.inline(start + m.from, start + m.to, m.attrs, m.spec))
       }
-    return false
-  })
-  return DecorationSet.create(doc, decos)
+      return false
+    })
+    return DecorationSet.create(doc, decos)
+  }
 }
 
 export const Proofing = Extension.create<ProofingOptions>({
   name: 'proofing',
 
   addOptions() {
-    return { spell: () => false, world: () => false, colors: () => ({}), onOpen: () => {} }
+    return { spell: () => false, world: () => false, onOpen: () => {} }
   },
 
   addProseMirrorPlugins() {
     const o = this.options
+    const checker = new Checker(o)
     return [
       new Plugin<ProofState>({
         key: proofKey,
         state: {
-          init: (_, state) => ({ decos: build(state.doc, o, null), typing: null }),
+          init: (_, state) => ({ decos: checker.build(state.doc, null), typing: null }),
           apply: (tr, old, _oldState, state) => {
             if (tr.docChanged) {
               const typing = state.selection.empty && tr.getMeta('uiEvent') !== 'paste' ? state.selection.head : null
-              return { decos: build(state.doc, o, typing), typing }
+              return { decos: checker.build(state.doc, typing), typing }
             }
-            if (tr.getMeta(proofKey) === REFRESH) return { decos: build(state.doc, o, old.typing), typing: old.typing }
+            const meta = tr.getMeta(proofKey)
+            if (meta) {
+              if (meta === 'forget') checker.reset()
+              // per esempio è cambiato un colore: le sottolineature restano quelle
+              else if (!checker.changed()) return old
+              return { decos: checker.build(state.doc, old.typing), typing: old.typing }
+            }
             // il cursore ha lasciato la parola che si stava scrivendo: ora si controlla
             if (old.typing !== null && tr.selectionSet && state.selection.head !== old.typing)
-              return { decos: build(state.doc, o, null), typing: null }
+              return { decos: checker.build(state.doc, null), typing: null }
             return old
           }
         },
@@ -208,21 +279,24 @@ export const Proofing = Extension.create<ProofingOptions>({
         },
         view: (view) => {
           let frame = 0
-          const refresh = (): void => {
+          let forget = false
+          const refresh = (all = false): void => {
+            forget ||= all
             if (frame) return
             frame = requestAnimationFrame(() => {
               frame = 0
-              if (!view.isDestroyed) view.dispatch(refreshMeta(view.state))
+              if (!view.isDestroyed) view.dispatch(refreshMeta(view.state, forget))
+              forget = false
             })
           }
-          const offLex = onLexiconChange(refresh)
+          const offLex = onLexiconChange(() => refresh(true))
           // elenco dei tic del libro ricalcolato
-          const offTics = onTicsChange(refresh)
-          // schede del Mondo nuove o rinominate
-          let names = vault.version
+          const offTics = onTicsChange(() => refresh())
+          // schede del Mondo nuove o rinominate: si ricontrolla solo se cambiano i nomi, non a ogni salvataggio
+          let names = worldIndex()
           const offVault = vault.subscribe(() => {
-            if (!o.world() || names === vault.version) return
-            names = vault.version
+            if (worldIndex() === names) return
+            names = worldIndex()
             refresh()
           })
           return {

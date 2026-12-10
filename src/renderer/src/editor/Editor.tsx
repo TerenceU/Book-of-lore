@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { EditorContent, useEditor } from '@tiptap/react'
+import { memo, useEffect, useRef, useState } from 'react'
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -19,7 +19,7 @@ import { autoFixFor } from '@shared/proofing'
 import { parseUserFixes } from '@shared/autocorrect'
 import { PersonalFixPicker } from '../ui/PersonalFixes'
 import { vault } from '../store'
-import { getEditorPrefs, useEditorPrefs } from '../editorPrefs'
+import { getEditorPrefs, onEditorPrefsChange } from '../editorPrefs'
 import { type MenuItem, useDialogs } from '../ui/dialogs'
 import { TYPES, type TypeDef } from '@shared/schema'
 import { dirName } from '@shared/links'
@@ -40,7 +40,6 @@ interface Props {
 
 export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = false, path }: Props): React.JSX.Element {
   const dialogs = useDialogs()
-  const edPrefs = useEditorPrefs()
   const last = useRef(value)
   /** Pannello Dizionario aperto: cosa si cerca e dove sta il testo da sostituire. */
   /** Finestra delle correzioni personali aperta su questa parola. */
@@ -89,7 +88,6 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         tics: () => (cb.current.path && getEditorPrefs().tic ? ticMatcherFor(cb.current.path) : null),
         world: () => worldNames && getEditorPrefs().mondo,
         worldCase: () => getEditorPrefs().nomiEsatti,
-        colors: () => getEditorPrefs().colori,
         onOpen: (path, newTab) => cb.current.onOpenLink(vault.linkTextFor(path), newTab)
       })
     ],
@@ -102,7 +100,8 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
       scrollThreshold: { top: 80, bottom: 120, left: 0, right: 0 },
       scrollMargin: { top: 80, bottom: 120, left: 0, right: 0 }
     },
-    shouldRerenderOnTransaction: true,
+    // a ogni tasto non si ridisegna tutto: la barra segue lo stato del testo con useEditorState
+    shouldRerenderOnTransaction: false,
     onUpdate: ({ editor }) => {
       // un [[collegamento]] rimasto testo semplice non va salvato con i caratteri di escape
       const md = editor
@@ -139,10 +138,13 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     }
   }, [editor, path])
 
-  // opzioni cambiate (sottolineature, nomi del Mondo, colori): si ricalcola
+  // opzioni cambiate (controlli accesi o spenti, nomi del Mondo): si ricontrolla, senza ridisegnare l'editor
   useEffect(() => {
-    if (editor && !editor.isDestroyed) editor.view.dispatch(refreshMeta(editor.state))
-  }, [editor, edPrefs])
+    if (!editor) return
+    return onEditorPrefsChange(() => {
+      if (!editor.isDestroyed) editor.view.dispatch(refreshMeta(editor.state))
+    })
+  }, [editor])
 
   const onMenu = (e: React.MouseEvent): void => {
     if (!editor) return
@@ -367,8 +369,24 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
 
 type Ed = NonNullable<ReturnType<typeof useEditor>>
 
-function Toolbar({ editor, worldNames, path }: { editor: Ed; worldNames: boolean; path?: string }): React.JSX.Element {
+const Toolbar = memo(function Toolbar({ editor, worldNames, path }: { editor: Ed; worldNames: boolean; path?: string }): React.JSX.Element {
   const dialogs = useDialogs()
+  // si ridisegna solo quando cambia uno di questi (il grassetto sotto il cursore…), non a ogni lettera
+  const on = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e.isActive('bold'),
+      italic: e.isActive('italic'),
+      strike: e.isActive('strike'),
+      h1: e.isActive('heading', { level: 1 }),
+      h2: e.isActive('heading', { level: 2 }),
+      h3: e.isActive('heading', { level: 3 }),
+      bulletList: e.isActive('bulletList'),
+      orderedList: e.isActive('orderedList'),
+      blockquote: e.isActive('blockquote'),
+      lingua: e.isActive('lingua')
+    })
+  })
   /** Un pulsante legato a una scorciatoia: stesso comando, e il tasto si vede tenendo premuto Ctrl. */
   const b = (label: string, id: EditorShortcutId, active: boolean): React.JSX.Element => (
     <button
@@ -386,17 +404,17 @@ function Toolbar({ editor, worldNames, path }: { editor: Ed; worldNames: boolean
   )
   return (
     <div className="toolbar" role="toolbar" aria-label="Formattazione">
-      {b('G', 'bold', editor.isActive('bold'))}
-      {b('C', 'italic', editor.isActive('italic'))}
-      {b('S', 'strike', editor.isActive('strike'))}
+      {b('G', 'bold', on.bold)}
+      {b('C', 'italic', on.italic)}
+      {b('S', 'strike', on.strike)}
       <span className="sep" />
-      {b('T1', 'h1', editor.isActive('heading', { level: 1 }))}
-      {b('T2', 'h2', editor.isActive('heading', { level: 2 }))}
-      {b('T3', 'h3', editor.isActive('heading', { level: 3 }))}
+      {b('T1', 'h1', on.h1)}
+      {b('T2', 'h2', on.h2)}
+      {b('T3', 'h3', on.h3)}
       <span className="sep" />
-      {b('•', 'bulletList', editor.isActive('bulletList'))}
-      {b('1.', 'orderedList', editor.isActive('orderedList'))}
-      {b('❝', 'blockquote', editor.isActive('blockquote'))}
+      {b('•', 'bulletList', on.bulletList)}
+      {b('1.', 'orderedList', on.orderedList)}
+      {b('❝', 'blockquote', on.blockquote)}
       {b('—', 'rule', false)}
       <span className="sep" />
       {b('↶', 'undo', false)}
@@ -405,7 +423,7 @@ function Toolbar({ editor, worldNames, path }: { editor: Ed; worldNames: boolean
       <button
         type="button"
         title={titleWith(BUTTON_SHORTCUTS.langMenu, 'Lingue: traduci la selezione o segnala come scritta in una lingua')}
-        className={editor.isActive('lingua') ? 'on' : ''}
+        className={on.lingua ? 'on' : ''}
         {...buttonAttrs(BUTTON_SHORTCUTS.langMenu)}
         onMouseDown={(e) => {
           e.preventDefault()
@@ -418,7 +436,7 @@ function Toolbar({ editor, worldNames, path }: { editor: Ed; worldNames: boolean
       <CheckMenu editor={editor} worldNames={worldNames} path={path} />
     </div>
   )
-}
+})
 
 /** La cartella di una categoria del Mondo: quella che c'è già (anche col nome vecchio), o quella nuova. */
 function typeFolder(type: TypeDef): string {

@@ -31,7 +31,6 @@ export function radice(w: string): string | null {
   return null
 }
 
-export const IRREGOLARI = VERBI_IRREGOLARI
 export const eVerbo = (k: string): boolean => /(are|ere|ire|arsi|ersi|irsi|rre)$/.test(k) || VERBI_IRREGOLARI[k] !== undefined
 
 export function formeVerbo(inf: string): string[] {

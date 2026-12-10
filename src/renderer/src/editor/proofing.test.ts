@@ -3,12 +3,12 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { Editor } from '@tiptap/core'
+import { type Content, Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { DEFAULT_EDITOR_PREFS, type EditorPrefs } from '@shared/autocorrect'
 import { autoFixFor } from '@shared/proofing'
 import { Autocorrect } from './autocorrect'
-import { Proofing, proofAt } from './proofing'
+import { Proofing, proofAt, refreshMeta } from './proofing'
 import { WikiLink } from './wikiLink'
 import { createSpeller } from '../spell/hunspell'
 import { addToDictionary, isKnown, setSpeller, suggestions } from '../spell/lexicon'
@@ -35,15 +35,15 @@ beforeAll(async () => {
   } as Parameters<typeof vault.load>[0])
 })
 
-function make(world = true): Editor {
+function make(world = true, content: Content = '<p></p>'): Editor {
   editor = new Editor({
     extensions: [
       StarterKit,
       Autocorrect.configure({ prefs: () => prefs, typo: (w) => (isKnown(w) === false ? autoFixFor(w, suggestions(w, 1)[0]) : null) }),
-      Proofing.configure({ spell: () => prefs.ortografia, world: () => world, colors: () => prefs.colori, onOpen: () => {} }),
+      Proofing.configure({ spell: () => prefs.ortografia, world: () => world, onOpen: () => {} }),
       WikiLink.configure({ onOpen: () => {}, exists: () => true })
     ],
-    content: '<p></p>'
+    content
   })
   editor.commands.focus('end')
   return editor
@@ -125,9 +125,29 @@ describe('controllo del testo', () => {
     expect(text(ed)).toBe('Vide Pavonir. ')
     expect(marks(ed)).toEqual(['Pavonir:spell'])
     addToDictionary('Pavonir')
-    ed.view.dispatch(ed.state.tr.setMeta('proofing$', 'refresh'))
+    ed.view.dispatch(refreshMeta(ed.state, true))
     type(ed, 'X')
     expect(marks(ed)).toEqual([])
     expect(saved.dizionario).toEqual({ parole: ['Pavonir'] })
+  })
+
+  it('a ogni tasto ricontrolla solo il paragrafo toccato, con lo stesso risultato di un controllo completo', () => {
+    const ed = make()
+    ed.commands.setContent('<p>Lorna vide un erorre.</p><p>Poi arrivò il pasotto.</p><p>Fine dela storia.</p>')
+    // si scrive nel secondo paragrafo, si va a capo e si cancella una parola nel primo
+    ed.commands.setTextSelection(ed.state.doc.child(0).nodeSize + 6)
+    type(ed, 'nn ')
+    ed.commands.splitBlock()
+    type(ed, 'Sbaglio quì. ')
+    ed.view.dispatch(ed.state.tr.delete(7, 11))
+    // il cursore lascia la parola che si stava scrivendo: ora si controlla anche quella
+    ed.commands.setTextSelection(1)
+    const after = marks(ed)
+    const json = ed.getJSON()
+    ed.destroy()
+    const fresh = make(true, json)
+    fresh.commands.setTextSelection(1)
+    expect(after).toEqual(marks(fresh))
+    expect(after).toEqual(expect.arrayContaining(['Lorna:world', 'erorre:spell', 'dela:spell']))
   })
 })

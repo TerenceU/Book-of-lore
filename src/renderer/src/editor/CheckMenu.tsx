@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { Editor as TiptapEditor } from '@tiptap/core'
+import { useEditorState } from '@tiptap/react'
 import { tokenize } from '@shared/proofing'
 import { gulpeaseLabel, readability } from '@shared/style'
 import type { EditorPrefs } from '@shared/autocorrect'
@@ -61,6 +62,8 @@ export function CheckMenu({ editor, worldNames, path }: { editor: TiptapEditor; 
   const [open, setOpen] = useState(false)
   const [section, setSection] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  // aperto, l'elenco delle segnalazioni segue il testo; chiuso, il menu non si ridisegna a ogni tasto
+  useEditorState({ editor, selector: ({ transactionNumber }) => (open ? transactionNumber : 0) })
 
   useEffect(() => {
     if (!open) return

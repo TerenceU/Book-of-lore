@@ -28,10 +28,6 @@ export async function saveCalendar(cal: Calendar): Promise<void> {
   await window.lore.writeSetting('calendario', current)
 }
 
-export function getCalendar(): Calendar {
-  return current
-}
-
 export function useCalendar(): Calendar {
   return useSyncExternalStore(
     (fn) => {

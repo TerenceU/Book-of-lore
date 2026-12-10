@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMMON_FIXES, cleanEditorPrefs, doubleQuote, fixWord, addUserFix, formatUserFixes, parseUserFixes, shouldCapitalize, userFixList, singleQuote } from './autocorrect'
+import { COMMON_FIXES, cleanEditorPrefs, fixWord, addUserFix, formatUserFixes, parseUserFixes, shouldCapitalize, userFixList, singleQuote } from './autocorrect'
 
 describe('maiuscola a inizio frase', () => {
   it('a inizio paragrafo, anche dopo virgolette o lineetta', () => {
@@ -16,15 +16,6 @@ describe('maiuscola a inizio frase', () => {
 })
 
 describe('virgolette', () => {
-  it('caporali e alte: aperte dopo spazio o a inizio, chiuse dopo una parola', () => {
-    expect(doubleQuote(undefined, 'caporali')).toBe('«')
-    expect(doubleQuote(' ', 'caporali')).toBe('«')
-    expect(doubleQuote('o', 'caporali')).toBe('»')
-    expect(doubleQuote('.', 'caporali')).toBe('»')
-    expect(doubleQuote('(', 'alte')).toBe('“')
-    expect(doubleQuote('a', 'alte')).toBe('”')
-    expect(doubleQuote('a', 'dritte')).toBeNull()
-  })
   it('apostrofo', () => {
     expect(singleQuote('l')).toBe('’')
     expect(singleQuote(' ')).toBe('‘')

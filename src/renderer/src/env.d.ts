@@ -18,6 +18,12 @@ declare module '*?url' {
   export default url
 }
 
+/** Un thread a parte (Web Worker) costruito da Vite. */
+declare module '*?worker' {
+  const WorkerCtor: new () => Worker
+  export default WorkerCtor
+}
+
 /** Il carattere Times standard del PDF per pdfmake. */
 declare module 'pdfmake/build/standard-fonts/Times.js' {
   import type { TFontContainer } from 'pdfmake/interfaces'

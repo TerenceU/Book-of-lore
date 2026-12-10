@@ -2,14 +2,28 @@
 // nel Manoscritto il testo. Le due parti con lo stesso nome sono la stessa cosa vista da due lati.
 
 import { baseName, dirName, safeFileName } from '@shared/links'
-import { Level, MANUSCRIPT_FOLDER, MsNode, NamedEntry, buildManuscript, findCounterpart, scenesInOrder } from '@shared/manuscript'
+import { Level, MANUSCRIPT_FOLDER, MsNode, NamedEntry, buildManuscript, countText, findCounterpart, inManuscript, scenesInOrder } from '@shared/manuscript'
 import { TYPE_BY_ID } from '@shared/schema'
-import { isFolderNote, vault } from './store'
+import { type Note, isFolderNote, vault } from './store'
 
 const LIBRI = TYPE_BY_ID.get('capitoli')!
 
+/** Parole di ogni scena: una scheda cambiata è un oggetto nuovo, quindi si riconta solo quella. */
+const wordCache = new WeakMap<Note, number>()
+function wordsOf(n: Note): number {
+  let w = wordCache.get(n)
+  if (w === undefined) wordCache.set(n, (w = countText(n.body).words))
+  return w
+}
+
 export function msTree(): MsNode[] {
-  const items = [...vault.notes.values()].map((n) => ({ path: n.path, title: n.title, fm: n.fm, body: n.body }))
+  const items = [...vault.notes.values()].map((n) => ({
+    path: n.path,
+    title: n.title,
+    fm: n.fm,
+    body: n.body,
+    words: inManuscript(n.path) ? wordsOf(n) : undefined
+  }))
   return buildManuscript(items, vault.folders)
 }
 

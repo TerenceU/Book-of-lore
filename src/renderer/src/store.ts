@@ -15,7 +15,7 @@ import {
   safeFileName,
   stripMd
 } from '@shared/links'
-import { TypeDef, TYPES, typeOf } from '@shared/schema'
+import { TypeDef, typeOf } from '@shared/schema'
 import { Segment, fold, markdownToText, snippet } from '@shared/search'
 
 export interface Note {
@@ -379,4 +379,3 @@ export function useVault(): number {
   return useSyncExternalStore(vault.subscribe, () => vault.version)
 }
 
-export const TYPE_FOLDERS = TYPES.map((t) => t.folder)

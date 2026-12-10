@@ -108,6 +108,8 @@ export interface MsItem {
   title: string
   fm: Record<string, unknown>
   body: string
+  /** Parole del testo, se già contate (si evita di ricontare tutto il libro a ogni salvataggio). */
+  words?: number
 }
 
 export interface MsNode {
@@ -185,7 +187,7 @@ export function buildManuscript(items: MsItem[], folders: Iterable<string>): MsN
       name: it.title,
       depth: parent ? parent.depth + 1 : 0,
       children: [],
-      words: countText(it.body).words,
+      words: it.words ?? countText(it.body).words,
       counts: { ...zero(), [status]: 1 },
       status,
       order: orderOf(it.fm)

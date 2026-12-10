@@ -80,18 +80,22 @@ export function ignoreWord(word: string): void {
 
 // ---- nomi del Mondo ----
 
-let world: { version: number; index: WorldIndex } | null = null
+let world: { version: number; key: string; index: WorldIndex } | null = null
 
+/**
+ * I nomi del Mondo. Resta lo stesso oggetto finché nomi, percorsi e tipi non cambiano:
+ * salvare il testo di una scena non lo rifà (e l'editor non deve ricontrollare tutto).
+ */
 export function worldIndex(): WorldIndex {
-  if (world?.version !== vault.version) {
-    const entries: WorldEntry[] = []
-    for (const n of vault.notes.values()) {
-      if (!n.type || n.type.id === 'capitoli' || inManuscript(n.path)) continue
-      const names = [n.title, ...(Array.isArray(n.fm.aliases) ? n.fm.aliases : [])]
-      for (const name of names) if (typeof name === 'string' && name.trim()) entries.push({ name: name.replace(/[[\]]/g, ''), path: n.path, typeId: n.type.id })
-    }
-    world = { version: vault.version, index: new WorldIndex(entries) }
+  if (world?.version === vault.version) return world.index
+  const entries: WorldEntry[] = []
+  for (const n of vault.notes.values()) {
+    if (!n.type || n.type.id === 'capitoli' || inManuscript(n.path)) continue
+    const names = [n.title, ...(Array.isArray(n.fm.aliases) ? n.fm.aliases : [])]
+    for (const name of names) if (typeof name === 'string' && name.trim()) entries.push({ name: name.replace(/[[\]]/g, ''), path: n.path, typeId: n.type.id })
   }
+  const key = entries.map((e) => `${e.name}\u0001${e.path}\u0001${e.typeId}`).join('\u0002')
+  world = { version: vault.version, key, index: world?.key === key ? world.index : new WorldIndex(entries) }
   return world.index
 }
 

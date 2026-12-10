@@ -1,7 +1,7 @@
 // Pagina di scrittura di una scena: colonna centrale, carattere a scelta, zoom, schermo intero,
 // barra in basso con parole, stato, timer, obiettivo del giorno e fuocherello.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Frontmatter, serializeNote } from '@shared/note'
 import { STATUSES, bookOf, countText, dayKey, sceneStatus, scenesInOrder } from '@shared/manuscript'
 import { Note, vault } from '../store'
@@ -24,6 +24,13 @@ interface Props {
 const SAVE_DELAY = 700
 const fmt = (n: number): string => n.toLocaleString('it-IT')
 const FULL = 'scrittura-piena'
+
+let lastCount: { md: string; counts: { words: number; chars: number } } | null = null
+/** Parole e caratteri del testo: a ogni tasto servono due volte (parole del giorno e barra in basso). */
+function count(md: string): { words: number; chars: number } {
+  if (lastCount?.md !== md) lastCount = { md, counts: countText(md) }
+  return lastCount.counts
+}
 
 export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props): React.JSX.Element {
   const dialogs = useDialogs()
@@ -128,7 +135,7 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
   const onText = (md: string): void => {
     setBody(md)
     schedule(fm, md)
-    const words = countText(md).words
+    const words = count(md).words
     countWords(words - counted.current, bookOf(pathRef.current))
     counted.current = words
   }
@@ -167,13 +174,15 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
     await flush()
   }
 
-  const scenes = scenesInOrder(manuscriptTree())
+  // l'ordine delle scene cambia solo quando cambiano i file, non a ogni tasto
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const scenes = useMemo(() => scenesInOrder(manuscriptTree()), [vault.version])
   const idx = scenes.findIndex((s) => s.path === note.path)
   const prev = idx > 0 ? scenes[idx - 1] : undefined
   const next = idx >= 0 && idx < scenes.length - 1 ? scenes[idx + 1] : undefined
   const crumbs = note.path.split('/').slice(1, -1)
   const status = sceneStatus(fm.stato)
-  const { words, chars } = countText(body)
+  const { words, chars } = count(body)
 
   return (
     <article className={'writing font-' + stats.carattere}>

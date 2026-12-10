@@ -2772,20 +2772,10 @@ body.scrittura-piena .panes.split .pane {
 .pref-check input {
   margin: 0.3rem 0 0;
 }
-.pref-check small,
-.pref-personal small {
+.pref-check small {
   display: block;
   font-size: 0.85rem;
   color: var(--ink-soft);
-}
-.pref-personal {
-  margin-left: 1.4rem;
-}
-.pref-personal textarea {
-  font: inherit;
-  width: 100%;
-  resize: vertical;
-  margin-top: 0.3rem;
 }
 .pref-text {
   margin: 0;
@@ -2849,6 +2839,7 @@ body.scrittura-piena .panes.split .pane {
 /* ---- controllo del testo ---- */
 /* colori e sottolineature delle segnalazioni (errori, consigli di stile): li scrive editorPrefs.ts da shared/marks.ts, come scelto in Opzioni › Correzioni */
 .ProseMirror .lore-name {
+  --wc: currentColor;
   color: var(--wc);
   background: color-mix(in srgb, var(--wc) 9%, transparent);
   border-radius: 2px;

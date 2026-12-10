@@ -1,7 +1,7 @@
 // Come funziona una lingua: grammatica del traduttore e, per le lingue automatiche, le regole della fusione
 // e le lingue vere di partenza con la loro trascrizione.
 import { useEffect, useState } from 'react'
-import type { Grammatica, Lingua } from '@shared/lingue/lingua'
+import type { Grammatica } from '@shared/lingue/lingua'
 import type { Fusione, GruppoCampi } from '@shared/lingue/fusione'
 import { CAMPI_WN } from '@shared/lingue/generatore'
 import { ScegliVoci, Sorgenti } from './LinguaSorgenti'

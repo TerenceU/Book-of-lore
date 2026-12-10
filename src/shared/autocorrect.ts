@@ -181,17 +181,9 @@ export function shouldCapitalize(before: string): boolean {
 // ---------------------------------------------------------------------------
 // Virgolette e apostrofo
 
-const QUOTES: Record<Exclude<QuoteStyle, 'dritte'>, [string, string]> = { caporali: ['«', '»'], alte: ['“', '”'] }
 
 /** Prima del carattere appena scritto c'è uno spazio, l'inizio del paragrafo o una parentesi aperta: si apre. */
 const opens = (prev: string | undefined): boolean => !prev || /[\s([{«“‘—–\-/\uFFFC]/.test(prev)
-
-/** La virgoletta doppia da mettere al posto di ", o null se restano dritte. */
-export function doubleQuote(prev: string | undefined, style: QuoteStyle): string | null {
-  if (style === 'dritte') return null
-  const [o, c] = QUOTES[style]
-  return opens(prev) ? o : c
-}
 
 /** L'apostrofo tipografico (’), o ‘ se apre una citazione singola. */
 export function singleQuote(prev: string | undefined): string {
