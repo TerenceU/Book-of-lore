@@ -8,6 +8,8 @@ import { VersionTag } from './Settings'
 import { MANUSCRIPT_FOLDER, inManuscript } from '@shared/manuscript'
 import { MANUSCRIPT_TAB, ManuscriptTree } from './ManuscriptView'
 import { firstSceneOf, generateInManuscript, inLibri, libriRoot, manuscriptFor } from '../libri'
+import { SideCard } from './SideCard'
+import { HOVER_DEVICE } from './PreviewCard'
 import { focusSideTabs, sideTabsKeys } from './arrowNav'
 
 interface Props {
@@ -224,9 +226,10 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
   }
 
   const listRef = useRef<HTMLUListElement>(null)
+  const navRef = useRef<HTMLElement>(null)
 
   return (
-    <nav className="sidebar" aria-label="Elenco">
+    <nav className="sidebar" aria-label="Elenco" ref={navRef}>
       <div className="side-tabs" role="tablist" aria-label="Che cosa mostrare" onKeyDown={sideTabsKeys}>
         <button type="button" role="tab" aria-selected={side === 'mondo'} className={side === 'mondo' ? 'on' : ''} onClick={() => choose('mondo')}>
           🗺 Mondo
@@ -284,6 +287,7 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
         </>
       )}
       <VersionTag />
+      {HOVER_DEVICE && <SideCard container={navRef} onOpen={onOpen} />}
     </nav>
   )
 }
@@ -336,6 +340,7 @@ function Row({
         style={style}
         tabIndex={node.key === focusKey ? 0 : -1}
         data-key={node.key}
+        data-note={notePath}
         data-folder={isFolder ? '1' : undefined}
         onClick={activate}
         onMouseDown={(e) => e.button === 1 && e.preventDefault()}

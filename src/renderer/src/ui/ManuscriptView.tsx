@@ -542,6 +542,7 @@ export function ManuscriptTree({
               type="button"
               className={'mst-row scene' + (activePath === n.path ? ' active' : '') + dropClass(n)}
               style={pad}
+              data-note={n.path}
               {...dragProps(n)}
               onContextMenu={(e) => act.menu(e, n, tree)}
               onClick={(e) => onOpen(n.path, e.ctrlKey || e.metaKey)}

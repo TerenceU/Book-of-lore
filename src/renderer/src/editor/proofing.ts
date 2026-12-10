@@ -8,7 +8,6 @@ import { Decoration, type DecorationAttrs, DecorationSet } from '@tiptap/pm/view
 import type { Node as PmNode } from '@tiptap/pm/model'
 import { type WorldIndex, grammarHints, tokenize } from '@shared/proofing'
 import { type StyleKind, type StyleOptions, styleHints } from '@shared/style'
-import { TYPE_BY_ID } from '@shared/schema'
 import type { TicKind, TicMatcher } from '@shared/tics'
 import { onTicsChange } from '../ticsStore'
 import { isDictWord, isKnown, onLexiconChange, worldIndex } from '../spell/lexicon'
@@ -141,18 +140,10 @@ function checkBlock(node: PmNode, c: Context): BlockMark[] {
   const named: [number, number][] = []
   if (c.idx)
     for (const m of c.idx.find(text, tokens, isDictWord, c.worldCase)) {
-      const t = TYPE_BY_ID.get(m.entry.typeId)
       named.push([m.from, m.to])
-      out.push({
-        from: m.from,
-        to: m.to,
-        // il colore viene dalla classe wc-<tipo> (editorPrefs.ts): cambiarlo non ricalcola il testo
-        attrs: {
-          class: `lore-name wc-${m.entry.typeId}`,
-          title: `${t ? `${t.icon} ${t.singular}: ` : ''}${vault.notes.get(m.entry.path)?.title ?? m.entry.name} — Ctrl+clic per aprire`
-        },
-        spec: { kind: 'world', path: m.entry.path }
-      })
+      // il colore viene dalla classe wc-<tipo> (editorPrefs.ts): cambiarlo non ricalcola il testo.
+      // Niente title: passando col mouse compare la scheda (HoverCard.tsx)
+      out.push({ from: m.from, to: m.to, attrs: { class: `lore-name wc-${m.entry.typeId}` }, spec: { kind: 'world', path: m.entry.path } })
     }
   if (c.spell) {
     const hints = grammarHints(text, tokens, { accents: c.accents, sentences: c.sentences, doubts: c.doubts, isWord: isDictWord })
@@ -166,7 +157,7 @@ function checkBlock(node: PmNode, c: Context): BlockMark[] {
       out.push({
         from: h.from,
         to: h.to,
-        attrs: { class: h.soft ? 'sp-maybe' : 'sp-gram', title: h.why },
+        attrs: { class: h.soft ? 'sp-maybe' : 'sp-gram' },
         spec: { kind: 'gram', fix: h.fix, why: h.why, soft: h.soft },
         live: true
       })
@@ -185,7 +176,7 @@ function checkBlock(node: PmNode, c: Context): BlockMark[] {
       out.push({
         from: m.from,
         to: m.to,
-        attrs: { class: 'tc-' + m.tic.kind, title: m.tic.why },
+        attrs: { class: 'tc-' + m.tic.kind },
         spec: { kind: 'tic', tic: m.tic.kind, id: m.tic.id, label: m.tic.label, why: m.tic.why }
       })
     }

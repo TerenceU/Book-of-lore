@@ -21,7 +21,7 @@ const listeners = new Set<() => void>()
 const typeColorsCss = (colors: Record<string, string>): string =>
   Object.entries(colors)
     .filter(([id]) => /^[a-z0-9-]+$/.test(id))
-    .map(([id, c]) => `.ProseMirror .lore-name.wc-${id} { --wc: ${c}; }`)
+    .map(([id, c]) => `.ProseMirror .lore-name.wc-${id}, .hover-card .wc-${id} { --wc: ${c}; }`)
     .join('\n')
 
 /** Colori e sottolineature delle segnalazioni (Opzioni › Correzioni) e colori dei nomi del Mondo. */

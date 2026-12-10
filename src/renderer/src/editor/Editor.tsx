@@ -14,6 +14,9 @@ import { Proofing, blockText, proofAt, refreshMeta } from './proofing'
 import { DictionaryPanel, type DictionaryTarget } from '../ui/DictionaryPanel'
 import { matchCase } from '@shared/thesaurus'
 import { CheckMenu } from './CheckMenu'
+import { fixLabel, linkName } from './wordActions'
+import { HoverCard } from './HoverCard'
+import { HOVER_DEVICE } from '../ui/PreviewCard'
 import { addToDictionary, ignoreWord, isKnown, suggestions } from '../spell/lexicon'
 import { autoFixFor } from '@shared/proofing'
 import { parseUserFixes } from '@shared/autocorrect'
@@ -160,7 +163,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     if (window.lore.platform === 'android' && !selected && marks.every((m) => sentenceLevel(m.spec))) return
     e.preventDefault()
     const items: MenuItem[] = []
-    const apos = (t: string): string => (getEditorPrefs().apostrofo ? t.replace(/'/g, '’') : t)
+    const apos = aposText
     const put = (a: number, b: number, t: string) => () => editor.chain().focus().insertContentAt({ from: a, to: b }, t).run()
 
     for (const m of marks) {
@@ -169,7 +172,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         const fix = sp.fix
         if (fix !== null)
           items.push({
-            label: fix.trim() ? `✓ ${apos(fix)}` : fix ? '✓ Uno spazio solo' : '✓ Togli la ripetizione',
+            label: fixLabel(apos(fix)),
             action: put(m.from, m.to, apos(fix))
           })
         for (const line of sp.why.split('\n')) items.push({ label: line, disabled: true })
@@ -190,19 +193,10 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         const note = vault.notes.get(sp.path)
         if (!note) continue
         const target = vault.linkTextFor(sp.path)
-        const text = editor.state.doc.textBetween(m.from, m.to)
         items.push({ label: `${note.type?.icon ?? '📄'} Apri «${note.title}»`, action: () => cb.current.onOpenLink(target, false) })
         items.push({
           label: 'Trasforma in collegamento',
-          action: () =>
-            editor
-              .chain()
-              .focus()
-              .insertContentAt(
-                { from: m.from, to: m.to },
-                { type: 'wikiLink', attrs: { target, alias: target === text ? null : text, heading: null } }
-              )
-              .run()
+          action: () => linkName(editor, m.from, m.to, target)
         })
       }
       items.push({ label: '', separator: true })
@@ -335,6 +329,15 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     <div className="editor-wrap" onContextMenu={onMenu}>
       {editor && <Toolbar editor={editor} worldNames={worldNames} path={path} />}
       <EditorContent editor={editor} className="editor" />
+      {editor && HOVER_DEVICE && (
+        <HoverCard
+          editor={editor}
+          path={path}
+          onOpenLink={(t, n) => cb.current.onOpenLink(t, n)}
+          suggest={(w) => [...new Set([...ownFixes(w), ...suggestions(w, 4)])].slice(0, 3).map(aposText)}
+          apos={aposText}
+        />
+      )}
       {fixFor !== null && (
         <PersonalFixPicker
           wrong={fixFor.word}
@@ -365,6 +368,11 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
       )}
     </div>
   )
+}
+
+/** L'apostrofo tipografico (’) se è scelto nelle preferenze. */
+function aposText(t: string): string {
+  return getEditorPrefs().apostrofo ? t.replace(/'/g, '’') : t
 }
 
 type Ed = NonNullable<ReturnType<typeof useEditor>>

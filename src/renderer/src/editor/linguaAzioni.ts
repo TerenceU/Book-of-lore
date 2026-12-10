@@ -1,6 +1,7 @@
 // Le lingue inventate nell'editor: tradurre il testo selezionato, segnarlo come scritto in una lingua,
 // ritradurlo o rimettere l'italiano. Servono al pulsante 🗣 della barra e al menu del tasto destro.
 import { getMarkRange, type Editor } from '@tiptap/core'
+import type { EditorState } from '@tiptap/pm/state'
 import type { MenuItem } from '../ui/dialogs'
 import { lingueDelMondo, traduciNellaLingua, type LinguaDelMondo } from '../lingue/strumenti'
 import type { LinguaAttrs } from './linguaMark'
@@ -31,17 +32,40 @@ function pezziSelezionati(editor: Editor): Pezzo[] {
   return out
 }
 
-/** Il pezzo di testo in lingua sotto il cursore, se c'è. */
-function segnoQui(editor: Editor): (Pezzo & LinguaAttrs) | null {
-  const type = editor.schema.marks.lingua
+export type SegnoLingua = Pezzo & LinguaAttrs
+
+/** Il pezzo di testo in lingua in una posizione, se c'è. */
+export function segnoA(state: EditorState, pos: number): SegnoLingua | null {
+  const type = state.schema.marks.lingua
   if (!type) return null
-  const { $from } = editor.state.selection
-  const mark = $from.marks().find((m) => m.type === type) ?? $from.nodeAfter?.marks.find((m) => m.type === type)
+  const $p = state.doc.resolve(pos)
+  const mark = $p.marks().find((m) => m.type === type) ?? $p.nodeAfter?.marks.find((m) => m.type === type)
   if (!mark) return null
-  const r = getMarkRange($from, type, mark.attrs) ?? getMarkRange(editor.state.doc.resolve($from.pos + 1), type, mark.attrs)
+  const r = getMarkRange($p, type, mark.attrs) ?? getMarkRange(state.doc.resolve(Math.min(pos + 1, state.doc.content.size)), type, mark.attrs)
   if (!r) return null
   const a = mark.attrs as LinguaAttrs
-  return { ...r, testo: editor.state.doc.textBetween(r.from, r.to, ' '), lingua: a.lingua, it: a.it }
+  return { ...r, testo: state.doc.textBetween(r.from, r.to, ' '), lingua: a.lingua, it: a.it }
+}
+
+/** Ritradurre, rimettere l'italiano o togliere il segno di un pezzo in lingua. */
+export function azioniSegno(editor: Editor, qui: SegnoLingua, toast: (m: string) => void): MenuItem[] {
+  const items: MenuItem[] = []
+  const l = lingueDelMondo().find((x) => x.nome.toLowerCase() === qui.lingua.toLowerCase())
+  if (qui.it && l)
+    items.push({
+      label: 'Ritraduci dall’italiano',
+      action: () => void traduciPezzi(editor, l, [{ from: qui.from, to: qui.to, testo: qui.it! }], toast)
+    })
+  if (qui.it)
+    items.push({
+      label: 'Rimetti l’italiano',
+      action: () => editor.chain().focus().insertContentAt({ from: qui.from, to: qui.to }, qui.it!).run()
+    })
+  items.push({
+    label: 'Togli il segno di lingua',
+    action: () => editor.chain().focus().setTextSelection({ from: qui.from, to: qui.to }).unsetMark('lingua').run()
+  })
+  return items
 }
 
 const conSegno = (testo: string, attrs: LinguaAttrs) => ({ type: 'text', text: testo, marks: [{ type: 'lingua', attrs }] })
@@ -82,24 +106,10 @@ export function vociLingue(editor: Editor, toast: (m: string) => void): MenuItem
   const items: MenuItem[] = []
   const lingue = lingueDelMondo()
   const sel = !editor.state.selection.empty
-  const qui = segnoQui(editor)
+  const qui = segnoA(editor.state, editor.state.selection.from)
   if (qui) {
     items.push({ label: `🗣 ${qui.lingua}${qui.it ? `: «${qui.it}»` : ''}`, disabled: true })
-    const l = lingue.find((x) => x.nome.toLowerCase() === qui.lingua.toLowerCase())
-    if (qui.it && l)
-      items.push({
-        label: 'Ritraduci dall’italiano',
-        action: () => void traduciPezzi(editor, l, [{ from: qui.from, to: qui.to, testo: qui.it! }], toast)
-      })
-    if (qui.it)
-      items.push({
-        label: 'Rimetti l’italiano',
-        action: () => editor.chain().focus().insertContentAt({ from: qui.from, to: qui.to }, qui.it!).run()
-      })
-    items.push({
-      label: 'Togli il segno di lingua',
-      action: () => editor.chain().focus().setTextSelection({ from: qui.from, to: qui.to }).unsetMark('lingua').run()
-    })
+    items.push(...azioniSegno(editor, qui, toast))
   }
   if (sel) {
     if (!lingue.length) items.push({ label: 'Nessuna lingua: creane una in Mondo › Lingue', disabled: true })

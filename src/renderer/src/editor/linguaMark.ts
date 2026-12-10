@@ -49,7 +49,6 @@ export const LinguaMark = Mark.create({
         'data-lingua': a.lingua,
         'data-it': a.it ?? '',
         class: 'lingua-testo',
-        title: a.it ? `${a.lingua}: ${a.it}` : a.lingua,
         // ogni lingua ha il suo colore
         style: `--lingua-hue: ${tinta(a.lingua)}`
       }),

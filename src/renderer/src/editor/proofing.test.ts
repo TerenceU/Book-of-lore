@@ -10,6 +10,8 @@ import { autoFixFor } from '@shared/proofing'
 import { Autocorrect } from './autocorrect'
 import { Proofing, proofAt, refreshMeta } from './proofing'
 import { WikiLink } from './wikiLink'
+import { LinguaMark } from './linguaMark'
+import { hoverTargets } from './hoverTargets'
 import { createSpeller } from '../spell/hunspell'
 import { addToDictionary, isKnown, setSpeller, suggestions } from '../spell/lexicon'
 import { vault } from '../store'
@@ -41,7 +43,8 @@ function make(world = true, content: Content = '<p></p>'): Editor {
       StarterKit,
       Autocorrect.configure({ prefs: () => prefs, typo: (w) => (isKnown(w) === false ? autoFixFor(w, suggestions(w, 1)[0]) : null) }),
       Proofing.configure({ spell: () => prefs.ortografia, world: () => world, onOpen: () => {} }),
-      WikiLink.configure({ onOpen: () => {}, exists: () => true })
+      WikiLink.configure({ onOpen: () => {}, exists: () => true }),
+      LinguaMark
     ],
     content
   })
@@ -149,5 +152,40 @@ describe('controllo del testo', () => {
     fresh.commands.setTextSelection(1)
     expect(after).toEqual(marks(fresh))
     expect(after).toEqual(expect.arrayContaining(['Lorna:world', 'erorre:spell', 'dela:spell']))
+  })
+
+  it('passando col mouse: nome del Mondo, parola sbagliata, collegamento e lingua, solo se il mouse è proprio lì', () => {
+    const ed = make()
+    ed.commands.setContent({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Lorna vide un erorre e ' },
+            { type: 'wikiLink', attrs: { target: 'Harrowgate', alias: null, heading: null } },
+            { type: 'text', text: ' disse ' },
+            { type: 'text', text: 'tuleth', marks: [{ type: 'lingua', attrs: { lingua: 'Elfico', it: 'vieni' } }] }
+          ]
+        }
+      ]
+    })
+    ed.commands.setTextSelection(1)
+    const at = (word: string): number => ed.state.doc.textContent.indexOf(word) + 2
+    const resolve = { linkText: (p: string) => p.replace(/^.*\//, '').replace(/\.md$/, ''), pathOf: (t: string) => (t === 'Harrowgate' ? 'Luoghi/Harrowgate.md' : undefined) }
+    const kinds = (pos: number, classes: string[], link: number | null = null): string[] =>
+      hoverTargets(ed.state, pos, new Set(classes), link, resolve).map((t) =>
+        t.kind === 'note' ? `note:${t.target}:${t.link}` : t.kind === 'lingua' ? `lingua:${t.segno.lingua}:${t.segno.it}` : `proof:${t.spec.kind}`
+      )
+    expect(kinds(at('Lorna'), ['lore-name', 'wc-personaggi'])).toEqual(['note:Lorna:false'])
+    expect(kinds(at('erorre'), ['sp-err'])).toEqual(['proof:spell'])
+    // il mouse sulla parola accanto: nessuna scheda
+    expect(kinds(at('erorre'), [])).toEqual([])
+    let linkPos = -1
+    ed.state.doc.descendants((n, p) => {
+      if (n.type.name === 'wikiLink') linkPos = p
+    })
+    expect(kinds(linkPos, ['wikilink'], linkPos)).toEqual(['note:Harrowgate:true'])
+    expect(kinds(ed.state.doc.content.size - 3, ['lingua-testo'])).toEqual(['lingua:Elfico:vieni'])
   })
 })

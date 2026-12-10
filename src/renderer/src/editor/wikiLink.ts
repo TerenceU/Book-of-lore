@@ -69,7 +69,6 @@ export const WikiLink = Node.create<WikiLinkOptions>({
       const dom = document.createElement('span')
       dom.className = 'wikilink' + (this.options.exists(a.target) ? '' : ' missing')
       dom.textContent = a.alias || a.target
-      dom.title = this.options.exists(a.target) ? a.target : `${a.target} (scheda inesistente)`
       dom.dataset.wikilink = ''
       dom.addEventListener('mousedown', (e) => {
         if (e.button === 1) e.preventDefault()
