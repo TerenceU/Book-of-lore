@@ -5,6 +5,7 @@ import { Note, vault } from '../store'
 import { Editor } from '../editor/Editor'
 import { Fields } from './Fields'
 import { useDialogs } from './dialogs'
+import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../shortcuts'
 
 interface Props {
   note: Note
@@ -93,7 +94,7 @@ export function NoteView({ note, onOpenLink, onOpenPath, onRenamed }: Props): Re
           <span className="note-icon" aria-hidden>
             {type?.icon ?? '📄'}
           </span>
-          <button type="button" className="title-button" title="Rinomina" onClick={rename}>
+          <button type="button" className="title-button" title={titleWith(BS.rename)} {...buttonAttrs(BS.rename)} onClick={rename}>
             {note.title}
           </button>
         </h1>

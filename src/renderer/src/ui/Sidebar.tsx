@@ -8,6 +8,7 @@ import { VersionTag } from './Settings'
 import { MANUSCRIPT_FOLDER, inManuscript } from '@shared/manuscript'
 import { MANUSCRIPT_TAB, ManuscriptTree } from './ManuscriptView'
 import { firstSceneOf, generateInManuscript, inLibri, libriRoot, manuscriptFor } from '../libri'
+import { focusSideTabs, sideTabsKeys } from './arrowNav'
 
 interface Props {
   activePath: string | null
@@ -226,7 +227,7 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
 
   return (
     <nav className="sidebar" aria-label="Elenco">
-      <div className="side-tabs" role="tablist" aria-label="Che cosa mostrare">
+      <div className="side-tabs" role="tablist" aria-label="Che cosa mostrare" onKeyDown={sideTabsKeys}>
         <button type="button" role="tab" aria-selected={side === 'mondo'} className={side === 'mondo' ? 'on' : ''} onClick={() => choose('mondo')}>
           🗺 Mondo
         </button>
@@ -255,6 +256,9 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
             if (e.key === 'ArrowDown') {
               e.preventDefault()
               listRef.current?.querySelector<HTMLElement>('.tree-row')?.focus()
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault()
+              focusSideTabs()
             } else if (e.key === 'Escape') setQuery('')
           }}
         />
@@ -334,6 +338,7 @@ function Row({
         data-key={node.key}
         data-folder={isFolder ? '1' : undefined}
         onClick={activate}
+        onMouseDown={(e) => e.button === 1 && e.preventDefault()}
         onAuxClick={(e) => e.button === 1 && notePath && onOpen(notePath, true)}
         draggable={!typeRoot}
         onDragStart={(e) => {
@@ -443,8 +448,15 @@ function treeKeys(e: React.KeyboardEvent, list: HTMLElement): void {
   if (i < 0) return
   let next: HTMLElement | undefined
   if (e.key === 'ArrowDown') next = rows[i + 1]
-  else if (e.key === 'ArrowUp') next = rows[i - 1]
-  else if (e.key === 'Home') next = rows[0]
+  else if (e.key === 'ArrowUp') {
+    // dalla prima riga si torna alle linguette Mondo/Manoscritto
+    if (i === 0) {
+      e.preventDefault()
+      focusSideTabs()
+      return
+    }
+    next = rows[i - 1]
+  } else if (e.key === 'Home') next = rows[0]
   else if (e.key === 'End') next = rows[rows.length - 1]
   else if (e.key === 'ArrowLeft') next = rows[i].closest('ul[role=group]')?.parentElement?.querySelector<HTMLElement>('.tree-row') ?? undefined
   else if (e.key === 'ArrowRight' && rows[i].dataset.folder) next = rows[i + 1]

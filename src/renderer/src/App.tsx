@@ -18,6 +18,9 @@ import { libriRoot } from './libri'
 import { openMenuAtFocus } from './keyMenu'
 import { TicReportPanel } from './ui/TicReportPanel'
 import { closeTab, cycleTab, EMPTY_TABS, normalizeTabs, openBeside, openTab, remapTabs, showIn, toggleSplit, type Pane, type Tabs } from './tabs'
+import { KeyHints } from './ui/KeyHints'
+import { focusSideTabs } from './ui/arrowNav'
+import { APP_SHORTCUTS, BUTTON_SHORTCUTS as BS, SEARCH_ALT, type Combo, buttonAttrs, keyAttrs, matches, titleWith } from './shortcuts'
 
 /** Schede che non sono file (es. la linea del tempo). */
 const isVirtual = (p: string): boolean => p.startsWith("::")
@@ -270,30 +273,30 @@ function Workspace(): React.JSX.Element {
       }
       if (!e.ctrlKey && !e.metaKey) return
       // Ctrl+. : il menu del tasto destro, da tastiera
-      if (e.key === '.' || e.code === 'Period') {
+      if (matches(e, APP_SHORTCUTS.menu.combo)) {
         if (openMenuAtFocus()) e.preventDefault()
         return
       }
       if (!e.ctrlKey) return
-      if (e.code === 'Space' || (e.shiftKey && (e.key === 'f' || e.key === 'F'))) setSearchOpen((o) => !o)
-      else if (e.key === 'l' || e.key === 'L') openPath(TIMELINE_TAB, true)
-      else if (e.key === 'm' || e.key === 'M') openPath(MANUSCRIPT_TAB, true)
-      else if (e.key === 'w' || e.key === 'W') {
+      // stessa regola dei pulsanti (matches in shortcuts.ts): vale con ogni tastiera
+      const is = (s: { combo: Combo }): boolean => matches(e, s.combo)
+      if (is(APP_SHORTCUTS.search) || is(SEARCH_ALT)) setSearchOpen((o) => !o)
+      else if (is(APP_SHORTCUTS.timeline)) openPath(TIMELINE_TAB, true)
+      else if (is(APP_SHORTCUTS.manuscript)) openPath(MANUSCRIPT_TAB, true)
+      else if (is(APP_SHORTCUTS.closeTab)) {
         if (focusedPath) close(focusedPath)
       } else if (e.key === 'Tab') {
         setTabs((t) => cycleTab(t, e.shiftKey ? -1 : 1))
-      } else if (e.key === '\\') {
+      } else if (is(APP_SHORTCUTS.split)) {
         setTabs(toggleSplit)
-      } else if (e.key === 't' || e.key === 'T') {
+      } else if (is(APP_SHORTCUTS.tree)) {
         // Ctrl+T: dall'albero al testo e ritorno
         const inTree = (document.activeElement as HTMLElement | null)?.closest('.sidebar')
         if (inTree) document.querySelector<HTMLElement>('.pane.focused .ProseMirror, .pane .ProseMirror')?.focus()
         else {
+          // si arriva sulle linguette Mondo/Manoscritto; da lì le frecce (vedi arrowNav.ts)
           setSideOpen(true)
-          setTimeout(() => {
-            const row = document.querySelector<HTMLElement>('.tree-row.active') ?? document.querySelector<HTMLElement>('.tree-row')
-            row?.focus()
-          })
+          setTimeout(focusSideTabs)
         }
       } else return
       e.preventDefault()
@@ -306,6 +309,7 @@ function Workspace(): React.JSX.Element {
 
   return (
     <div className={'app' + (sideOpen ? ' side-open' : '')}>
+      {window.lore.platform !== 'android' && <KeyHints />}
       <header className="topbar">
         <div className="topbar-left">
           <button
@@ -313,6 +317,8 @@ function Workspace(): React.JSX.Element {
             className="icon-button"
             aria-label={sideOpen ? 'Nascondi l\'elenco' : 'Mostra l\'elenco'}
             aria-expanded={sideOpen}
+            title={titleWith(BS.toggleList)}
+            {...buttonAttrs(BS.toggleList)}
             onClick={() => setSideOpen(!sideOpen)}
           >
             ☰
@@ -357,6 +363,9 @@ function Workspace(): React.JSX.Element {
                 key={p}
                 className={cls}
                 role="presentation"
+                // tasto centrale: chiude (senza preventDefault, con tante schede partirebbe lo scorrimento automatico)
+                onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+                onAuxClick={(e) => e.button === 1 && close(p)}
                 onContextMenu={(e) => {
                   e.preventDefault()
                   dialogs.menu(e.clientX, e.clientY, [
@@ -380,7 +389,6 @@ function Workspace(): React.JSX.Element {
                   title={where === 'side' && tabs.split ? `${p} — a destra` : p}
                   // Alt+clic: la scheda va nel riquadro di destra
                   onClick={(e) => setTabs((t) => (e.altKey ? openBeside(t, p) : showIn(t, p)))}
-                  onAuxClick={(e) => e.button === 1 && close(p)}
                 >
                   {p === TIMELINE_TAB ? '⏳ Linea del tempo' : p === MANUSCRIPT_TAB ? '📖 Manoscritto' : <>{isScene(p) ? '✒' : n?.type?.icon} {n?.title ?? baseName(p)}</>}
                 </button>
@@ -396,6 +404,7 @@ function Workspace(): React.JSX.Element {
             type="button"
             className={'icon-button split-button' + (tabs.split ? ' on' : '')}
             title={tabs.split ? 'Chiudi la vista affiancata (Ctrl+\\)' : 'Affianca due schede (Ctrl+\\)'}
+            {...keyAttrs(APP_SHORTCUTS.split)}
             aria-label="Vista affiancata"
             aria-pressed={tabs.split}
             onClick={() => setTabs(toggleSplit)}
@@ -406,7 +415,8 @@ function Workspace(): React.JSX.Element {
         <button
           type="button"
           className="icon-button"
-          title="Manoscritto (Ctrl+M)"
+          title={titleWith(APP_SHORTCUTS.manuscript)}
+          {...keyAttrs(APP_SHORTCUTS.manuscript)}
           aria-label="Manoscritto"
           onClick={() => openPath(MANUSCRIPT_TAB, true)}
         >
@@ -415,7 +425,8 @@ function Workspace(): React.JSX.Element {
         <button
           type="button"
           className="icon-button"
-          title="Linea del tempo (Ctrl+L)"
+          title={titleWith(APP_SHORTCUTS.timeline)}
+          {...keyAttrs(APP_SHORTCUTS.timeline)}
           aria-label="Linea del tempo"
           onClick={() => openPath(TIMELINE_TAB, true)}
         >
@@ -424,7 +435,8 @@ function Workspace(): React.JSX.Element {
         <button
           type="button"
           className="icon-button"
-          title="Cerca (Ctrl+Spazio)"
+          title={titleWith(APP_SHORTCUTS.search)}
+          {...keyAttrs(APP_SHORTCUTS.search)}
           aria-label="Cerca"
           onClick={() => setSearchOpen(true)}
         >
@@ -433,7 +445,8 @@ function Workspace(): React.JSX.Element {
         <button
           type="button"
           className="icon-button"
-          title="Chiudi il mondo"
+          title={titleWith(BS.closeWorld)}
+          {...buttonAttrs(BS.closeWorld)}
           aria-label="Chiudi il mondo"
           onClick={() => vault.close()}
         >

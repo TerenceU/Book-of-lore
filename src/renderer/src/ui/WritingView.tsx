@@ -12,6 +12,7 @@ import { countWords, flushWriting, setWritingPrefs, timerControls, timerLeft, up
 import { FireButton } from './WritingDiary'
 import { VersionsDialog } from './VersionsDialog'
 import { afterSave, beginSession } from '../versionsStore'
+import { APP_SHORTCUTS, BUTTON_SHORTCUTS as BS, buttonAttrs, comboText, keyAttrs, titleWith } from '../shortcuts'
 
 interface Props {
   note: Note
@@ -178,23 +179,23 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
     <article className={'writing font-' + stats.carattere}>
       <header className="writing-head">
         <nav className="writing-nav">
-          <button type="button" onClick={() => onOpenPath(MANUSCRIPT_TAB, false)} title="Torna al manoscritto">
+          <button type="button" onClick={() => onOpenPath(MANUSCRIPT_TAB, false)} title={titleWith(APP_SHORTCUTS.manuscript, 'Torna al manoscritto')} {...keyAttrs(APP_SHORTCUTS.manuscript)}>
             📖
           </button>
           <span className="note-crumbs" title={note.path}>
             {crumbs.join(' › ')}
           </span>
           <span className="writing-arrows">
-            <button type="button" disabled={!prev} title={prev ? `Scena precedente: ${prev.name}` : undefined} onClick={() => prev && go(prev.path)}>
+            <button type="button" disabled={!prev} title={prev ? `Scena precedente: ${prev.name} (${comboText(BS.prevScene.combo)})` : undefined} {...buttonAttrs(BS.prevScene)} onClick={() => prev && go(prev.path)}>
               ‹
             </button>
-            <button type="button" disabled={!next} title={next ? `Scena seguente: ${next.name}` : undefined} onClick={() => next && go(next.path)}>
+            <button type="button" disabled={!next} title={next ? `Scena seguente: ${next.name} (${comboText(BS.nextScene.combo)})` : undefined} {...buttonAttrs(BS.nextScene)} onClick={() => next && go(next.path)}>
               ›
             </button>
           </span>
         </nav>
         <h1 className="writing-title">
-          <button type="button" className="title-button" title="Rinomina" onClick={rename}>
+          <button type="button" className="title-button" title={titleWith(BS.rename)} {...buttonAttrs(BS.rename)} onClick={rename}>
             {note.title}
           </button>
         </h1>
@@ -208,6 +209,8 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
         </span>
         <select
           aria-label="Stato della scena"
+          title={titleWith(BS.status)}
+          {...buttonAttrs(BS.status)}
           className={'wb-status ' + status}
           value={status}
           onChange={(e) => {
@@ -225,23 +228,24 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
         <Timer minutes={prefs.timerMinuti} />
         <Goal />
         <span className="wb-tools">
-          <button type="button" title="Testo più piccolo" onClick={() => updateWriting((s) => ({ ...s, zoom: Math.max(0.6, +(s.zoom - 0.1).toFixed(2)) }))}>
+          <button type="button" title={titleWith(BS.zoomOut)} {...buttonAttrs(BS.zoomOut)} onClick={() => updateWriting((s) => ({ ...s, zoom: Math.max(0.6, +(s.zoom - 0.1).toFixed(2)) }))}>
             A−
           </button>
-          <button type="button" title="Testo più grande" onClick={() => updateWriting((s) => ({ ...s, zoom: Math.min(2, +(s.zoom + 0.1).toFixed(2)) }))}>
+          <button type="button" title={titleWith(BS.zoomIn)} {...buttonAttrs(BS.zoomIn)} onClick={() => updateWriting((s) => ({ ...s, zoom: Math.min(2, +(s.zoom + 0.1).toFixed(2)) }))}>
             A+
           </button>
           <button
             type="button"
-            title={stats.carattere === 'serif' ? 'Carattere da macchina da scrivere' : 'Carattere da libro'}
+            title={titleWith(BS.font, stats.carattere === 'serif' ? 'Carattere da macchina da scrivere' : 'Carattere da libro')}
+            {...buttonAttrs(BS.font)}
             onClick={() => updateWriting((s) => ({ ...s, carattere: s.carattere === 'serif' ? 'macchina' : 'serif' }))}
           >
             {stats.carattere === 'serif' ? '⌨' : '𝔄'}
           </button>
-          <button type="button" title="Versioni della scena: vedere, confrontare, tornare indietro" onClick={openVersions}>
+          <button type="button" title={titleWith(BS.versions, 'Versioni della scena: vedere, confrontare, tornare indietro')} {...buttonAttrs(BS.versions)} onClick={openVersions}>
             🕘
           </button>
-          <button type="button" title={full ? 'Esci dallo schermo intero (Esc)' : 'Schermo intero'} aria-pressed={full} onClick={() => setFull(!full)}>
+          <button type="button" title={full ? 'Esci dallo schermo intero (Esc)' : titleWith(BS.fullscreen)} {...buttonAttrs(BS.fullscreen)} aria-pressed={full} onClick={() => setFull(!full)}>
             ⛶
           </button>
         </span>
@@ -276,14 +280,14 @@ function Timer({ minutes }: { minutes: number }): React.JSX.Element {
   }
   return (
     <span className={'wb-timer' + (t.running ? ' running' : '') + (t.done ? ' done' : '')}>
-      <button type="button" title={t.running ? 'Pausa' : 'Avvia il timer'} onClick={() => (t.running ? timerControls.pause() : timerControls.start(minutes))}>
+      <button type="button" title={titleWith(BS.timer, t.running ? 'Pausa' : 'Avvia il timer')} {...buttonAttrs(BS.timer)} onClick={() => (t.running ? timerControls.pause() : timerControls.start(minutes))}>
         {t.running ? '⏸' : '▶'}
       </button>
-      <button type="button" className="wb-time" title={idle ? 'Cambia la durata' : 'Tempo rimasto'} onClick={() => idle && setMinutes()}>
+      <button type="button" className="wb-time" title={idle ? titleWith(BS.timerTime, 'Cambia la durata') : 'Tempo rimasto'} {...(idle ? buttonAttrs(BS.timerTime) : {})} onClick={() => idle && setMinutes()}>
         {t.done ? 'Fine!' : `${mm}:${String(ss).padStart(2, '0')}`}
       </button>
       {!idle || t.done ? (
-        <button type="button" title="Azzera" onClick={() => timerControls.reset()}>
+        <button type="button" title={titleWith(BS.timerReset)} {...buttonAttrs(BS.timerReset)} onClick={() => timerControls.reset()}>
           ↺
         </button>
       ) : null}
@@ -305,7 +309,7 @@ function Goal(): React.JSX.Element {
   }
   return (
     <>
-      <button type="button" className="wb-goal" title="Parole scritte oggi: tocca per cambiare l'obiettivo" onClick={edit}>
+      <button type="button" className="wb-goal" title={titleWith(BS.goal, "Parole scritte oggi: tocca per cambiare l'obiettivo")} {...buttonAttrs(BS.goal)} onClick={edit}>
         <span>
           Oggi {fmt(today)}
           {goal > 0 && ` / ${fmt(goal)}`}

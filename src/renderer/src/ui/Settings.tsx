@@ -1,5 +1,6 @@
 // Ingranaggio: finestra delle opzioni: informazioni, manoscritto, aggiornamenti.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { settingsKeys } from './arrowNav'
 import type { UpdateState } from '@shared/api'
 import { Modal } from './dialogs'
 import { PrefsForm } from './WritingDiary'
@@ -7,6 +8,7 @@ import { EditorPrefsForm } from './EditorPrefsForm'
 import { MarksPrefsForm } from './MarksPrefsForm'
 import { PersonalFixesEditor } from './PersonalFixes'
 import { TicPrefsForm } from './TicPrefsForm'
+import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../shortcuts'
 
 const REPO = 'https://github.com/TerenceU/Book-of-lore'
 
@@ -19,7 +21,8 @@ export function SettingsButton({ className }: { className?: string }): React.JSX
       <button
         type="button"
         className={'icon-button' + (className ? ' ' + className : '')}
-        title="Opzioni"
+        title={titleWith(BS.options)}
+        {...buttonAttrs(BS.options)}
         aria-label="Opzioni"
         onClick={() => setOpen(true)}
       >
@@ -37,8 +40,12 @@ export function VersionTag(): React.JSX.Element {
 
 function SettingsDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
   const [section, setSection] = useState<Section>('info')
+  const wrap = useRef<HTMLDivElement>(null)
+  // si parte dalla sezione scelta: da lì le frecce (vedi settingsKeys)
+  useEffect(() => wrap.current?.querySelector<HTMLElement>('.settings-nav button.active')?.focus(), [])
   return (
     <Modal title="Opzioni" onClose={onClose} wide>
+      <div className="settings-keys" ref={wrap} onKeyDown={settingsKeys}>
       <div className="settings">
         <nav className="settings-nav" aria-label="Sezioni delle opzioni">
           <button type="button" className={section === 'info' ? 'active' : ''} onClick={() => setSection('info')}>
@@ -83,6 +90,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }): React.JSX.Element
         <button type="button" onClick={onClose}>
           Chiudi
         </button>
+      </div>
       </div>
     </Modal>
   )

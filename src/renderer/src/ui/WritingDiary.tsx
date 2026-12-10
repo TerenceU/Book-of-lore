@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { WritingPrefs, dayKey, streakInfo, wordsByBook, wordsInLast } from '@shared/manuscript'
 import { setWritingPrefs, useWriting, useWritingPrefs } from '../writingStore'
 import { Modal } from './dialogs'
+import { BUTTON_SHORTCUTS as BS, buttonAttrs, comboText } from '../shortcuts'
 
 const fmt = (n: number): string => n.toLocaleString('it-IT')
 const giorni = (n: number): string => `${n} ${n === 1 ? 'giorno' : 'giorni'}`
@@ -20,7 +21,8 @@ export function FireButton({ className }: { className?: string }): React.JSX.Ele
       <button
         type="button"
         className={'fire-button' + (current ? ' lit' : '') + (className ? ' ' + className : '')}
-        title={`Serie: ${giorni(current)} di scrittura. Apri il diario`}
+        title={`Serie: ${giorni(current)} di scrittura. Apri il diario (${comboText(BS.diary.combo)})`}
+        {...buttonAttrs(BS.diary)}
         onClick={() => setOpen(true)}
       >
         🔥 {current}

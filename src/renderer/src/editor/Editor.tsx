@@ -6,6 +6,8 @@ import Placeholder from '@tiptap/extension-placeholder'
 import { WikiLink } from './wikiLink'
 import { WikiSuggest } from './wikiSuggest'
 import { Autocorrect } from './autocorrect'
+import { Shortcuts, EDITOR_ACTIONS } from './shortcuts'
+import { EDITOR_SHORTCUTS, type EditorShortcutId, keyAttrs, titleWith } from '../shortcuts'
 import { Proofing, blockText, proofAt, refreshMeta } from './proofing'
 import { DictionaryPanel, type DictionaryTarget } from '../ui/DictionaryPanel'
 import { matchCase } from '@shared/thesaurus'
@@ -58,6 +60,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         exists: (t) => !!vault.resolve(t)
       }),
       WikiSuggest,
+      Shortcuts,
       Autocorrect.configure({
         prefs: getEditorPrefs,
         typo: (w) => (isKnown(w) === false ? autoFixFor(w, suggestions(w, 1)[0]) : null)
@@ -330,37 +333,38 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
 type Ed = NonNullable<ReturnType<typeof useEditor>>
 
 function Toolbar({ editor, worldNames, path }: { editor: Ed; worldNames: boolean; path?: string }): React.JSX.Element {
-  const b = (label: string, title: string, active: boolean, run: () => void): React.JSX.Element => (
+  /** Un pulsante legato a una scorciatoia: stesso comando, e il tasto si vede tenendo premuto Ctrl. */
+  const b = (label: string, id: EditorShortcutId, active: boolean): React.JSX.Element => (
     <button
       type="button"
-      title={title}
+      title={titleWith(EDITOR_SHORTCUTS[id])}
       className={active ? 'on' : ''}
+      {...keyAttrs(EDITOR_SHORTCUTS[id])}
       onMouseDown={(e) => {
         e.preventDefault()
-        run()
+        EDITOR_ACTIONS[id](editor)
       }}
     >
       {label}
     </button>
   )
-  const c = (): ReturnType<Ed['chain']> => editor.chain().focus()
   return (
     <div className="toolbar" role="toolbar" aria-label="Formattazione">
-      {b('G', 'Grassetto (Ctrl+B)', editor.isActive('bold'), () => c().toggleBold().run())}
-      {b('C', 'Corsivo (Ctrl+I)', editor.isActive('italic'), () => c().toggleItalic().run())}
-      {b('S', 'Barrato', editor.isActive('strike'), () => c().toggleStrike().run())}
+      {b('G', 'bold', editor.isActive('bold'))}
+      {b('C', 'italic', editor.isActive('italic'))}
+      {b('S', 'strike', editor.isActive('strike'))}
       <span className="sep" />
-      {b('T1', 'Titolo', editor.isActive('heading', { level: 1 }), () => c().toggleHeading({ level: 1 }).run())}
-      {b('T2', 'Sezione', editor.isActive('heading', { level: 2 }), () => c().toggleHeading({ level: 2 }).run())}
-      {b('T3', 'Sottosezione', editor.isActive('heading', { level: 3 }), () => c().toggleHeading({ level: 3 }).run())}
+      {b('T1', 'h1', editor.isActive('heading', { level: 1 }))}
+      {b('T2', 'h2', editor.isActive('heading', { level: 2 }))}
+      {b('T3', 'h3', editor.isActive('heading', { level: 3 }))}
       <span className="sep" />
-      {b('•', 'Elenco puntato', editor.isActive('bulletList'), () => c().toggleBulletList().run())}
-      {b('1.', 'Elenco numerato', editor.isActive('orderedList'), () => c().toggleOrderedList().run())}
-      {b('❝', 'Citazione', editor.isActive('blockquote'), () => c().toggleBlockquote().run())}
-      {b('—', 'Linea divisoria', false, () => c().setHorizontalRule().run())}
+      {b('•', 'bulletList', editor.isActive('bulletList'))}
+      {b('1.', 'orderedList', editor.isActive('orderedList'))}
+      {b('❝', 'blockquote', editor.isActive('blockquote'))}
+      {b('—', 'rule', false)}
       <span className="sep" />
-      {b('↶', 'Annulla (Ctrl+Z)', false, () => c().undo().run())}
-      {b('↷', 'Ripeti (Ctrl+Y)', false, () => c().redo().run())}
+      {b('↶', 'undo', false)}
+      {b('↷', 'redo', false)}
       <CheckMenu editor={editor} worldNames={worldNames} path={path} />
     </div>
   )

@@ -12,6 +12,7 @@ import { TIC_CATEGORIES, type TicKind, type TicSettings } from '@shared/tics'
 import { bookOf } from '@shared/manuscript'
 import { bookPath } from '../ticsStore'
 import { openTicReport } from '../ticReport'
+import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../shortcuts'
 
 type BoolPref = { [K in keyof EditorPrefs]: EditorPrefs[K] extends boolean ? K : never }[keyof EditorPrefs]
 
@@ -170,7 +171,8 @@ export function CheckMenu({ editor, worldNames, path }: { editor: TiptapEditor; 
       <button
         type="button"
         className={'cm-button' + (open ? ' on' : '')}
-        title="Controlli e consigli di stile"
+        title={titleWith(BS.checks, 'Controlli e consigli di stile')}
+        {...buttonAttrs(BS.checks)}
         aria-haspopup="true"
         aria-expanded={open}
         onMouseDown={(e) => {

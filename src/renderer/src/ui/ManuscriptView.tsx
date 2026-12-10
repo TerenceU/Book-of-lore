@@ -22,6 +22,8 @@ import { MenuItem, Modal, useDialogs } from './dialogs'
 import { createGroup, findMsNode, msTree, openMondoNotes } from '../libri'
 import { ExportDialog } from './ExportDialog'
 import { openTicReport } from '../ticReport'
+import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../shortcuts'
+import { focusSideTabs } from './arrowNav'
 
 export const MANUSCRIPT_TAB = '::manoscritto'
 
@@ -277,11 +279,11 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
 }
 
 /** Pulsante + file nascosto per importare. */
-function ImportButton({ onFile, disabled, label }: { onFile: (f: File) => void; disabled: boolean; label: string }): React.JSX.Element {
+function ImportButton({ onFile, disabled, label, shortcut }: { onFile: (f: File) => void; disabled: boolean; label: string; shortcut?: boolean }): React.JSX.Element {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
-      <button type="button" disabled={disabled} onClick={() => input.current?.click()}>
+      <button type="button" disabled={disabled} {...(shortcut ? { title: titleWith(BS.importText), ...buttonAttrs(BS.importText) } : {})} onClick={() => input.current?.click()}>
         {label}
       </button>
       <input
@@ -392,10 +394,10 @@ export function ManuscriptView({ onOpen }: { onOpen: (path: string, newTab: bool
           <FireButton />
         </div>
         <div className="ms-buttons">
-          <button type="button" className="primary" disabled={!!act.busy} onClick={() => act.add(null, tree, 'libro')}>
+          <button type="button" className="primary" disabled={!!act.busy} title={titleWith(BS.newBook)} {...buttonAttrs(BS.newBook)} onClick={() => act.add(null, tree, 'libro')}>
             + Nuovo libro
           </button>
-          <ImportButton label="Importa manoscritto…" disabled={!!act.busy} onFile={(f) => act.importFile(f, tree.length)} />
+          <ImportButton label="Importa manoscritto…" shortcut disabled={!!act.busy} onFile={(f) => act.importFile(f, tree.length)} />
           {act.busy && <span className="hint">{act.busy}</span>}
         </div>
       </header>
@@ -542,7 +544,7 @@ export function ManuscriptTree({
       return [
         <li key={n.path} className={'mst-group level-' + n.level}>
           <div className={'mst-line' + dropClass(n)} {...dragProps(n)} onContextMenu={(e) => act.menu(e, n, tree)}>
-            <button type="button" className="mst-row" style={pad} aria-expanded={open} onClick={() => toggleCollapsed(n.path)}>
+            <button type="button" className="mst-row" style={pad} aria-expanded={open} data-path={n.path} onClick={() => toggleCollapsed(n.path)}>
               <span className="mst-caret">{open ? '▾' : '▸'}</span>
               <span className="mst-icon">{LEVEL_ICON[n.level!]}</span>
               <span className="mst-name">{n.name}</span>
@@ -560,7 +562,7 @@ export function ManuscriptTree({
     })
 
   return (
-    <div className="mst">
+    <div className="mst" onKeyDown={msTreeKeys}>
       <button
         type="button"
         className={'mst-overview' + (activePath === MANUSCRIPT_TAB ? ' active' : '')}
@@ -582,6 +584,58 @@ export function ManuscriptTree({
       {act.picker}
     </div>
   )
+}
+
+/**
+ * Frecce nell'elenco del manoscritto, come nell'elenco del Mondo: su e giù tra le righe visibili,
+ * destra apre il gruppo (o entra nel primo figlio), sinistra lo chiude (o torna al genitore).
+ */
+export function msTreeKeys(e: React.KeyboardEvent<HTMLElement>): void {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+  const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('.mst-overview, .mst-row')]
+  const foot = [...e.currentTarget.querySelectorAll<HTMLElement>('.mst-foot button')].filter((b) => !(b as HTMLButtonElement).disabled)
+  // in fondo: «+ Libro» e «Importa…»; sinistra e destra tra loro, su torna all'ultima riga
+  const f = foot.indexOf(document.activeElement as HTMLElement)
+  if (f >= 0) {
+    let to: HTMLElement | undefined
+    if (e.key === 'ArrowLeft') to = foot[f - 1]
+    else if (e.key === 'ArrowRight') to = foot[f + 1]
+    else if (e.key === 'ArrowUp') to = rows[rows.length - 1]
+    else return
+    e.preventDefault()
+    to?.focus()
+    return
+  }
+  const i = rows.indexOf(document.activeElement as HTMLElement)
+  if (i < 0) return
+  const row = rows[i]
+  const group = row.dataset.path ? row : null
+  const open = group?.getAttribute('aria-expanded') === 'true'
+  const parentRow = (): HTMLElement | undefined =>
+    row.closest('li')?.parentElement?.closest('li.mst-group')?.querySelector<HTMLElement>(':scope > .mst-line > .mst-row') ?? undefined
+  let next: HTMLElement | undefined
+  if (e.key === 'ArrowDown') next = rows[i + 1] ?? foot[0]
+  else if (e.key === 'ArrowUp') {
+    // dalla prima riga si torna alle linguette Mondo/Manoscritto
+    if (i === 0) {
+      e.preventDefault()
+      focusSideTabs()
+      return
+    }
+    next = rows[i - 1]
+  }
+  else if (e.key === 'Home') next = rows[0]
+  else if (e.key === 'End') next = rows[rows.length - 1]
+  else if (e.key === 'ArrowRight') {
+    if (group && !open) toggleCollapsed(group.dataset.path!, false)
+    else if (group && open && row.closest('li')?.querySelector(':scope > ul')) next = rows[i + 1]
+  } else if (e.key === 'ArrowLeft') {
+    if (group && open) toggleCollapsed(group.dataset.path!, true)
+    else next = parentRow()
+  } else return
+  // senza questo le frecce fanno scorrere l'elenco
+  e.preventDefault()
+  next?.focus()
 }
 
 /** «Sposta in…»: l'elenco dei posti dove la parte può stare (serve anche dove non si può trascinare, come sul telefono). */
