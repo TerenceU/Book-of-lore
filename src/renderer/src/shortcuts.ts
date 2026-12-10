@@ -62,7 +62,7 @@ export const APP_SHORTCUTS = {
   split: { id: 'split', combo: c('Backslash', '\\', {}, ['\\']), label: 'Vista affiancata', group: 'finestra' },
   closeTab: { id: 'closeTab', combo: k('W'), label: 'Chiudi la scheda', group: 'finestra' },
   nextTab: { id: 'nextTab', combo: c('Tab', 'Tab', {}, ['Tab']), label: 'Scheda seguente', group: 'finestra' },
-  tree: { id: 'tree', combo: k('T'), label: 'Dall\'elenco al testo e ritorno', group: 'finestra' },
+  tree: { id: 'tree', combo: k('T'), label: "Dall'elenco al testo e ritorno", group: 'finestra' },
   menu: { id: 'menu', combo: c('Period', '.', {}, ['.']), label: 'Menu del tasto destro', group: 'finestra' }
 } satisfies Record<string, Shortcut>
 
@@ -73,7 +73,7 @@ export const APP_SHORTCUTS = {
 export const BUTTON_SHORTCUTS = {
   newBook: { id: 'newBook', combo: k('N'), label: 'Nuovo libro', group: 'pulsante' },
   importText: { id: 'importText', combo: k('O'), label: 'Importa un manoscritto', group: 'pulsante' },
-  toggleList: { id: 'toggleList', combo: k('E'), label: 'Mostra o nascondi l\'elenco', group: 'pulsante' },
+  toggleList: { id: 'toggleList', combo: k('E'), label: "Mostra o nascondi l'elenco", group: 'pulsante' },
   closeWorld: { id: 'closeWorld', combo: k('Q', { shift: true }), label: 'Chiudi il mondo', group: 'pulsante' },
   options: { id: 'options', combo: c('Comma', ',', {}, [',']), label: 'Opzioni', group: 'pulsante' },
   rename: { id: 'rename', combo: k('R'), label: 'Rinomina', group: 'pulsante' },
@@ -90,7 +90,24 @@ export const BUTTON_SHORTCUTS = {
   font: { id: 'font', combo: k('J'), label: 'Cambia carattere', group: 'pulsante' },
   versions: { id: 'versions', combo: k('H'), label: 'Versioni della scena', group: 'pulsante' },
   fullscreen: { id: 'fullscreen', combo: k('G'), label: 'Schermo intero', group: 'pulsante' },
-  checks: { id: 'checks', combo: k('K'), label: 'Controlli del testo', group: 'pulsante' }
+  checks: { id: 'checks', combo: k('K'), label: 'Controlli del testo', group: 'pulsante' },
+  langAuto: { id: 'langAuto', combo: k('A', { shift: true }), label: 'Lingua automatica', group: 'pulsante' },
+  langManual: { id: 'langManual', combo: k('N', { shift: true }), label: 'Lingua manuale', group: 'pulsante' },
+  langTranslate: { id: 'langTranslate', combo: c('Digit4', '4'), label: 'Lingua: Traduci', group: 'pulsante' },
+  langForge: { id: 'langForge', combo: c('Digit5', '5'), label: 'Lingua: Forgia', group: 'pulsante' },
+  langDict: { id: 'langDict', combo: c('Digit6', '6'), label: 'Lingua: Dizionario', group: 'pulsante' },
+  langRules: { id: 'langRules', combo: c('Digit9', '9'), label: 'Lingua: Come funziona', group: 'pulsante' },
+  langInvert: { id: 'langInvert', combo: k('U', { shift: true }), label: 'Inverti la traduzione', group: 'pulsante' },
+  langCopy: { id: 'langCopy', combo: k('Y', { shift: true }), label: 'Copia la traduzione', group: 'pulsante' },
+  langGenerate: { id: 'langGenerate', combo: k('G', { shift: true }), label: 'Genera parole', group: 'pulsante' },
+  langAdd: { id: 'langAdd', combo: k('J', { shift: true }), label: 'Aggiungi', group: 'pulsante' },
+  langImport: { id: 'langImport', combo: k('K', { shift: true }), label: 'Importa un dizionario', group: 'pulsante' },
+  langExport: { id: 'langExport', combo: k('X', { shift: true }), label: 'Esporta', group: 'pulsante' },
+  langCard: { id: 'langCard', combo: k('T', { shift: true }), label: 'Lingua: Scheda', group: 'pulsante' },
+  langRegen: { id: 'langRegen', combo: k('L', { shift: true }), label: 'Rigenera le parole selezionate', group: 'pulsante' },
+  langAlt: { id: 'langAlt', combo: k('I', { shift: true }), label: 'Altra fusione per le selezionate', group: 'pulsante' },
+  langDelete: { id: 'langDelete', combo: k('M', { shift: true }), label: 'Elimina le parole selezionate', group: 'pulsante' },
+  langMenu: { id: 'langMenu', combo: k('R', { shift: true }), label: 'Lingue: traduci o segna il testo', group: 'pulsante' }
 } satisfies Record<string, Shortcut>
 
 /** Ctrl+Maiusc+F: l'altro modo di aprire la ricerca. */

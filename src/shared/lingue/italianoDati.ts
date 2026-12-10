@@ -1,0 +1,271 @@
+// Dati della morfologia italiana (verbi irregolari, desinenze, numeri): generati, non modificare a mano.
+
+export const PREFISSI_ESEMPIO: Record<string, string> = {
+  a: 'le',
+  al: 'le',
+  allo: 'le',
+  alla: 'le',
+  ai: 'le',
+  agli: 'le',
+  alle: 'le',
+  "all'": 'le',
+  e: 'ya',
+  ed: 'ya',
+  di: 'de',
+  del: 'de',
+  dello: 'de',
+  della: 'de',
+  dei: 'de',
+  degli: 'de',
+  delle: 'de',
+  "dell'": 'de',
+  "d'": 'de',
+  per: 'de'
+}
+
+export const ARTICOLI: string[] = ['il', 'lo', 'la', 'i', 'gli', 'le', "l'", 'un', 'uno', 'una', "un'"]
+
+export const DESINENZE: string[] = [
+  'iamo',
+  'iate',
+  'arsi',
+  'ersi',
+  'irsi',
+  'ando',
+  'endo',
+  'ate',
+  'ete',
+  'ite',
+  'ano',
+  'ono',
+  'are',
+  'ere',
+  'ire',
+  'avo',
+  'evo',
+  'ivo',
+  'ava',
+  'eva',
+  'iva',
+  'ati',
+  'iti',
+  'uti',
+  'ata',
+  'ita',
+  'uta',
+  'ato',
+  'ito',
+  'uto',
+  'ò',
+  'a',
+  'e',
+  'i',
+  'o'
+]
+
+export const VERBI_IRREGOLARI: Record<string, string> = {
+  essere:
+    'sono sei è siamo siete ero eri era eravamo eravate erano fui fosti fu fummo foste furono sarò sarai sarà saremo sarete saranno sarei saresti sarebbe saremmo sareste sarebbero sia siano fossi fosse fossimo foste fossero stato stata stati state essendo sii',
+  avere:
+    'ho hai ha abbiamo avete hanno avevo avevi aveva avevamo avevate avevano ebbi avesti ebbe avemmo aveste ebbero avrò avrai avrà avremo avrete avranno avrei avresti avrebbe avremmo avreste avrebbero abbia abbiano avessi avesse avessero avuto avendo abbi',
+  fare: 'faccio fai fa facciamo fate fanno facevo facevi faceva facevamo facevate facevano feci facesti fece facemmo faceste fecero farò farai farà faremo farete faranno farei farebbe farebbero faccia facciano facessi facesse fatto fatta fatti fatte facendo',
+  dire: 'dico dici dice diciamo dite dicono dicevo diceva dicevano dissi dicesti disse dissero dirò dirai dirà diremo direte diranno direi direbbe dica dicano detto detta detti dette dicendo dimmi dille digli',
+  andare:
+    'vado vai va andiamo andate vanno andavo andava andavano andai andò andarono andrò andrai andrà andremo andrete andranno andrei andrebbe vada vadano andato andata andati andate andando vattene',
+  venire:
+    'vengo vieni viene veniamo venite vengono venivo veniva venivano venni venisti venne venimmo veniste vennero verrò verrai verrà verremo verrete verranno verrei verrebbe venga vengano venuto venuta venuti venute venendo',
+  dare: 'do dai dà diamo date danno davo dava davano diedi desti diede demmo deste diedero darò darai darà daremo darete daranno darei darebbe dia diano dato data dati date dando dammi dagli',
+  stare:
+    'sto stai sta stiamo state stanno stavo stava stavano stetti stette stettero starò starai starà staremo starete staranno starei starebbe stia stiano stando',
+  posso:
+    'potere potevo poteva potevano potei poté potrò potrai potrà potremo potrete potranno potrei potresti potrebbe potremmo potreste potrebbero possa possano potuto',
+  volere:
+    'voglio vuoi vuole vogliamo volete vogliono volevo voleva volevano volli volle vollero vorrò vorrai vorrà vorremo vorrete vorranno vorrei vorresti vorrebbe vorremmo vorreste vorrebbero voglia vogliano voluto volendo',
+  sapere:
+    'so sai sa sappiamo sapete sanno sapevo sapeva sapevano seppi seppe seppero saprò saprai saprà sapremo saprete sapranno saprei saprebbe sappia sappiano saputo sapendo',
+  vedere: 'vidi vide videro visto vista visti viste vedrò vedrai vedrà vedremo vedrete vedranno vedrei vedrebbe',
+  bere: 'bevo bevi beve beviamo bevete bevono bevevo bevevi beveva bevevamo bevevate bevevano bevvi bevesti bevve bevemmo beveste bevvero berrò berrai berrà berremo berrete berranno berrei berrebbe beva bevano bevessi bevesse bevuto bevuta bevendo bevi',
+  prendere: 'presi prese presero preso presa presi prese',
+  mettere: 'misi mise misero messo messa messi messe',
+  morire: 'muoio muori muore muoiono morì morirono morto morta morti morte morrò',
+  nascere: 'nacqui nacque nacquero nato nata nati nate',
+  uscire: 'esco esci esce escono esca escano',
+  salire: 'salgo salgono salga',
+  scendere: 'scesi scese scesero sceso scesa',
+  correre: 'corsi corse corsero corso',
+  chiudere: 'chiusi chiuse chiuso chiusa',
+  aprire: 'aprì aprirono aperto aperta aperti',
+  perdere: 'persi perse persero perso persa',
+  scrivere: 'scrissi scrisse scrissero scritto scritta',
+  leggere: 'lessi lesse lessero letto letta',
+  rompere: 'ruppi ruppe ruppero rotto rotta',
+  vincere: 'vinsi vinse vinsero vinto vinta',
+  uccidere: 'uccisi uccise uccisero ucciso uccisa',
+  piangere: 'piansi pianse piansero pianto',
+  ridere: 'risi rise risero riso',
+  cadere: 'caddi cadde caddero cadrò cadrà',
+  tenere: 'tengo tieni tiene tengono tenni tenne tennero terrò terrà tenga',
+  restare: '',
+  rimanere: 'rimango rimani rimane rimangono rimasi rimase rimasero rimasto rimasta rimarrò',
+  scegliere: 'scelgo scegli sceglie scelgono scelsi scelse scelsero scelto scelta',
+  conoscere: 'conobbi conobbe conobbero conosciuto',
+  crescere: 'crebbi crebbe crebbero cresciuto',
+  vivere: 'vissi visse vissero vissuto vivrò vivrà',
+  difendere: 'difesi difese difeso',
+  nascondere: 'nascosi nascose nascosto nascosta',
+  proteggere: 'protessi protesse protetto protetta',
+  distruggere: 'distrussi distrusse distrutto distrutta',
+  accendere: 'accesi accese acceso accesa',
+  spegnere: 'spensi spense spento spenta',
+  sorgere: 'sorsi sorse sorto',
+  giungere: 'giunsi giunse giunto',
+  seppellire: 'sepolto sepolta',
+  cuocere: 'cotto cotta',
+  chiedere: 'chiesi chiese chiesto',
+  rispondere: 'risposi rispose risposto',
+  piacere: '',
+  ardere: 'arsi arse arso',
+  tacere: 'taccio taci tace tacciono tacqui tacque taciuto',
+  porre: 'pongo poni pone poniamo ponete pongono posi pose posto posta porrò',
+  trarre: 'traggo trai trae tirato',
+  condurre: 'conduco conduci conduce conducono condussi condusse condotto conducendo',
+  spingere: 'spinsi spinse spinto',
+  sciogliere: 'sciolgo sciolse sciolto',
+  togliere: 'tolgo tolse tolto',
+  dipingere: 'dipinsi dipinse dipinto',
+  fuggire: 'fuggo fuggono',
+  soffrire: 'soffersi sofferto',
+  offrire: 'offersi offerto',
+  coprire: 'coperto coperta',
+  scoprire: 'scoperto scoperta',
+  apparire: 'appaio appare apparve apparso',
+  muovere: 'mossi mosse mosso',
+  piovere: 'piove piovve',
+  parere: '',
+  splendere: '',
+  dovere:
+    'devo devi deve dobbiamo dovete devono dovevo dovevi doveva dovevamo dovevate dovevano dovetti dovette dovettero dovrò dovrai dovrà dovremo dovrete dovranno dovrei dovresti dovrebbe dovremmo dovreste dovrebbero debba debbano dovuto',
+  potere:
+    'posso puoi può possiamo potete possono potevo poteva potevano potei poté potrò potrai potrà potremo potrete potranno potrei potresti potrebbe potremmo potreste potrebbero possa possano potuto',
+  riuscire: 'riesco riesci riesce riescono riesca riescano',
+  sedere: 'siedo siedi siede siedono sieda',
+  udire: 'odo odi ode odono',
+  cogliere: 'colgo colse colto',
+  raccogliere: 'raccolgo raccolse raccolto',
+  valere: 'valgo vale valse valso',
+  giacere: 'giaccio giace giacque'
+}
+
+export const NOMI_IRREGOLARI: Record<string, string> = {
+  uomo: 'uomini',
+  uovo: 'uova',
+  braccio: 'braccia',
+  dito: 'dita',
+  osso: 'ossa',
+  ginocchio: 'ginocchia',
+  labbro: 'labbra',
+  bue: 'buoi',
+  moglie: 'mogli',
+  ala: 'ali',
+  arma: 'armi',
+  eco: 'echi',
+  mano: 'mani',
+  tempio: 'templi',
+  ciglio: 'ciglia'
+}
+
+export const CLITICI: string[] = ['mi', 'ti', 'si', 'ci', 'vi', 'lo', 'la', 'li', 'le', 'gli', 'ne', 'melo', 'telo', 'glielo', 'gliela']
+
+export const ARTICOLATE: Record<string, string[]> = {
+  da: ['dal', 'dallo', 'dalla', 'dai', 'dagli', 'dalle', "dall'"],
+  in: ['nel', 'nello', 'nella', 'nei', 'negli', 'nelle', "nell'"],
+  su: ['sul', 'sullo', 'sulla', 'sui', 'sugli', 'sulle', "sull'"],
+  con: ['col', 'coi'],
+  tra: [],
+  fra: []
+}
+
+export const PEZZI_NUMERI: [string, number][] = [
+  ['diciannove', 19],
+  ['diciassette', 17],
+  ['diciotto', 18],
+  ['quattordici', 14],
+  ['quindici', 15],
+  ['tredici', 13],
+  ['dodici', 12],
+  ['undici', 11],
+  ['sedici', 16],
+  ['dieci', 10],
+  ['novanta', 90],
+  ['novant', 90],
+  ['ottanta', 80],
+  ['ottant', 80],
+  ['settanta', 70],
+  ['settant', 70],
+  ['sessanta', 60],
+  ['sessant', 60],
+  ['cinquanta', 50],
+  ['cinquant', 50],
+  ['quaranta', 40],
+  ['quarant', 40],
+  ['trenta', 30],
+  ['trent', 30],
+  ['venti', 20],
+  ['vent', 20],
+  ['mille', -1000],
+  ['mila', -1000],
+  ['cento', -100],
+  ['cent', -100],
+  ['quattro', 4],
+  ['cinque', 5],
+  ['sette', 7],
+  ['otto', 8],
+  ['nove', 9],
+  ['sei', 6],
+  ['tre', 3],
+  ['tré', 3],
+  ['due', 2],
+  ['uno', 1],
+  ['una', 1],
+  ['un', 1]
+]
+
+export const FINALI_VERBO: Record<string, string> = {
+  are: 'o i a iamo ate ano avo avi ava avamo avate avano ai asti ò ammo aste arono erò erai erà eremo erete eranno erei eresti erebbe eremmo ereste erebbero ino assi asse assero ando ato ata ati ate ante anti are ar',
+  ere: 'o i e iamo ete ono evo evi eva evamo evate evano erò erai erà eremo erete eranno erei eresti erebbe eremmo ereste erebbero ei etti esti é ette emmo este erono ettero uto uta uti ute endo ente a ano essi esse essero ere er',
+  ire: 'o i e iamo ite ono ivo ivi iva ivamo ivate ivano irò irai irà iremo irete iranno irei iresti irebbe iremmo ireste irebbero ii isti ì immo iste irono ito ita iti ite isco isci isce iscono isca iscano endo ente a ano issi isse issero ire ir'
+}
+
+export const REMOTI_IRREGOLARI: [string, string[]][] = [
+  ['ssero', ['ggere', 'gere', 'ttere', 'dere', 'rre']],
+  ['ssi', ['ggere', 'gere', 'ttere', 'dere']],
+  ['sse', ['ggere', 'gere', 'ttere', 'dere']],
+  ['tto', ['ggere', 'gere', 'ttere', 're']],
+  ['tta', ['ggere', 'gere', 'ttere']],
+  ['sero', ['dere', 'ndere', 'gere']],
+  ['si', ['dere', 'ndere', 'gere']],
+  ['se', ['dere', 'ndere', 'gere']],
+  ['so', ['dere', 'ndere', 'gere']],
+  ['sto', ['dere', 'ndere', 'nere']],
+  ['nto', ['ncere', 'ngere', 'ndere']],
+  ['nse', ['ngere']],
+  ['nsi', ['ngere']]
+]
+
+export const PLURALI_INVERSI: [string, string][] = [
+  ['chi', 'co'],
+  ['ghi', 'go'],
+  ['che', 'ca'],
+  ['ghe', 'ga'],
+  ['ci', 'co'],
+  ['ce', 'cia'],
+  ['ge', 'gia'],
+  ['i', 'o'],
+  ['i', 'e'],
+  ['e', 'a'],
+  ['a', 'o'],
+  ['e', 'o'],
+  ['i', 'a']
+]
+
+export const RIFLESSIVI: string[] = ['si', 'ne']

@@ -1,6 +1,7 @@
 // Ricerca nel contenuto delle schede: titolo, altri nomi, campi e testo.
 
 import MiniSearch from 'minisearch'
+import { togliSegni } from './lingue/segno'
 import { Frontmatter } from './note'
 import { WIKILINK_RE, parseWikiLink } from './links'
 
@@ -34,7 +35,7 @@ export function fold(s: string): string {
 
 /** Testo leggibile da Markdown: niente simboli di formattazione, i collegamenti diventano il loro testo. */
 export function markdownToText(md: string): string {
-  return md
+  return togliSegni(md)
     .replace(WIKILINK_RE, (raw) => {
       const l = parseWikiLink(raw)
       return l ? (l.alias ?? l.target.split('/').pop()!) : raw
@@ -151,9 +152,7 @@ export class SearchIndex {
       const all = fold(`${d.title}\n${d.aliases}\n${d.fields}\n${d.body}`)
       if (!phrases.every((p) => all.includes(p))) continue
       const needles = [...phrases, ...words]
-      const where = (['title', 'aliases', 'fields', 'body'] as const).find((k) =>
-        needles.some((n) => fold(d.raw[k]).includes(n))
-      )
+      const where = (['title', 'aliases', 'fields', 'body'] as const).find((k) => needles.some((n) => fold(d.raw[k]).includes(n)))
       const label = { title: 'titolo', aliases: 'nomi', fields: 'campi', body: 'testo' } as const
       // per l'estratto si preferisce il testo, se contiene qualcosa
       const src = needles.some((n) => fold(d.body).includes(n)) ? d.body : d.raw[where ?? 'body']

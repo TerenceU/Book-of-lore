@@ -4,6 +4,9 @@ import { TYPES, incomingRelations } from '@shared/schema'
 import { Note, vault } from '../store'
 import { Editor } from '../editor/Editor'
 import { Fields } from './Fields'
+import { LinguaPanel } from './LinguaPanel'
+import { LinguaView } from './lingue/LinguaView'
+import { LinguaModo } from './lingue/LinguaModo'
 import { useDialogs } from './dialogs'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../shortcuts'
 
@@ -84,9 +87,57 @@ export function NoteView({ note, onOpenLink, onOpenPath, onRenamed }: Props): Re
   }
 
   const type = note.type
+
+  // una lingua senza id (scheda scritta a mano) ne riceve uno: serve a trovare il suo file
+  useEffect(() => {
+    if (type?.id === 'lingue' && !note.fmError && !(typeof fm.id === 'string' && fm.id)) {
+      const nfm: Frontmatter = { id: crypto.randomUUID() }
+      for (const [k, v] of Object.entries(fm)) if (k !== 'id') nfm[k] = v
+      setFm(nfm)
+      schedule(nfm, body)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type?.id, fm.id])
+
+  const grid = (
+    <div className="note-grid">
+      <section className="note-body" aria-label="Testo">
+        <Editor
+          key={note.path}
+          value={body}
+          onChange={(md) => {
+            setBody(md)
+            schedule(fm, md)
+          }}
+          onOpenLink={onOpenLink}
+        />
+      </section>
+      <aside className="note-side">
+        <details open className="panel">
+          <summary>Campi</summary>
+          <Fields
+            type={type}
+            fm={fm}
+            onChange={(nfm) => {
+              setFm(nfm)
+              schedule(nfm, body)
+            }}
+            onOpenLink={onOpenLink}
+          />
+        </details>
+        {type?.id === 'lingue' && typeof fm.id === 'string' && fm.id && <LinguaPanel id={fm.id} />}
+        <Connections note={note} onOpenPath={onOpenPath} />
+      </aside>
+    </div>
+  )
   return (
     <article className="note">
       <header className="note-head">
+        {type?.id === 'lingue' && typeof fm.id === 'string' && fm.id && (
+          <div className="note-head-destra">
+            <LinguaModo id={fm.id} />
+          </div>
+        )}
         <div className="note-crumbs" title={note.path}>
           {note.path.split('/').slice(0, -1).join(' › ')}
         </div>
@@ -121,39 +172,12 @@ export function NoteView({ note, onOpenLink, onOpenPath, onRenamed }: Props): Re
         </div>
         {note.fmError && (
           <p className="warning">
-            Il frontmatter di questo file non è YAML valido ({note.fmError}). Il testo viene salvato, i campi no: correggilo
-            con un editor di testo.
+            Il frontmatter di questo file non è YAML valido ({note.fmError}). Il testo viene salvato, i campi no: correggilo con un editor
+            di testo.
           </p>
         )}
       </header>
-      <div className="note-grid">
-        <section className="note-body" aria-label="Testo">
-          <Editor
-            key={note.path}
-            value={body}
-            onChange={(md) => {
-              setBody(md)
-              schedule(fm, md)
-            }}
-            onOpenLink={onOpenLink}
-          />
-        </section>
-        <aside className="note-side">
-          <details open className="panel">
-            <summary>Campi</summary>
-            <Fields
-              type={type}
-              fm={fm}
-              onChange={(nfm) => {
-                setFm(nfm)
-                schedule(nfm, body)
-              }}
-              onOpenLink={onOpenLink}
-            />
-          </details>
-          <Connections note={note} onOpenPath={onOpenPath} />
-        </aside>
-      </div>
+      {type?.id === 'lingue' && typeof fm.id === 'string' && fm.id ? <LinguaView id={fm.id} nome={note.title} scheda={grid} /> : grid}
     </article>
   )
 }

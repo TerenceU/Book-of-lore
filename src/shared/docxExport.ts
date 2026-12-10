@@ -18,6 +18,7 @@ import {
   TextRun
 } from 'docx'
 import { marked, type Token, type Tokens } from 'marked'
+import { togliSegni } from './lingue/segno'
 import {
   type ExportLayout,
   type ExportNode,
@@ -132,7 +133,9 @@ export function markdownToParagraphs(md: string, headingBase = 2, ctx?: Ctx): Pa
           break
         case 'heading': {
           const h = t as Tokens.Heading
-          out.push(new Paragraph({ heading: HEADINGS[Math.min(3, headingBase + h.depth - 1)], children: runs(h.tokens), ...takeBreak(ctx) }))
+          out.push(
+            new Paragraph({ heading: HEADINGS[Math.min(3, headingBase + h.depth - 1)], children: runs(h.tokens), ...takeBreak(ctx) })
+          )
           indent = false
           break
         }
@@ -147,7 +150,9 @@ export function markdownToParagraphs(md: string, headingBase = 2, ctx?: Ctx): Pa
           const l = t as Tokens.List
           const instance = out.length
           l.items.forEach((it) => {
-            const inner = it.tokens.flatMap((x) => (x.type === 'text' || x.type === 'paragraph' ? runs((x as Tokens.Text).tokens ?? [x]) : []))
+            const inner = it.tokens.flatMap((x) =>
+              x.type === 'text' || x.type === 'paragraph' ? runs((x as Tokens.Text).tokens ?? [x]) : []
+            )
             out.push(
               new Paragraph({
                 children: inner,
@@ -162,7 +167,13 @@ export function markdownToParagraphs(md: string, headingBase = 2, ctx?: Ctx): Pa
         }
         case 'code':
           for (const line of (t as Tokens.Code).text.split('\n'))
-            out.push(new Paragraph({ alignment: AlignmentType.LEFT, children: [new TextRun({ text: line, font: 'Consolas', size: 20 })], ...takeBreak(ctx) }))
+            out.push(
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                children: [new TextRun({ text: line, font: 'Consolas', size: 20 })],
+                ...takeBreak(ctx)
+              })
+            )
           indent = false
           break
         case 'space':
@@ -172,7 +183,8 @@ export function markdownToParagraphs(md: string, headingBase = 2, ctx?: Ctx): Pa
       }
     }
   }
-  blocks(marked.lexer(stripWikiLinks(md), { gfm: true }))
+  // il testo nelle lingue inventate esce in corsivo
+  blocks(marked.lexer(togliSegni(stripWikiLinks(md), true), { gfm: true }))
   return out
 }
 
@@ -182,12 +194,20 @@ const textHeight = (l: ExportLayout): number => (PAGE_MM[l.pageSize].height - 2 
 /** Il frontespizio. */
 function titlePage(root: ExportNode, opts: ExportOptions, l: ExportLayout): Paragraph[] {
   const out: Paragraph[] = []
-  const contacts = (opts.contacts ?? '').split('\n').map((s) => s.trim()).filter(Boolean)
+  const contacts = (opts.contacts ?? '')
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean)
   const top = contacts.length > 0 || opts.wordCount
   if (top) {
     // in alto: nome e recapiti a sinistra, lunghezza a destra (formato standard del manoscritto)
     const small = (text: string, alignment: (typeof AlignmentType)[keyof typeof AlignmentType]): Paragraph =>
-      new Paragraph({ style: 'Subtitle', alignment, spacing: { before: 0, after: 0 }, children: [new TextRun({ text, size: l.fontSize * 2 })] })
+      new Paragraph({
+        style: 'Subtitle',
+        alignment,
+        spacing: { before: 0, after: 0 },
+        children: [new TextRun({ text, size: l.fontSize * 2 })]
+      })
     if (opts.author) out.push(small(opts.author, AlignmentType.LEFT))
     for (const c of contacts) out.push(small(c, AlignmentType.LEFT))
     if (opts.wordCount) out.push(small(wordCountLine(root), AlignmentType.RIGHT))
@@ -322,7 +342,15 @@ export async function buildDocx(root: ExportNode, opts: ExportOptions): Promise<
       config: [
         {
           reference: 'numeri',
-          levels: [{ level: 0, format: LevelFormat.DECIMAL, text: '%1.', alignment: AlignmentType.START, style: { paragraph: { indent: { left: 720, hanging: 360 } } } }]
+          levels: [
+            {
+              level: 0,
+              format: LevelFormat.DECIMAL,
+              text: '%1.',
+              alignment: AlignmentType.START,
+              style: { paragraph: { indent: { left: 720, hanging: 360 } } }
+            }
+          ]
         }
       ]
     },
@@ -332,12 +360,22 @@ export async function buildDocx(root: ExportNode, opts: ExportOptions): Promise<
           titlePage: hasTitlePage,
           page: {
             size: { width: Math.round(page.width * MM), height: Math.round(page.height * MM) },
-            margin: { top: margin, bottom: margin, left: margin, right: margin, header: Math.round(margin / 2), footer: Math.round(margin / 2) }
+            margin: {
+              top: margin,
+              bottom: margin,
+              left: margin,
+              right: margin,
+              header: Math.round(margin / 2),
+              footer: Math.round(margin / 2)
+            }
           }
         },
         headers:
           l.pageNumbers === 'header'
-            ? { default: new Header({ children: [pageText(AlignmentType.RIGHT, headerPrefix)] }), first: new Header({ children: [empty()] }) }
+            ? {
+                default: new Header({ children: [pageText(AlignmentType.RIGHT, headerPrefix)] }),
+                first: new Header({ children: [empty()] })
+              }
             : undefined,
         footers:
           l.pageNumbers === 'footer'

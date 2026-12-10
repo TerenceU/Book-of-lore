@@ -1,0 +1,169 @@
+// @vitest-environment happy-dom
+// La scheda di una lingua aperta davvero: scelta del tipo, Traduci, Forgia, Dizionario, Come funziona.
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import fs from 'node:fs'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DialogProvider } from '../dialogs'
+import { LinguaPanel } from '../LinguaPanel'
+import { LinguaView } from './LinguaView'
+import { LinguaModo } from './LinguaModo'
+import { nuovaLingua, scriviLingua, leggiLingua } from '@shared/lingue/lingua'
+import { vault } from '../../store'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const vocabolario = fs.readFileSync(path.join(__dirname, '..', '..', 'lingue', 'vocabolario.json'), 'utf8')
+let files: Record<string, string> = {}
+let host: HTMLDivElement
+let root: ReturnType<typeof createRoot>
+let mondo = 0
+
+beforeEach(() => {
+  files = {}
+  ;(window as unknown as { lore: unknown }).lore = {
+    readAux: async (p: string) => files[p] ?? null,
+    writeAux: async (p: string, t: string) => void (files[p] = t)
+  }
+  globalThis.fetch = vi.fn(async () => new Response(vocabolario)) as unknown as typeof fetch
+  // un mondo nuovo per ogni prova: niente lingue rimaste in memoria
+  vault.load({ root: `C:/mondo${++mondo}`, folders: [], files: [] } as unknown as Parameters<typeof vault.load>[0])
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  document.body.innerHTML = ''
+})
+
+const aspetta = async (ms = 30): Promise<void> => {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, ms))
+  })
+}
+const pulsante = (testo: string): HTMLButtonElement => {
+  const b = [...host.querySelectorAll('button')].find((x) => x.textContent?.includes(testo))
+  if (!b) throw new Error(`manca il pulsante «${testo}»: ${[...host.querySelectorAll('button')].map((x) => x.textContent).join(' | ')}`)
+  return b
+}
+const clic = (testo: string): void => act(() => pulsante(testo).click())
+function scrivi(el: HTMLInputElement | HTMLTextAreaElement, valore: string): void {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  act(() => {
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, valore)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+const render = (id: string): void =>
+  act(() =>
+    root.render(
+      createElement(
+        DialogProvider,
+        null,
+        createElement(LinguaModo, { id }),
+        createElement(LinguaView, {
+          id,
+          nome: 'Elfico',
+          scheda: createElement('div', { className: 'testo-nota' }, createElement(LinguaPanel, { id }))
+        })
+      )
+    )
+  )
+
+describe('scheda di una lingua', () => {
+  it('lingua nuova: si sceglie manuale, si salva il file', async () => {
+    render('l1')
+    await aspetta()
+    expect(host.textContent).toContain('Come vuoi costruire questa lingua?')
+    clic('Manuale')
+    await aspetta(500)
+    // le schede sono in cima; si parte dalla scheda con il testo
+    expect(pulsante('Scheda').getAttribute('aria-selected')).toBe('true')
+    await aspetta(500)
+    expect(leggiLingua(files['.bookoflore/lingue/l1.json'])?.modo).toBe('manuale')
+    expect(host.textContent).toContain('Lingua manuale')
+    expect(host.textContent).not.toContain('Forgia')
+    // dizionario a mano, poi la traduzione lo usa
+    clic('Dizionario')
+    clic('Nuova voce')
+    const [it, parola] = [...host.querySelectorAll<HTMLInputElement>('tbody input:not([type=checkbox])')]
+    scrivi(it, 'casa')
+    scrivi(parola, 'dom')
+    clic('Traduci')
+    scrivi(host.querySelector('textarea')!, 'la casa di Lorna')
+    expect(host.querySelector('.lingua-uscita')!.textContent).toBe('[la] dom [di] Lorna')
+    expect(pulsante('+ la')).toBeTruthy()
+    clic('Come funziona')
+    expect(host.textContent).toContain('Prefissi')
+    expect(host.textContent).not.toContain('Come nasce una parola')
+    // dal menu in alto: passa all'automatica, con conferma
+    const tipo = host.querySelector<HTMLSelectElement>('select[aria-label="Tipo di lingua"]')!
+    expect(tipo.value).toBe('manuale')
+    act(() => {
+      tipo.value = 'automatica'
+      tipo.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await aspetta()
+    clic('Passa all’automatica')
+    await aspetta(500)
+    expect(leggiLingua(files['.bookoflore/lingue/l1.json'])).toMatchObject({ modo: 'automatica', voci: [{ it: 'casa', parola: 'dom' }] })
+    expect(host.textContent).toContain('Forgia')
+  })
+
+  it('lingua automatica: traduce, genera, forgia', async () => {
+    const l = nuovaLingua('automatica')
+    l.grammatica = { togliArticoli: true, elisione: true, numeriComposti: true, prefissi: [{ prefisso: 'de', parole: ['di'] }] }
+    l.voci.push({ it: 'cuore', parola: 'lebsen' })
+    files['.bookoflore/lingue/l2.json'] = scriviLingua(l)
+    render('l2')
+    await aspetta(200)
+    clic('Traduci')
+    expect((host.querySelector('.testo-nota')!.parentElement as HTMLElement).hidden).toBe(true)
+    expect(host.textContent).toContain('Lingua automatica')
+    scrivi(host.querySelector('textarea')!, 'il cuore di spada')
+    expect(host.querySelector('.lingua-uscita')!.textContent).toBe('lebsen de-[spada]')
+    clic('Genera tutte')
+    await aspetta()
+    expect(host.querySelector('.lingua-uscita')!.textContent).not.toContain('[')
+    // inverti: dalla lingua all'italiano
+    clic('Inverti')
+    expect(host.querySelector('.lingua-uscita')!.textContent).toBe('cuore di spada')
+    // Forgia
+    clic('Forgia')
+    const cerca = host.querySelector<HTMLInputElement>('.lingua-forgia .lingua-cerca')!
+    scrivi(cerca, 'montagne')
+    act(() => cerca.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    expect(cerca.value).toBe('montagna')
+    const proposta = host.querySelector<HTMLInputElement>('.lingua-proposta input')!
+    expect(proposta.value.length).toBeGreaterThan(1)
+    clic('Aggiungi al dizionario')
+    await aspetta(500)
+    const salvata = leggiLingua(files['.bookoflore/lingue/l2.json'])!
+    expect(salvata.voci[0]).toMatchObject({ it: 'montagna', parola: proposta.value, campo: 'forgiata a mano' })
+    // Dizionario e Come funziona
+    clic('Dizionario')
+    expect(host.querySelectorAll('tbody tr').length).toBe(salvata.voci.length)
+    // selezione multipla: tutte, poi rigenera con le stesse regole (le parole restano)
+    act(() => host.querySelector<HTMLInputElement>('thead input[type=checkbox]')!.click())
+    expect(host.textContent).toContain(`${salvata.voci.length} selezionate`)
+    clic('Rigenera')
+    await aspetta(500)
+    expect(leggiLingua(files['.bookoflore/lingue/l2.json'])!.voci.map((v) => v.parola)).toEqual(salvata.voci.map((v) => v.parola))
+    // una sola, con la casella della riga
+    act(() => host.querySelectorAll<HTMLInputElement>('tbody input[type=checkbox]')[1].click())
+    expect(host.textContent).toContain(`${salvata.voci.length - 1} selezionate`)
+    clic('Come funziona')
+    expect(host.textContent).toContain('Come nasce una parola')
+    expect(host.querySelectorAll('.lingua-sorgente').length).toBe(7)
+    // regole a righe semplici, con esempi veri
+    expect(host.textContent).toContain("parole già dentro l'app")
+    expect(host.querySelectorAll('.lingua-regola').length).toBeGreaterThan(20)
+    const ebraico = [...host.querySelectorAll<HTMLInputElement>('.lingua-sorgente')[0].querySelectorAll('.lingua-lettere')].map(
+      (i) => i.value
+    )
+    expect(ebraico).toContain('ch')
+    expect(host.querySelector('.lingua-prove')!.textContent).toContain('bayith')
+  })
+})

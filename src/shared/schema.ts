@@ -208,7 +208,8 @@ export const TYPES: TypeDef[] = [
         'languages.followingLanguages'
       ])
     ],
-    sections: ['Tradizioni']
+    // le regole a parole (pronuncia, grammatica); il dizionario sta in .bookoflore/lingue
+    sections: ['Regole', 'Tradizioni']
   },
   {
     id: 'eventi',

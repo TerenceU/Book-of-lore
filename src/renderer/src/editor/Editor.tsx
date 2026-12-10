@@ -5,9 +5,11 @@ import { Markdown } from '@tiptap/markdown'
 import Placeholder from '@tiptap/extension-placeholder'
 import { WikiLink } from './wikiLink'
 import { WikiSuggest } from './wikiSuggest'
+import { LinguaMark } from './linguaMark'
+import { vociLingue } from './linguaAzioni'
 import { Autocorrect } from './autocorrect'
 import { Shortcuts, EDITOR_ACTIONS } from './shortcuts'
-import { EDITOR_SHORTCUTS, type EditorShortcutId, keyAttrs, titleWith } from '../shortcuts'
+import { BUTTON_SHORTCUTS, EDITOR_SHORTCUTS, type EditorShortcutId, buttonAttrs, keyAttrs, titleWith } from '../shortcuts'
 import { Proofing, blockText, proofAt, refreshMeta } from './proofing'
 import { DictionaryPanel, type DictionaryTarget } from '../ui/DictionaryPanel'
 import { matchCase } from '@shared/thesaurus'
@@ -54,12 +56,13 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         heading: { levels: [1, 2, 3, 4] }
       }),
       Markdown.configure({ markedOptions: { gfm: true } }),
-      Placeholder.configure({ placeholder: placeholder ?? 'Scrivi qui… usa [[Nome]] per collegare un\'altra scheda.' }),
+      Placeholder.configure({ placeholder: placeholder ?? "Scrivi qui… usa [[Nome]] per collegare un'altra scheda." }),
       WikiLink.configure({
         onOpen: (t, n) => cb.current.onOpenLink(t, n),
         exists: (t) => !!vault.resolve(t)
       }),
       WikiSuggest,
+      LinguaMark,
       Shortcuts,
       Autocorrect.configure({
         prefs: getEditorPrefs,
@@ -72,7 +75,16 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         doubts: () => getEditorPrefs().dubbi,
         style: () => {
           const p = getEditorPrefs()
-          return p.stile ? { frasi: p.stileFrasi, avverbi: p.stileAvverbi, semplici: p.stileSemplici, passivo: p.stilePassivo, ripetizioni: p.stileRipetizioni, ripetizioniAmbito: p.ripetizioniAmbito } : null
+          return p.stile
+            ? {
+                frasi: p.stileFrasi,
+                avverbi: p.stileAvverbi,
+                semplici: p.stileSemplici,
+                passivo: p.stilePassivo,
+                ripetizioni: p.stileRipetizioni,
+                ripetizioniAmbito: p.ripetizioniAmbito
+              }
+            : null
         },
         tics: () => (cb.current.path && getEditorPrefs().tic ? ticMatcherFor(cb.current.path) : null),
         world: () => worldNames && getEditorPrefs().mondo,
@@ -93,7 +105,9 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     shouldRerenderOnTransaction: true,
     onUpdate: ({ editor }) => {
       // un [[collegamento]] rimasto testo semplice non va salvato con i caratteri di escape
-      const md = editor.getMarkdown().replace(/\\\[\\\[([^\n]+?)\\\]\\\]/g, (_, inner: string) => `[[${inner.replace(/\\([[\]|#])/g, '$1')}]]`)
+      const md = editor
+        .getMarkdown()
+        .replace(/\\\[\\\[([^\n]+?)\\\]\\\]/g, (_, inner: string) => `[[${inner.replace(/\\([[\]|#])/g, '$1')}]]`)
       last.current = md
       cb.current.onChange(md)
     }
@@ -139,7 +153,8 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     let marks = at ? proofAt(editor.state, at.pos) : []
     if (!marks.length && !empty) marks = proofAt(editor.state, from)
     // sul telefono il menu della tastiera resta; il nostro serve per correzioni e «Crea nel Mondo»
-    const sentenceLevel = (s: (typeof marks)[number]['spec']): boolean => s.kind === 'style' && (s.style === 'difficile' || s.style === 'moltoDifficile' || s.style === 'troppiAvverbi')
+    const sentenceLevel = (s: (typeof marks)[number]['spec']): boolean =>
+      s.kind === 'style' && (s.style === 'difficile' || s.style === 'moltoDifficile' || s.style === 'troppiAvverbi')
     if (window.lore.platform === 'android' && !selected && marks.every((m) => sentenceLevel(m.spec))) return
     e.preventDefault()
     const items: MenuItem[] = []
@@ -150,7 +165,11 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
       const sp = m.spec
       if (sp.kind === 'gram') {
         const fix = sp.fix
-        if (fix !== null) items.push({ label: fix.trim() ? `✓ ${apos(fix)}` : fix ? '✓ Uno spazio solo' : '✓ Togli la ripetizione', action: put(m.from, m.to, apos(fix)) })
+        if (fix !== null)
+          items.push({
+            label: fix.trim() ? `✓ ${apos(fix)}` : fix ? '✓ Uno spazio solo' : '✓ Togli la ripetizione',
+            action: put(m.from, m.to, apos(fix))
+          })
         for (const line of sp.why.split('\n')) items.push({ label: line, disabled: true })
       } else if (sp.kind === 'style') {
         if (sp.fix) items.push({ label: `✓ ${apos(sp.fix)}`, action: put(m.from, m.to, apos(sp.fix)) })
@@ -177,7 +196,10 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
             editor
               .chain()
               .focus()
-              .insertContentAt({ from: m.from, to: m.to }, { type: 'wikiLink', attrs: { target, alias: target === text ? null : text, heading: null } })
+              .insertContentAt(
+                { from: m.from, to: m.to },
+                { type: 'wikiLink', attrs: { target, alias: target === text ? null : text, heading: null } }
+              )
               .run()
         })
       }
@@ -212,6 +234,11 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
           action: () => void createFromSelection(t, from, to, selected)
         }))
       })
+      items.push({ label: '', separator: true })
+    }
+    // testo in una lingua inventata: tradurre, segnare, ritradurre
+    if (selected || editor.isActive('lingua')) {
+      items.push({ label: '🗣 Lingue', children: vociLingue(editor, dialogs.toast) })
       items.push({ label: '', separator: true })
     }
     if (window.lore.platform !== 'android') {
@@ -262,7 +289,10 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
   /** Mette la parola scelta nel Dizionario al posto del testo selezionato. */
   const pickFromDictionary = (word: string): void => {
     if (!editor || !dict || dict.target.current === null) return
-    const now = dict.from <= editor.state.doc.content.size && dict.to <= editor.state.doc.content.size ? editor.state.doc.textBetween(dict.from, dict.to, ' ') : ''
+    const now =
+      dict.from <= editor.state.doc.content.size && dict.to <= editor.state.doc.content.size
+        ? editor.state.doc.textBetween(dict.from, dict.to, ' ')
+        : ''
     if (now !== dict.target.current) {
       dialogs.toast('Il testo è cambiato: seleziona di nuovo le parole e riapri il Dizionario')
       setDict({ ...dict, target: { ...dict.target, current: null } })
@@ -270,7 +300,12 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     }
     let t = word === dict.target.original ? word : matchCase(word, dict.target.current)
     if (getEditorPrefs().apostrofo) t = t.replace(/'/g, '’')
-    editor.chain().focus().insertContentAt({ from: dict.from, to: dict.to }, t).setTextSelection({ from: dict.from, to: dict.from + t.length }).run()
+    editor
+      .chain()
+      .focus()
+      .insertContentAt({ from: dict.from, to: dict.to }, t)
+      .setTextSelection({ from: dict.from, to: dict.from + t.length })
+      .run()
     setDict({ from: dict.from, to: dict.from + t.length, target: { ...dict.target, current: t } })
   }
 
@@ -333,6 +368,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
 type Ed = NonNullable<ReturnType<typeof useEditor>>
 
 function Toolbar({ editor, worldNames, path }: { editor: Ed; worldNames: boolean; path?: string }): React.JSX.Element {
+  const dialogs = useDialogs()
   /** Un pulsante legato a una scorciatoia: stesso comando, e il tasto si vede tenendo premuto Ctrl. */
   const b = (label: string, id: EditorShortcutId, active: boolean): React.JSX.Element => (
     <button
@@ -365,6 +401,20 @@ function Toolbar({ editor, worldNames, path }: { editor: Ed; worldNames: boolean
       <span className="sep" />
       {b('↶', 'undo', false)}
       {b('↷', 'redo', false)}
+      <span className="sep" />
+      <button
+        type="button"
+        title={titleWith(BUTTON_SHORTCUTS.langMenu, 'Lingue: traduci la selezione o segnala come scritta in una lingua')}
+        className={editor.isActive('lingua') ? 'on' : ''}
+        {...buttonAttrs(BUTTON_SHORTCUTS.langMenu)}
+        onMouseDown={(e) => {
+          e.preventDefault()
+          const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+          dialogs.menu(r.left, r.bottom, vociLingue(editor, dialogs.toast))
+        }}
+      >
+        🗣
+      </button>
       <CheckMenu editor={editor} worldNames={worldNames} path={path} />
     </div>
   )

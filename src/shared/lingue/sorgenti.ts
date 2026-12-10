@@ -1,0 +1,229 @@
+// Le lingue vere da cui il sistema automatico può prendere le parole, con la trascrizione proposta.
+// Ogni lingua inventata ne tiene una copia e può cambiarla.
+import { semplifica, type Passo } from './trascrivi'
+
+export interface Sorgente {
+  /** Codice breve: he, fi, is, eg, fr, it, en (o uno scelto a mano). */
+  codice: string
+  nome: string
+  /** Abbreviazione nell'origine delle parole: «radice ebr. lêb + fr. sein». */
+  abbr: string
+  passi: Passo[]
+  /** Lettere speciali da offrire come pulsanti nella Forgia. */
+  caratteri?: string[]
+  /** Elenco di parole caricato a mano (italiano → parola), per le lingue che non sono nel vocabolario. */
+  parole?: Record<string, string>
+}
+
+const s = (da: string, a = ''): Passo => ({ tipo: 'sostituisci', da, a })
+const MIN: Passo = { tipo: 'minuscole' }
+const ACC: Passo = { tipo: 'togliAccenti' }
+
+const EGIZIANO: Record<string, string> = {
+  ꜣ: 'a',
+  Ꜣ: 'a',
+  ꜥ: "'",
+  Ꜥ: "'",
+  j: 'i',
+  y: 'i',
+  w: 'u',
+  ḥ: 'h',
+  ḫ: 'kh',
+  ẖ: 'kh',
+  š: 'sh',
+  z: 's',
+  ś: 's',
+  ḏ: 'dj',
+  ṯ: 'tj',
+  q: 'q',
+  ḳ: 'q',
+  k: 'k',
+  g: 'g',
+  t: 't',
+  d: 'd',
+  b: 'b',
+  p: 'p',
+  f: 'f',
+  m: 'm',
+  n: 'n',
+  r: 'r',
+  l: 'l',
+  h: 'h',
+  s: 's',
+  i: 'i',
+  e: 'e',
+  a: 'a',
+  u: 'u',
+  o: 'o'
+}
+
+const SORGENTI_SCRITTE: Sorgente[] = [
+  {
+    codice: 'he',
+    nome: 'Ebraico',
+    abbr: 'ebr.',
+    passi: [
+      s('ᵉ', 'e'),
+      s('[ʼ’]'),
+      s('ʻ', "'"),
+      s('[çÇ]', 's'),
+      ACC,
+      MIN,
+      s("[^a-z']"),
+      s('ow', 'o'),
+      s('uw', 'u'),
+      s('iy', 'i'),
+      s('ch', 'kh'),
+      s('ts', 'tz'),
+      s('ph', 'f'),
+      s('th', 't'),
+      s('bh', 'v'),
+      s('([aeiou])h$', '$1'),
+      s("^'+"),
+      s("'+$"),
+      s("([^aeiou'])\\1+", '$1'),
+      s('([aeiou])\\1+', '$1')
+    ]
+  },
+  {
+    codice: 'fi',
+    nome: 'Finlandese',
+    abbr: 'finl.',
+    passi: [MIN, s('j', 'y_'), s('ä', 'e'), s('ö', 'eu'), s('y(?!_)', 'i'), s('y_', 'y'), s('å', 'o'), s('[^a-z]')]
+  },
+  {
+    codice: 'is',
+    nome: 'Islandese',
+    abbr: 'isl.',
+    passi: [
+      MIN,
+      s('þ', 'th'),
+      s('ð', 'dh'),
+      s('æ', 'ai'),
+      s('ö', 'eu'),
+      s('á', 'au'),
+      s('é', 'ie'),
+      s('[íý]', 'i'),
+      s('ó', 'ou'),
+      s('ú', 'u'),
+      s('y', 'i'),
+      s('j', 'y'),
+      s('^hv', 'kv'),
+      // eldur → eld, ma solo nelle parole lunghe
+      s('(?<=^.{3,})(ur|ir)$'),
+      ACC,
+      s('[^a-z]')
+    ]
+  },
+  {
+    codice: 'eg',
+    nome: 'Egiziano antico',
+    abbr: 'egiz.',
+    caratteri: ['ꜣ', 'ꜥ', 'ḥ', 'ḫ', 'ẖ', 'š', 'ḏ', 'ṯ', 'ḳ'],
+    passi: [
+      s('i̯', 'i'),
+      s('u̯', 'u'),
+      s('\\(.*?\\)'),
+      s('[.=\\-\\s⸗~ʾ\\[\\]⸢⸣〈〉]'),
+      { tipo: 'mappa', tabella: EGIZIANO },
+      // come pronunciano gli egittologi: «e» tra due consonanti, «a» accanto al colpo '
+      { tipo: 'vocaleTraConsonanti', vocale: 'e', gruppi: ['kh', 'sh', 'dj', 'tj'], vicino: { "'": 'a' } },
+      s("^'", 'a'),
+      s("'$", 'a'),
+      s('([aeiou])\\1+', '$1')
+    ]
+  },
+  {
+    codice: 'fr',
+    nome: 'Francese',
+    abbr: 'fr.',
+    passi: [
+      MIN,
+      s('œ', 'oe'),
+      s('æ', 'ae'),
+      s('ç', 's'),
+      ACC,
+      s('[^a-z]'),
+      s('c(?=[aou])', 'k'),
+      s('c$', 'k'),
+      s('eaux?$', 'o'),
+      s('eau', 'o'),
+      s('au', 'o'),
+      s('oeu', 'eu'),
+      s('oe', 'eu'),
+      s('oi', 'wa'),
+      s('ai|ei', 'e'),
+      s('ch', 'sh'),
+      s('qu', 'k'),
+      s('ph', 'f'),
+      s('th', 't'),
+      s('gn', 'ny'),
+      s('ill(e)?$', 'y'),
+      s('c([eiy])', 's$1'),
+      s('c', 'k'),
+      s('gu([ei])', 'g$1'),
+      s('g([ei])', 'j$1'),
+      s('^h'),
+      s('y', 'i'),
+      // finali mute
+      s('(er|ez)$', 'e'),
+      s('[stdxzp]+$'),
+      s('([^aeiou])e$', '$1'),
+      s('(?<=^.{3,})e$'),
+      s('([^aeiou])\\1+', '$1'),
+      { tipo: 'seVuotaOriginale' }
+    ]
+  },
+  {
+    codice: 'it',
+    nome: 'Italiano',
+    abbr: 'it.',
+    passi: [
+      MIN,
+      ACC,
+      s('[^a-z]'),
+      s('ch', 'k'),
+      s('gh', 'g'),
+      s('h'),
+      s('sci(?=[aeou])', 'sh'),
+      s('sc(?=[ei])', 'sh'),
+      s('gli', 'li'),
+      s('gn', 'ny'),
+      s('ci(?=[aou])', 'c'),
+      s('gi(?=[aou])', 'j'),
+      s('g(?=[ei])', 'j'),
+      s('c(?![ei])', 'k'),
+      s('qu', 'kw'),
+      s('([^aeiou])\\1+', '$1')
+    ]
+  },
+  {
+    codice: 'en',
+    nome: 'Inglese',
+    abbr: 'ingl.',
+    passi: [
+      MIN,
+      ACC,
+      s('[^a-z]'),
+      s('ph', 'f'),
+      s('ck', 'k'),
+      s('qu', 'kw'),
+      s('c(?=[eiy])', 's'),
+      s('c', 'k'),
+      s('x', 'ks'),
+      s('ee', 'i'),
+      s('oo', 'u'),
+      s('y$', 'i'),
+      s('(?<=^.{3,})e$'),
+      s('([^aeiou])\\1+', '$1')
+    ]
+  }
+]
+
+/** Le lingue pronte, con le regole scritte nel modo più semplice da leggere. */
+export const SORGENTI: Sorgente[] = SORGENTI_SCRITTE.map((s) => ({ ...s, passi: semplifica(s.passi) }))
+
+/** Le lingue di cui l'app ha già il vocabolario: le loro parole si trovano da sole. */
+export const CON_VOCABOLARIO = new Set(SORGENTI.map((s) => s.codice))
+
+export const sorgentePredefinita = (codice: string): Sorgente | undefined => SORGENTI.find((x) => x.codice === codice)

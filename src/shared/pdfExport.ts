@@ -2,6 +2,7 @@
 // Qui si prepara solo la descrizione del documento per pdfmake; il PDF lo fanno pdfRender (app) o i test (Node).
 
 import { marked, type Token, type Tokens } from 'marked'
+import { togliSegni } from './lingue/segno'
 import type { Content, ContentText, Style, TDocumentDefinitions } from 'pdfmake/interfaces'
 import {
   type ExportLayout,
@@ -131,7 +132,9 @@ export function markdownToPdf(md: string, g: Geometry, headingBase = 2): Content
           const items = list.items.map(
             (it) =>
               ({
-                text: it.tokens.flatMap((x) => (x.type === 'text' || x.type === 'paragraph' ? runs((x as Tokens.Text).tokens ?? [x]) : [])) as Inline,
+                text: it.tokens.flatMap((x) =>
+                  x.type === 'text' || x.type === 'paragraph' ? runs((x as Tokens.Text).tokens ?? [x]) : []
+                ) as Inline,
                 alignment: 'left'
               }) as ContentText
           )
@@ -154,7 +157,8 @@ export function markdownToPdf(md: string, g: Geometry, headingBase = 2): Content
       }
     }
   }
-  blocks(marked.lexer(stripWikiLinks(md), { gfm: true }))
+  // il testo nelle lingue inventate esce in corsivo
+  blocks(marked.lexer(togliSegni(stripWikiLinks(md), true), { gfm: true }))
   return out
 }
 
@@ -167,7 +171,10 @@ function heading(text: Inline, depth: number): ContentText {
 /** Il frontespizio. */
 function titlePage(root: ExportNode, opts: ExportOptions, g: Geometry): Content[] {
   const out: Content[] = []
-  const contacts = (opts.contacts ?? '').split('\n').map((s) => s.trim()).filter(Boolean)
+  const contacts = (opts.contacts ?? '')
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean)
   const top = contacts.length > 0 || !!opts.wordCount
   let used = 0
   if (top) {
@@ -271,7 +278,13 @@ export function buildPdfDefinition(root: ExportNode, opts: ExportOptions): TDocu
         ? (current: number): Content =>
             hasTitlePage && current === 1
               ? ''
-              : { text: headerPrefix + current, alignment: 'right', fontSize: size, lineHeight: lf, margin: [g.margin, g.margin * 0.5, g.margin, 0] }
+              : {
+                  text: headerPrefix + current,
+                  alignment: 'right',
+                  fontSize: size,
+                  lineHeight: lf,
+                  margin: [g.margin, g.margin * 0.5, g.margin, 0]
+                }
         : undefined,
     footer:
       l.pageNumbers === 'footer'

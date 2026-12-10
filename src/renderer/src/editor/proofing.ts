@@ -68,11 +68,13 @@ export function proofAt(state: EditorState, pos: number): { from: number; to: nu
 /**
  * Il testo di un paragrafo con un carattere per ogni posizione: i collegamenti [[…]] e gli a capo
  * contano uno (￼), anche se Tiptap li leggerebbe col loro testo (e le posizioni dopo slitterebbero).
+ * Con `senzaLingue` anche il testo nelle lingue inventate diventa ￼: il correttore lo salta.
  */
-export function blockText(node: PmNode): string {
+export function blockText(node: PmNode, senzaLingue = false): string {
   let out = ''
   node.forEach((child) => {
-    out += child.isText ? child.text! : '￼'.repeat(child.nodeSize)
+    const straniero = senzaLingue && child.isText && child.marks.some((m) => m.type.name === 'lingua')
+    out += child.isText && !straniero ? child.text! : '￼'.repeat(child.nodeSize)
   })
   return out
 }
@@ -89,7 +91,7 @@ function build(doc: PmNode, o: ProofingOptions, typing: number | null): Decorati
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true
     if (node.type.spec.code) return false
-    const text = blockText(node)
+    const text = blockText(node, true)
     const start = pos + 1
     const tokens = tokenize(text)
     const named: [number, number][] = []
@@ -112,37 +114,55 @@ function build(doc: PmNode, o: ProofingOptions, typing: number | null): Decorati
       }
     }
     if (spellOn) {
-      const hints = grammarHints(text, tokens, { accents: o.accents?.() ?? false, sentences: o.sentences?.() ?? false, doubts: o.doubts?.() ?? false, isWord: isDictWord })
+      const hints = grammarHints(text, tokens, {
+        accents: o.accents?.() ?? false,
+        sentences: o.sentences?.() ?? false,
+        doubts: o.doubts?.() ?? false,
+        isWord: isDictWord
+      })
       for (const t of tokens) {
         if (typing !== null && start + t.from <= typing && typing <= start + t.to) continue
         if (named.some(([a, b]) => t.from >= a && t.to <= b)) continue
         // già sottolineata in blu con la correzione (perchè → perché)
         if (hints.some((h) => h.fix !== null && !h.soft && t.from >= h.from && t.to <= h.to)) continue
         if (isKnown(t.text) === false)
-          decos.push(Decoration.inline(start + t.from, start + t.to, { class: 'sp-err' }, { kind: 'spell', word: t.text } satisfies ProofSpec))
+          decos.push(
+            Decoration.inline(start + t.from, start + t.to, { class: 'sp-err' }, { kind: 'spell', word: t.text } satisfies ProofSpec)
+          )
       }
       for (const h of hints) {
         if (typing !== null && start + h.from <= typing && typing <= start + h.to) continue
         decos.push(
-          Decoration.inline(start + h.from, start + h.to, { class: h.soft ? 'sp-maybe' : 'sp-gram', title: h.why }, { kind: 'gram', fix: h.fix, why: h.why, soft: h.soft } satisfies ProofSpec)
+          Decoration.inline(start + h.from, start + h.to, { class: h.soft ? 'sp-maybe' : 'sp-gram', title: h.why }, {
+            kind: 'gram',
+            fix: h.fix,
+            why: h.why,
+            soft: h.soft
+          } satisfies ProofSpec)
         )
       }
     }
     if (style)
       for (const h of styleHints(text, tokens, { ...style, isWord: isDictWord, skip: named }))
         decos.push(
-          Decoration.inline(
-            start + h.from,
-            start + h.to,
-            h.kind === 'troppiAvverbi' ? {} : { class: 'st-' + h.kind },
-            { kind: 'style', style: h.kind, why: h.why, fix: h.fix } satisfies ProofSpec
-          )
+          Decoration.inline(start + h.from, start + h.to, h.kind === 'troppiAvverbi' ? {} : { class: 'st-' + h.kind }, {
+            kind: 'style',
+            style: h.kind,
+            why: h.why,
+            fix: h.fix
+          } satisfies ProofSpec)
         )
     if (tics?.size)
       for (const m of tics.match(text, tokens)) {
         if (named.some(([a, b]) => m.from < b && m.to > a)) continue
         decos.push(
-          Decoration.inline(start + m.from, start + m.to, { class: 'tc-' + m.tic.kind, title: m.tic.why }, { kind: 'tic', tic: m.tic.kind, id: m.tic.id, label: m.tic.label, why: m.tic.why } satisfies ProofSpec)
+          Decoration.inline(start + m.from, start + m.to, { class: 'tc-' + m.tic.kind, title: m.tic.why }, {
+            kind: 'tic',
+            tic: m.tic.kind,
+            id: m.tic.id,
+            label: m.tic.label,
+            why: m.tic.why
+          } satisfies ProofSpec)
         )
       }
     return false
