@@ -8,6 +8,10 @@ import { gulpeaseLabel, readability } from '@shared/style'
 import type { EditorPrefs } from '@shared/autocorrect'
 import { setEditorPrefs, useEditorPrefs } from '../editorPrefs'
 import { blockText, proofKey, type ProofSpec } from './proofing'
+import { TIC_CATEGORIES, type TicKind, type TicSettings } from '@shared/tics'
+import { bookOf } from '@shared/manuscript'
+import { bookPath } from '../ticsStore'
+import { openTicReport } from '../ticReport'
 
 type BoolPref = { [K in keyof EditorPrefs]: EditorPrefs[K] extends boolean ? K : never }[keyof EditorPrefs]
 
@@ -38,6 +42,11 @@ const STYLE_GROUPS: Group[] = [
   { id: 'rip', label: 'Ripetizioni nel paragrafo', swatch: 'st-ripetizione', pref: 'stileRipetizioni', match: (s) => s.kind === 'style' && s.style === 'ripetizione' }
 ]
 
+const TIC_GROUPS: Group[] = [
+  { id: 'tc-lista', label: 'Tic della tua lista', swatch: 'tc-lista', match: (s) => s.kind === 'tic' && s.tic === 'lista' },
+  ...TIC_CATEGORIES.map((c) => ({ id: 'tc-' + c.id, label: 'Tic: ' + c.label.toLowerCase(), swatch: 'tc-' + c.id, match: (s: ProofSpec) => s.kind === 'tic' && s.tic === (c.id as TicKind) }))
+]
+
 interface Found {
   from: number
   to: number
@@ -46,7 +55,7 @@ interface Found {
 
 const MAX_LIST = 200
 
-export function CheckMenu({ editor, worldNames }: { editor: TiptapEditor; worldNames: boolean }): React.JSX.Element {
+export function CheckMenu({ editor, worldNames, path }: { editor: TiptapEditor; worldNames: boolean; path?: string }): React.JSX.Element {
   const p = useEditorPrefs()
   const [open, setOpen] = useState(false)
   const [section, setSection] = useState<string | null>(null)
@@ -129,6 +138,14 @@ export function CheckMenu({ editor, worldNames }: { editor: TiptapEditor; worldN
     )
   }
 
+  const setTics = (v: Partial<TicSettings>): void => setEditorPrefs({ tics: { ...p.tics, ...v } })
+  const ticMode = (m: TicSettings['modo'], label: string): React.JSX.Element => (
+    <label className="cm-check">
+      <input type="radio" name="cm-tic-modo" checked={p.tics.modo === m} onChange={() => setTics({ modo: m })} />
+      <span>{label}</span>
+    </label>
+  )
+
   /** Leggibilità del testo intero (indice Gulpease). */
   const readable = (): React.JSX.Element | null => {
     if (!p.stile) return null
@@ -189,9 +206,48 @@ export function CheckMenu({ editor, worldNames }: { editor: TiptapEditor; worldN
           )}
           {readable()}
 
+          {path && bookOf(path) && (
+            <>
+              <h3>Tic di scrittura</h3>
+              {toggle('tic', 'Evidenzia i tic', p.tics.modo === 'lista' ? 'tc-lista' : 'tc-parole')}
+              {p.tic && (
+                <div className="cm-indent">
+                  {ticMode('automatica', 'Ricerca automatica')}
+                  {p.tics.modo === 'automatica' && (
+                    <div className="cm-indent">
+                      {TIC_CATEGORIES.map((c) => (
+                        <label className="cm-check" key={c.id}>
+                          <input type="checkbox" checked={p.tics.categorie[c.id]} onChange={(e) => setTics({ categorie: { ...p.tics.categorie, [c.id]: e.target.checked } })} />
+                          <span className={'cm-swatch tc-' + c.id} />
+                          <span>{c.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  {ticMode('lista', 'Lista di tic')}
+                </div>
+              )}
+              <button
+                type="button"
+                className="link-button cm-report"
+                onClick={() => {
+                  setOpen(false)
+                  const b = bookPath(path)
+                  if (b) openTicReport({ path: b, name: bookOf(path)! })
+                }}
+              >
+                🔎 Rapporto tic del libro
+              </button>
+            </>
+          )}
+
           <h3>Segnalazioni</h3>
           {(() => {
-            const groups = [...CHECK_GROUPS.filter((g) => p.ortografia && (!g.pref || p[g.pref])), ...(p.stile ? STYLE_GROUPS.filter((g) => !g.pref || p[g.pref]) : [])]
+            const groups = [
+              ...CHECK_GROUPS.filter((g) => p.ortografia && (!g.pref || p[g.pref])),
+              ...(p.stile ? STYLE_GROUPS.filter((g) => !g.pref || p[g.pref]) : []),
+              ...(p.tic ? TIC_GROUPS : [])
+            ]
             const shown = groups.map(list).filter(Boolean)
             return shown.length ? shown : <p className="cm-empty">Niente da segnalare.</p>
           })()}

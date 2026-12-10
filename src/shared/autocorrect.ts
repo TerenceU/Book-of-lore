@@ -4,6 +4,7 @@
 export type QuoteStyle = 'caporali' | 'alte' | 'dritte'
 
 import { type MarkId, type MarkLook, DEFAULT_LOOKS, cleanLooks } from './marks'
+import { type TicSettings, DEFAULT_TIC_SETTINGS, cleanTicSettings } from './tics'
 
 export interface EditorPrefs {
   /** Maiuscola a inizio frase e a inizio paragrafo. */
@@ -40,6 +41,10 @@ export interface EditorPrefs {
   stileRipetizioni: boolean
   /** Ripetizioni contate nella stessa frase (più blando) o nello stesso paragrafo. */
   ripetizioniAmbito: 'frase' | 'paragrafo'
+  /** Evidenzia i tic di scrittura (parole, espressioni, gesti… ripetuti in tutto il libro). */
+  tic: boolean
+  /** Come si cercano i tic: ricerca automatica o lista, confronto, categorie. */
+  tics: TicSettings
   /** Aspetto di ogni segnalazione: colorata o sottolineata, e il colore. */
   aspetto: Record<MarkId, MarkLook>
   /** Corregge da solo gli errori di battitura evidenti col primo suggerimento del dizionario (Coem → Come). */
@@ -93,6 +98,8 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   stilePassivo: true,
   stileRipetizioni: true,
   ripetizioniAmbito: 'paragrafo',
+  tic: true,
+  tics: DEFAULT_TIC_SETTINGS,
   aspetto: DEFAULT_LOOKS,
   battitura: true,
   mondo: true,
@@ -121,6 +128,8 @@ export function cleanEditorPrefs(raw: unknown): EditorPrefs {
     stilePassivo: bool(r.stilePassivo, true),
     stileRipetizioni: bool(r.stileRipetizioni, true),
     ripetizioniAmbito: r.ripetizioniAmbito === 'frase' ? 'frase' : 'paragrafo',
+    tic: bool(r.tic, true),
+    tics: cleanTicSettings(r.tics),
     aspetto: cleanLooks(r.aspetto),
     battitura: bool(r.battitura, true),
     mondo: bool(r.mondo, true),

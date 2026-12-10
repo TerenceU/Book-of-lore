@@ -3331,3 +3331,59 @@ body.scrittura-piena .panes.split .pane {
 .pfix-pick .dict-note {
   padding: 0.4rem 0.6rem;
 }
+
+/* ---- Rapporto dei tic (pannello a destra, come il Dizionario) ---- */
+.tr-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-size: 1.05rem;
+  padding-left: 0.3rem;
+}
+.tr-summary {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 0.88rem;
+  color: var(--ink-faint);
+}
+.tr-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tr-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tr-detail {
+  margin: 0 0 0.5rem 1.4rem;
+}
+.tr-why {
+  margin: 0.1rem 0 0.3rem;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+.tr-scene-name {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  font-variant: small-caps;
+  color: var(--ink-faint);
+}
+.tr-detail .cm-list {
+  margin-left: 0;
+}
+.pref-check.disabled {
+  opacity: 0.55;
+}
+.tic-list {
+  font: inherit;
+  width: 100%;
+  resize: vertical;
+}
+.cm-report {
+  display: block;
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+}

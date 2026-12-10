@@ -16,6 +16,7 @@ import { startAutoExport, stopAutoExport } from './autoExport'
 import { isScene } from '@shared/manuscript'
 import { libriRoot } from './libri'
 import { openMenuAtFocus } from './keyMenu'
+import { TicReportPanel } from './ui/TicReportPanel'
 import { closeTab, cycleTab, EMPTY_TABS, normalizeTabs, openBeside, openTab, remapTabs, showIn, toggleSplit, type Pane, type Tabs } from './tabs'
 
 /** Schede che non sono file (es. la linea del tempo). */
@@ -471,6 +472,7 @@ function Workspace(): React.JSX.Element {
         </div>
       </div>
       {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} onOpen={openPath} />}
+      <TicReportPanel onOpen={openPath} />
     </div>
   )
 }

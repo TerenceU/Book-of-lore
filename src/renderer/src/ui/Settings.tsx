@@ -6,10 +6,11 @@ import { PrefsForm } from './WritingDiary'
 import { EditorPrefsForm } from './EditorPrefsForm'
 import { MarksPrefsForm } from './MarksPrefsForm'
 import { PersonalFixesEditor } from './PersonalFixes'
+import { TicPrefsForm } from './TicPrefsForm'
 
 const REPO = 'https://github.com/TerenceU/Book-of-lore'
 
-type Section = 'info' | 'manoscritto' | 'editor' | 'correzioni' | 'personali' | 'updates'
+type Section = 'info' | 'manoscritto' | 'editor' | 'correzioni' | 'personali' | 'tic' | 'updates'
 
 export function SettingsButton({ className }: { className?: string }): React.JSX.Element {
   const [open, setOpen] = useState(false)
@@ -55,6 +56,9 @@ function SettingsDialog({ onClose }: { onClose: () => void }): React.JSX.Element
           <button type="button" className={'sub sub2' + (section === 'personali' ? ' active' : '')} onClick={() => setSection('personali')}>
             Correzioni personali
           </button>
+          <button type="button" className={'sub sub2' + (section === 'tic' ? ' active' : '')} onClick={() => setSection('tic')}>
+            Ricerca tic
+          </button>
           <button type="button" className={section === 'updates' ? 'active' : ''} onClick={() => setSection('updates')}>
             Aggiornamenti
           </button>
@@ -69,6 +73,8 @@ function SettingsDialog({ onClose }: { onClose: () => void }): React.JSX.Element
             <MarksPrefsForm onPersonal={() => setSection('personali')} />
           ) : section === 'personali' ? (
             <PersonalFixesEditor />
+          ) : section === 'tic' ? (
+            <TicPrefsForm onLooks={() => setSection('correzioni')} />
           ) : (
             <UpdatesPanel />
           )}</div>

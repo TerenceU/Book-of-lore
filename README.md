@@ -59,6 +59,12 @@ lingue, eventi… salvate come normali file **Markdown** compatibili con Obsidia
   collegate dal Wikizionario, e per le frasi le parole il cui significato le contiene («colore dell'oro» → aurato).
   Clic su una parola: va nel testo al posto della selezione (si può provarne una dopo l'altra, o rimettere quella di
   prima); «›» la cerca a sua volta.
+- **Tic di scrittura**: parole, espressioni, gesti (sospirò, annuì, scosse la testa), verbi filtro (si accorse, vide che),
+  inizi di frase e punteggiatura che tornano troppo spesso in tutto il libro, evidenziati nel testo. Ricerca automatica
+  (confronto con l'italiano comune e/o coi propri testi, categorie come filtri, sensibilità) oppure una lista personale
+  (Opzioni › Manoscritto › Correzioni › Ricerca tic; «sospir*» vale per tutte le forme). Si accendono dal menu ☰ dell'editor;
+  colori e stile in Correzioni. Tasto destro su libro, capitolo o scena › «🔎 Rapporto tic di scrittura»: elenco dei tic con
+  quante volte e dove; un clic apre la scena col tic selezionato, 📖 cerca alternative nel Dizionario.
 - **Nomi del Mondo nel manoscritto**: personaggi, luoghi, razze… scritti nel testo (titoli e altri nomi delle schede,
   anche al plurale: «passotti» per la scheda Passotto; nome o cognome da soli con la maiuscola: «Finn» per Finn Morrow;
   altri modi di chiamarli si aggiungono in «Altri nomi ed epiteti» della scheda) prendono il colore del loro tipo. In Opzioni › Editor di testo si sceglie se distinguere le maiuscole
@@ -177,3 +183,5 @@ e resta un file a parte; Hunspell in WebAssembly (`src/renderer/src/spell/vendor
 Hunspell: MPL 1.1 / GPL 2 / LGPL 2.1).
 Il dizionario dei sinonimi (`src/renderer/src/spell/thes`, thesaurus italiano di LibreOffice, © Daniela Volta, LibreItalia e altri)
 è GPL-3.0 e resta un file a parte. Le voci del Wikizionario si leggono in rete (testi CC BY-SA).
+La lista di frequenze dell'italiano (`src/renderer/src/spell/freq`, ridotta da [FrequencyWords](https://github.com/hermitdave/FrequencyWords),
+© Hermit Dave, dai sottotitoli di OpenSubtitles) è CC BY-SA 4.0 e resta un file a parte.

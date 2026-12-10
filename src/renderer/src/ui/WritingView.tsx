@@ -200,7 +200,7 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
         </h1>
       </header>
       <section className="writing-page" style={{ fontSize: `${stats.zoom * 100}%` }} aria-label="Testo della scena">
-        <Editor key={note.path} value={body} onChange={onText} onOpenLink={onOpenLink} placeholder="C'era una volta…" worldNames />
+        <Editor key={note.path} value={body} onChange={onText} onOpenLink={onOpenLink} placeholder="C'era una volta…" worldNames path={note.path} />
       </section>
       <footer className="writing-bar" aria-label="Barra di scrittura">
         <span className="wb-count" title={`${fmt(chars)} caratteri`}>

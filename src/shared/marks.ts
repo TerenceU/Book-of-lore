@@ -12,6 +12,13 @@ export type MarkId =
   | 'semplice'
   | 'passivo'
   | 'ripetizione'
+  | 'ticParole'
+  | 'ticEspressioni'
+  | 'ticGesti'
+  | 'ticFiltro'
+  | 'ticInizi'
+  | 'ticPunteggiatura'
+  | 'ticLista'
 
 export type MarkMode = 'sfondo' | 'sottolineato' | 'ondulato' | 'puntini'
 
@@ -24,7 +31,7 @@ export interface MarkDef {
   id: MarkId
   label: string
   /** Gruppo nelle Opzioni. */
-  group: 'Ortografia' | 'Consigli di stile'
+  group: 'Ortografia' | 'Consigli di stile' | 'Tic di scrittura'
   /** Classe nel testo. */
   cls: string
   /** Classi del quadratino nel menu ☰ (oltre a cls). */
@@ -43,7 +50,14 @@ export const MARKS: MarkDef[] = [
   { id: 'rafforzativo', label: 'Rafforzativi', group: 'Consigli di stile', cls: 'st-rafforzativo', example: 'molto' },
   { id: 'semplice', label: 'Parole più semplici', group: 'Consigli di stile', cls: 'st-semplice', example: 'effettuare' },
   { id: 'passivo', label: 'Forma passiva', group: 'Consigli di stile', cls: 'st-passivo', example: 'venne ucciso' },
-  { id: 'ripetizione', label: 'Ripetizioni', group: 'Consigli di stile', cls: 'st-ripetizione', example: 'corona' }
+  { id: 'ripetizione', label: 'Ripetizioni', group: 'Consigli di stile', cls: 'st-ripetizione', example: 'corona' },
+  { id: 'ticParole', label: 'Parole', group: 'Tic di scrittura', cls: 'tc-parole', example: 'improvvisamente' },
+  { id: 'ticEspressioni', label: 'Espressioni tue', group: 'Tic di scrittura', cls: 'tc-espressioni', example: 'si avvicinò' },
+  { id: 'ticGesti', label: 'Gesti', group: 'Tic di scrittura', cls: 'tc-gesti', example: 'annuì' },
+  { id: 'ticFiltro', label: 'Verbi filtro', group: 'Tic di scrittura', cls: 'tc-filtro', example: 'si accorse' },
+  { id: 'ticInizi', label: 'Inizi di frase', group: 'Tic di scrittura', cls: 'tc-inizi', example: 'Poi' },
+  { id: 'ticPunteggiatura', label: 'Punteggiatura', group: 'Tic di scrittura', cls: 'tc-punteggiatura', example: '…' },
+  { id: 'ticLista', label: 'Tic della tua lista', group: 'Tic di scrittura', cls: 'tc-lista', example: 'sospirò' }
 ]
 
 export const MARK_MODES: { id: MarkMode; label: string }[] = [
@@ -63,7 +77,14 @@ export const DEFAULT_LOOKS: Record<MarkId, MarkLook> = {
   rafforzativo: { modo: 'sfondo', colore: '#4074c4' },
   semplice: { modo: 'sfondo', colore: '#8854a8' },
   passivo: { modo: 'sfondo', colore: '#568a40' },
-  ripetizione: { modo: 'sottolineato', colore: '#d6781e' }
+  ripetizione: { modo: 'sottolineato', colore: '#d6781e' },
+  ticParole: { modo: 'puntini', colore: '#b8326e' },
+  ticEspressioni: { modo: 'puntini', colore: '#b8326e' },
+  ticGesti: { modo: 'puntini', colore: '#7a4fb0' },
+  ticFiltro: { modo: 'puntini', colore: '#2f7f8a' },
+  ticInizi: { modo: 'puntini', colore: '#a0661c' },
+  ticPunteggiatura: { modo: 'sfondo', colore: '#b8326e' },
+  ticLista: { modo: 'sottolineato', colore: '#b8326e' }
 }
 
 const isColor = (c: unknown): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)

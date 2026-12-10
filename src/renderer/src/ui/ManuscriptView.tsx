@@ -21,6 +21,7 @@ import { FireButton } from './WritingDiary'
 import { MenuItem, Modal, useDialogs } from './dialogs'
 import { createGroup, findMsNode, msTree, openMondoNotes } from '../libri'
 import { ExportDialog } from './ExportDialog'
+import { openTicReport } from '../ticReport'
 
 export const MANUSCRIPT_TAB = '::manoscritto'
 
@@ -176,6 +177,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
         { label: 'Rinomina…', action: () => void renameScene(n) },
         { label: 'Sposta in…', action: () => setMoving(n) },
         { label: 'Esporta (Word o PDF)…', action: () => setExporting(n) },
+        { label: '🔎 Rapporto tic di scrittura', action: () => openTicReport({ path: n.path, name: n.name }) },
         { label: '', separator: true },
         ...STATUSES.map((st) => ({ label: `${n.status === st.id ? '● ' : '○ '}${st.label}`, action: () => void setStatus(n, st.id) })),
         { label: '', separator: true },
@@ -191,6 +193,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
       { label: 'Sinossi e appunti (Mondo)', action: () => void synopsis(n) },
       ...(n.level !== 'libro' ? [{ label: 'Sposta in…', action: () => setMoving(n) }] : []),
       { label: 'Esporta (Word o PDF)…', action: () => setExporting(n) },
+      { label: '🔎 Rapporto tic di scrittura', action: () => openTicReport({ path: n.path, name: n.name }) },
       { label: '', separator: true },
       { label: 'Elimina…', danger: true, action: () => void remove(n) }
     ]

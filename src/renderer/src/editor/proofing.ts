@@ -9,6 +9,8 @@ import type { Node as PmNode } from '@tiptap/pm/model'
 import { grammarHints, tokenize } from '@shared/proofing'
 import { type StyleKind, type StyleOptions, styleHints } from '@shared/style'
 import { TYPES } from '@shared/schema'
+import type { TicKind, TicMatcher } from '@shared/tics'
+import { onTicsChange } from '../ticsStore'
 import { isDictWord, isKnown, onLexiconChange, worldIndex } from '../spell/lexicon'
 import { vault } from '../store'
 
@@ -23,6 +25,8 @@ export interface ProofingOptions {
   doubts?: () => boolean
   /** Consigli di stile (frasi difficili, avverbi…); null se spenti. */
   style?: () => StyleOptions | null
+  /** Tic di scrittura del libro (null se spenti o non ancora pronti). */
+  tics?: () => TicMatcher | null
   /** Colora i nomi del Mondo. */
   world: () => boolean
   /** Nomi del Mondo solo con le maiuscole giuste. */
@@ -39,6 +43,7 @@ export type ProofSpec =
   | { kind: 'gram'; fix: string | null; why: string; soft?: boolean }
   | { kind: 'style'; style: StyleKind; why: string; fix?: string }
   | { kind: 'world'; path: string }
+  | { kind: 'tic'; tic: TicKind; id: string; label: string; why: string }
 
 interface ProofState {
   decos: DecorationSet
@@ -76,7 +81,8 @@ function build(doc: PmNode, o: ProofingOptions, typing: number | null): Decorati
   const spellOn = o.spell()
   const worldOn = o.world()
   const style = o.style?.() ?? null
-  if (!spellOn && !worldOn && !style) return DecorationSet.empty
+  const tics = o.tics?.() ?? null
+  if (!spellOn && !worldOn && !style && !tics?.size) return DecorationSet.empty
   const idx = worldOn ? worldIndex() : null
   const colors = o.colors()
   const decos: Decoration[] = []
@@ -132,6 +138,13 @@ function build(doc: PmNode, o: ProofingOptions, typing: number | null): Decorati
             { kind: 'style', style: h.kind, why: h.why, fix: h.fix } satisfies ProofSpec
           )
         )
+    if (tics?.size)
+      for (const m of tics.match(text, tokens)) {
+        if (named.some(([a, b]) => m.from < b && m.to > a)) continue
+        decos.push(
+          Decoration.inline(start + m.from, start + m.to, { class: 'tc-' + m.tic.kind, title: m.tic.why }, { kind: 'tic', tic: m.tic.kind, id: m.tic.id, label: m.tic.label, why: m.tic.why } satisfies ProofSpec)
+        )
+      }
     return false
   })
   return DecorationSet.create(doc, decos)
@@ -183,6 +196,8 @@ export const Proofing = Extension.create<ProofingOptions>({
             })
           }
           const offLex = onLexiconChange(refresh)
+          // elenco dei tic del libro ricalcolato
+          const offTics = onTicsChange(refresh)
           // schede del Mondo nuove o rinominate
           let names = vault.version
           const offVault = vault.subscribe(() => {
@@ -193,6 +208,7 @@ export const Proofing = Extension.create<ProofingOptions>({
           return {
             destroy: () => {
               offLex()
+              offTics()
               offVault()
               cancelAnimationFrame(frame)
             }

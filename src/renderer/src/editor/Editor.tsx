@@ -19,6 +19,8 @@ import { getEditorPrefs, useEditorPrefs } from '../editorPrefs'
 import { type MenuItem, useDialogs } from '../ui/dialogs'
 import { TYPES, type TypeDef } from '@shared/schema'
 import { dirName } from '@shared/links'
+import { ticMatcherFor } from '../ticsStore'
+import { onTicReveal, takeTicReveal } from '../ticReport'
 
 interface Props {
   /** Markdown del corpo. */
@@ -28,9 +30,11 @@ interface Props {
   placeholder?: string
   /** Colora i nomi del Mondo (nel manoscritto). */
   worldNames?: boolean
+  /** Il file della scena: per i tic del suo libro e per mostrare un tic scelto nel rapporto. */
+  path?: string
 }
 
-export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = false }: Props): React.JSX.Element {
+export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = false, path }: Props): React.JSX.Element {
   const dialogs = useDialogs()
   const edPrefs = useEditorPrefs()
   const last = useRef(value)
@@ -38,8 +42,8 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
   /** Finestra delle correzioni personali aperta su questa parola. */
   const [fixFor, setFixFor] = useState<{ from: number; to: number; word: string; suggestions: string[] } | null>(null)
   const [dict, setDict] = useState<{ from: number; to: number; target: DictionaryTarget } | null>(null)
-  const cb = useRef({ onChange, onOpenLink })
-  cb.current = { onChange, onOpenLink }
+  const cb = useRef({ onChange, onOpenLink, path })
+  cb.current = { onChange, onOpenLink, path }
 
   const editor = useEditor({
     extensions: [
@@ -67,6 +71,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
           const p = getEditorPrefs()
           return p.stile ? { frasi: p.stileFrasi, avverbi: p.stileAvverbi, semplici: p.stileSemplici, passivo: p.stilePassivo, ripetizioni: p.stileRipetizioni, ripetizioniAmbito: p.ripetizioniAmbito } : null
         },
+        tics: () => (cb.current.path && getEditorPrefs().tic ? ticMatcherFor(cb.current.path) : null),
         world: () => worldNames && getEditorPrefs().mondo,
         worldCase: () => getEditorPrefs().nomiEsatti,
         colors: () => getEditorPrefs().colori,
@@ -98,6 +103,25 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
   }, [editor, value])
 
+  // un tic scelto nel rapporto: si seleziona nel testo
+  useEffect(() => {
+    if (!editor || !path) return
+    const show = (): void => {
+      const r = takeTicReveal(path)
+      if (!r || editor.isDestroyed) return
+      const { from, to } = r.locate(editor.state.doc)
+      if (from < 0) return
+      editor.chain().focus().setTextSelection({ from, to }).scrollIntoView().run()
+    }
+    // l'editor appena aperto: si aspetta che il testo sia al suo posto
+    const t = window.setTimeout(show, 60)
+    const off = onTicReveal(show)
+    return () => {
+      window.clearTimeout(t)
+      off()
+    }
+  }, [editor, path])
+
   // opzioni cambiate (sottolineature, nomi del Mondo, colori): si ricalcola
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.view.dispatch(refreshMeta(editor.state))
@@ -127,6 +151,9 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
         for (const line of sp.why.split('\n')) items.push({ label: line, disabled: true })
       } else if (sp.kind === 'style') {
         if (sp.fix) items.push({ label: `✓ ${apos(sp.fix)}`, action: put(m.from, m.to, apos(sp.fix)) })
+        items.push({ label: sp.why, disabled: true })
+      } else if (sp.kind === 'tic') {
+        items.push({ label: `Tic: «${sp.label}»`, disabled: true })
         items.push({ label: sp.why, disabled: true })
       } else if (sp.kind === 'spell') {
         // prima le correzioni personali di questa parola, poi quelle del dizionario
@@ -266,7 +293,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
 
   return (
     <div className="editor-wrap" onContextMenu={onMenu}>
-      {editor && <Toolbar editor={editor} worldNames={worldNames} />}
+      {editor && <Toolbar editor={editor} worldNames={worldNames} path={path} />}
       <EditorContent editor={editor} className="editor" />
       {fixFor !== null && (
         <PersonalFixPicker
@@ -302,7 +329,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
 
 type Ed = NonNullable<ReturnType<typeof useEditor>>
 
-function Toolbar({ editor, worldNames }: { editor: Ed; worldNames: boolean }): React.JSX.Element {
+function Toolbar({ editor, worldNames, path }: { editor: Ed; worldNames: boolean; path?: string }): React.JSX.Element {
   const b = (label: string, title: string, active: boolean, run: () => void): React.JSX.Element => (
     <button
       type="button"
@@ -334,7 +361,7 @@ function Toolbar({ editor, worldNames }: { editor: Ed; worldNames: boolean }): R
       <span className="sep" />
       {b('↶', 'Annulla (Ctrl+Z)', false, () => c().undo().run())}
       {b('↷', 'Ripeti (Ctrl+Y)', false, () => c().redo().run())}
-      <CheckMenu editor={editor} worldNames={worldNames} />
+      <CheckMenu editor={editor} worldNames={worldNames} path={path} />
     </div>
   )
 }

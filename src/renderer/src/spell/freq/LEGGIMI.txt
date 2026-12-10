@@ -1,0 +1,4 @@
+it_freq.txt: lista di frequenze delle parole italiane, ridotta (solo lettere e apostrofo) da
+content/2018/it/it_50k.txt di FrequencyWords (https://github.com/hermitdave/FrequencyWords), © Hermit Dave,
+costruita dai sottotitoli di OpenSubtitles. Licenza dei dati: CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/). La prima riga «#totale» è il numero di parole della lista intera.
