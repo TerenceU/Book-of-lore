@@ -121,6 +121,42 @@ const LITERAL_VERBS = set(
 /** Prima di «chissà» a metà frase: e chissà, ma chissà. */
 const LEAD_CHISSA = set('e ma o poi forse però')
 
+/** Soggetti di terza persona: «lui si scrollo» → «lui si scrollò». */
+const SUBJ_3 = set('lui lei egli ella esso essa')
+/** Pronomi atoni e «non» tra soggetto e verbo (lui non gli parlo). */
+const CLITIC = set('non si mi ti ci vi gli le lo la li ne glielo gliela glieli gliele gliene se me te ce ve')
+/** Prima di «lui»/«lei» fanno di lui un complemento: «a lui parlo spesso» è giusto. */
+const PREP_BEFORE_SUBJ = set('a di da in con su per tra fra verso contro senza come dopo prima sopra sotto dietro presso oltre')
+
+/** «i sui capelli» → «i suoi»: dopo l'articolo «sui» (su + i) non può stare. */
+const SUI_PREV = set('i ai dai nei coi dei pei')
+/** Parole in -o che dopo «lui»/«lei» non sono verbi: lui solo, lei molto. */
+const NOT_REMOTE = set('solo poco tanto molto troppo quanto altro stesso')
+
+/** Verbi dopo i quali «se» vuol dire «se o no»: «non sapeva se era vero» va bene. */
+const WHETHER_VERB = /^(?:sap|seppe|chie|chied|domand|cap|ved|vid|vist|guard|controll|verific|dubit|accert|scopr|indovin|decid|pens|chiss)/
+/** Condizionale nella frase: sarebbe, avrei, potresti… */
+const CONDITIONAL = /^\p{Ll}{2,}(?:rebbe|rebbero|resti|remmo|reste)$|^\p{Ll}{3,}rei$/u
+const NOT_CONDITIONAL = set('ebrei')
+
+/** Imperfetto indicativo → congiuntivo imperfetto (se si impegnava → se si impegnasse); null se la parola non lo è. */
+export function imperfectToSubjunctive(w: string): string | null {
+  const ESSERE: Record<string, string> = { ero: 'fossi', eri: 'fossi', era: 'fosse', eravamo: 'fossimo', eravate: 'foste', erano: 'fossero' }
+  if (ESSERE[w]) return ESSERE[w]
+  const m = /^(\p{Ll}{2,}[aei])v(o|i|a|amo|ate|ano)$/u.exec(w)
+  if (!m) return null
+  const end = { o: 'ssi', i: 'ssi', a: 'sse', amo: 'ssimo', ate: 'ste', ano: 'ssero' }[m[2]]!
+  return m[1] + end
+}
+
+/** Esclamazioni e saluti che vogliono la virgola prima del nome: «Piano, Lorna!», «Ciao, Marco». */
+const VOCATIVE_LEAD = set(
+  'ciao piano buongiorno buonasera buonanotte salve grazie scusa scusami scusate aspetta aspettate ascolta ascoltami senti ' +
+    'guarda dai forza coraggio presto basta calma silenzio attenta attento attenti sì no ehi oh ah beh bravo brava bravi ' +
+    'addio arrivederci benvenuto benvenuta prego fermo ferma fermi vieni andiamo aiuto perdonami perdono svelta svelto ' +
+    'insomma ok okay muoviti sbrigati smettila tranquillo tranquilla'
+)
+
 /** Locuzioni latine con «ad» (ad hoc). */
 const AD_LATIN = set('hoc libitum personam maiora majora honorem nauseam interim')
 
@@ -251,6 +287,8 @@ export function contextHints(text: string, tokens: Token[], o: GrammarOptions = 
   }
   /** La parola apre una frase. */
   const startsSentence = (i: number): boolean => i === 0 || /[.!?…]/.test(text.slice(tokens[i - 1].to, tokens[i].from))
+  /** La parola apre una frase o una battuta di dialogo. */
+  const opensSpeech = (i: number): boolean => startsSentence(i) || /[«“"—–]/.test(text.slice(tokens[i - 1].to, tokens[i].from))
   const lowerWord = (i: number): boolean => /^\p{Ll}+$/u.test(tokens[i].text)
   /** Sostituisce le parole da i a j. */
   const put = (i: number, j: number, fix: string, why: string): void => {
@@ -393,6 +431,20 @@ export function contextHints(text: string, tokens: Token[], o: GrammarOptions = 
         word(i, "c'è", "Forse «c'è» (ci è)")
         continue
       }
+
+      // passato remoto senza accento: lui si scrollo → lui si scrollò (serve il dizionario)
+      if (o.isWord && SUBJ_3.has(w) && !(pv !== null && PREP_BEFORE_SUBJ.has(pv))) {
+        let k = i + 1
+        while (k < n && k - i <= 3 && adj(k - 1) && CLITIC.has(low[k])) k++
+        if (k < n && adj(k - 1) && /^\p{Ll}{3,}o$/u.test(low[k]) && tokens[k].text === low[k]) {
+          const f = low[k].slice(0, -1) + 'ò'
+          if (o.isWord(f) && !NOT_REMOTE.has(low[k])) {
+            word(k, f, `Con «${w}» il verbo è alla terza persona: «${f}» (passato remoto, con l’accento)`)
+            i = k
+            continue
+          }
+        }
+      }
     }
   }
 
@@ -400,6 +452,12 @@ export function contextHints(text: string, tokens: Token[], o: GrammarOptions = 
     for (let i = 0; i < n; i++) {
       const w = low[i]
       const nx = next(i)
+
+      // i sui capelli → i suoi capelli
+      if (w === 'sui' && i > 0 && adj(i - 1) && SUI_PREV.has(low[i - 1]) && !(low[i - 1] === 'dei' && i > 1 && set('gli degli agli dagli negli sugli').has(low[i - 2]))) {
+        word(i, 'suoi', '«Sui» è «su + i»; dopo l’articolo ci vuole il possessivo «suoi»')
+        continue
+      }
 
       // articoli: il studente → lo studente, un casa → una casa, il amico → l'amico
       const art = ARTICLES[w]
@@ -425,6 +483,41 @@ export function contextHints(text: string, tokens: Token[], o: GrammarOptions = 
         continue
       }
 
+      // Piano Lorna! → Piano, Lorna!
+      if (VOCATIVE_LEAD.has(w) && i + 1 < n && adj(i) && /^\p{Lu}\p{Ll}+$/u.test(tokens[i + 1].text) && opensSpeech(i)) {
+        const after = text.slice(tokens[i + 1].to, i + 2 < n ? tokens[i + 2].from : text.length).trimStart()
+        if (/^[!?,.…»”"]/.test(after) || i + 2 >= n) {
+          word(i, tokens[i].text + ',', `Ci vuole la virgola prima del nome di chi si chiama: «${tokens[i].text}, ${tokens[i + 1].text}»`)
+          i++
+          continue
+        }
+      }
+
+      // periodo ipotetico: «se si impegnava» con «sarebbe» → «se si fosse impegnato / impegnasse»; «come se era» → «come se fosse»
+      if (w === 'se') {
+        let k = i + 1
+        while (k < n && k - i <= 3 && adj(k - 1) && (CLITIC.has(low[k]) || set('io tu lui lei noi voi loro egli ella').has(low[k]))) k++
+        const sub = k < n && adj(k - 1) ? imperfectToSubjunctive(low[k]) : null
+        if (sub && (!o.isWord || o.isWord(sub))) {
+          const pw = i > 0 && adj(i - 1) ? low[i - 1] : null
+          if (pw === 'come') {
+            word(k, sub, `Dopo «come se» ci vuole il congiuntivo: «${sub}»`)
+            i = k
+            continue
+          }
+          const sFrom = Math.max(...['.', '!', '?', '…', '«', '»'].map((c) => text.lastIndexOf(c, tokens[i].from - 1))) + 1
+          const stop = text.slice(tokens[k].to).search(/[.!?…«»]/)
+          const sTo = stop < 0 ? text.length : tokens[k].to + stop
+          const cond = tokens.some((t, x) => t.from >= sFrom && t.to <= sTo && x !== k && CONDITIONAL.test(low[x]) && !NOT_CONDITIONAL.has(low[x]))
+          if (cond && pw !== 'anche' && !(pw !== null && WHETHER_VERB.test(pw)) && o.doubts) {
+            word(k, sub, `Periodo ipotetico: con il condizionale («sarebbe…») dopo «se» ci vuole il congiuntivo: «se ${sub}…»`)
+            out[out.length - 1].soft = true
+            i = k
+            continue
+          }
+        }
+      }
+
       // d eufonica: ed poi → e poi; e ecco → ed ecco
       if (nx !== null && (w === 'ed' || w === 'ad' || w === 'od') && /^[bcdfgjklmnpqrstvwxyz]/.test(nx) && !(w === 'ad' && AD_LATIN.has(nx))) {
         word(i, w[0], `Davanti a consonante si scrive «${w[0]}»`)
@@ -446,6 +539,23 @@ export function contextHints(text: string, tokens: Token[], o: GrammarOptions = 
       }
       const from = at + 1 + m[2].length
       out.push({ from, to: from + m[3].length, fix: m[3][0].toUpperCase() + m[3].slice(1), why: 'Dopo il punto la frase comincia con la maiuscola' })
+    }
+
+    // dialogo che comincia con la minuscola: «paura. «sei» → «Sei», «disse: «certo» → «Certo»
+    for (const m of text.matchAll(/(^|[.!?:] *)([«“]) *(\p{Ll}[\p{L}'’]*)/gu)) {
+      const at = m.index!
+      if (m[1].startsWith('.') && text[at - 1] === '.') continue
+      if (m[1].startsWith('.') && /\p{L}/u.test(text[at - 1] ?? '')) {
+        const before = /([\p{L}.]+)$/u.exec(text.slice(0, at))?.[1] ?? ''
+        if (before.length <= 1 || before.includes('.') || ABBR.has(before.toLowerCase())) continue
+      }
+      const from = at + m[0].length - m[3].length
+      out.push({ from, to: from + m[3].length, fix: m[3][0].toUpperCase() + m[3].slice(1), why: 'Il dialogo comincia con la maiuscola' })
+    }
+
+    // spazio mancante prima del dialogo: «disse:«Certo» → «disse: «Certo»
+    for (const m of text.matchAll(/(\p{L}+|[»”)])([,;:!?])([«“])/gu)) {
+      out.push({ from: m.index!, to: m.index! + m[0].length, fix: `${m[1]}${m[2]} ${m[3]}`, why: 'Ci vuole uno spazio prima delle virgolette' })
     }
 
     // spazio prima della punteggiatura: «ciao , come» → «ciao, come»

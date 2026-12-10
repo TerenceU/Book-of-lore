@@ -76,6 +76,27 @@ describe('forma della frase', () => {
     expect(hints('Due  spazi,, e due punti..')).toEqual(['  → ', ',,→,', '..→…'])
     none('E poi... niente. Ore 10,30 e 3.5 litri.')
   })
+  it('dialoghi: spazio e maiuscola dopo «', () => {
+    expect(hints('Senza esitazione disse:«Certo.»')).toEqual(['disse:«→disse: «'])
+    expect(hints('Si scrollò di dosso la paura. «sei fantastica»')).toEqual(['sei→Sei'])
+    expect(hints('Disse: «certo». «va bene»')).toEqual(['certo→Certo', 'va→Va'])
+    none('La chiamavano «la strega», disse: «Certo.» Il dott. «noto» arrivò.')
+  })
+  it('i sui → i suoi', () => {
+    expect(hints('Lei osservava i sui capelli neri e dai sui occhi.')).toEqual(['sui→suoi', 'sui→suoi'])
+    none('Salì sui monti, gli dei sui troni.')
+  })
+  it('virgola prima del nome', () => {
+    expect(hints('«Piano Lorna!» disse. Ciao Marco, come va? «No Finn.»')).toEqual(['Piano→Piano,', 'Ciao→Ciao,', 'No→No,'])
+    none('«Piano, Lorna!» Disse Lorna. Allora Marco partì per Roma. Andò piano Lorna.')
+  })
+  it('periodo ipotetico e come se', () => {
+    const soft = (x: string): string[] => grammarHints(x, tokenize(x), { ...all, doubts: true }).map((h) => `${x.slice(h.from, h.to)}→${h.fix}${h.soft ? '?' : ''}`)
+    expect(soft('Sarebbe stato impossibile batterlo se si impegnava.')).toEqual(['impegnava→impegnasse?'])
+    expect(soft('Parlava come se era stanco.')).toEqual(['era→fosse'])
+    expect(soft('Non sapeva se era vero, ma sarebbe venuto. Anche se pioveva, sarebbe uscito. Se pioveva, restava a casa.')).toEqual([])
+    expect(hints('Sarebbe stato impossibile batterlo se si impegnava.')).toEqual([])
+  })
   it('virgolette e parentesi', () => {
     expect(hints('Disse» e (poi.')).toEqual(['»→null', '(→null'])
     none('a) primo, b) secondo')

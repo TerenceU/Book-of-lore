@@ -25,6 +25,14 @@ describe('dizionario italiano', () => {
   })
 })
 
+describe('passato remoto col dizionario', () => {
+  it('lui si scrollo → scrollò', () => {
+    const s = 'Lui si scrollo di dosso la paura e lei gli parlo. Io parlo a lui spesso; lui stesso, lei solo, lui pero.'
+    const h = grammarHints(s, tokenize(s), { accents: true, isWord: (w) => sp.correct(w) })
+    expect(h.map((x) => `${s.slice(x.from, x.to)}→${x.fix}`)).toEqual(['scrollo→scrollò', 'parlo→parlò', 'pero→però'])
+  })
+})
+
 describe('forma passiva col dizionario', () => {
   it('un aggettivo in -ata non è un participio passivo', async () => {
     const { styleHints } = await import('@shared/style')
