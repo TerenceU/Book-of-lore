@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstParagraph, notePreview } from './preview'
+import { firstParagraph, notePreview, noteFieldValues } from './preview'
 import { TYPE_BY_ID } from './schema'
 
 describe('anteprima di una scheda', () => {
@@ -31,5 +31,19 @@ describe('anteprima di una scheda', () => {
     const p = notePreview({ title: 'X', fm: {}, body: 'parola '.repeat(100) })
     expect(p.text.length).toBeLessThanOrEqual(240)
     expect(p.text.endsWith('…')).toBe(true)
+  })
+
+  it('per inserirli nel testo dà tutti i campi compilati, interi', () => {
+    const lungo = 'molto '.repeat(30).trim()
+    const f = noteFieldValues({
+      type: TYPE_BY_ID.get('personaggi'),
+      fm: { titoli: ['Principe', 'Ladro'], eta: '17', altezza: '', peso: '50 kg', etnia: lungo }
+    })
+    expect(f).toEqual([
+      { label: 'Titoli', value: 'Principe, Ladro' },
+      { label: 'Età', value: '17' },
+      { label: 'Peso', value: '50 kg' },
+      { label: 'Etnia', value: lungo }
+    ])
   })
 })

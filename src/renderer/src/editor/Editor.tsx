@@ -25,6 +25,7 @@ import { typeFolder, vault } from '../store'
 import { buildTree, findFolder, folderMenu } from '../tree'
 import { getEditorPrefs, onEditorPrefsChange, setEditorPrefs } from '../editorPrefs'
 import { disableCheckFor } from './disableCheck'
+import { forgetEditor, rememberEditor } from './activeEditor'
 import { type MenuItem, useDialogs } from '../ui/dialogs'
 import { TYPES, type TypeDef } from '@shared/schema'
 import { dirName } from '@shared/links'
@@ -116,6 +117,18 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
       cb.current.onChange(md)
     }
   })
+
+  // l'ultimo testo usato riceve quello che si inserisce da fuori (tasto destro sull'elenco del Mondo)
+  useEffect(() => {
+    if (!editor) return
+    rememberEditor(editor, true)
+    const onFocus = (): void => rememberEditor(editor)
+    editor.on('focus', onFocus)
+    return () => {
+      editor.off('focus', onFocus)
+      forgetEditor(editor)
+    }
+  }, [editor])
 
   // cambiamento arrivato da fuori (file modificato da un altro programma)
   useEffect(() => {

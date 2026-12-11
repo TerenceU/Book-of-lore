@@ -158,9 +158,9 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
 
 **Note dell'autore (2026-12-11)** — prove sempre nel mondo `vault-prova-new`:
 
-12. **Crea nel Mondo con sottocartella.** Tasto destro su parole selezionate › «Crea nel Mondo»: scegliere anche
+12. ~~**Crea nel Mondo con sottocartella.**~~ fatta. Tasto destro su parole selezionate › «Crea nel Mondo»: scegliere anche
     la sottocartella del tipo.
-13. **Elemento del Mondo nel punto del cursore.** Tasto destro su un elemento del Mondo › inserirlo dove sta il cursore,
+13. ~~**Elemento del Mondo nel punto del cursore.**~~ fatta: tasto destro sull'elenco del Mondo › «Inserisci nel testo». Tasto destro su un elemento del Mondo › inserirlo dove sta il cursore,
     scegliendo anche quale proprietà inserire (es. la data di nascita).
 14. **Libri lato Mondo più guidati.** Sotto «Libri» al primo livello si crea un *libro*; al livello sotto si sceglie
     *atto* o *capitolo*; sotto un atto, *capitolo*. Sotto il capitolo le schede non toccano il manoscritto,

@@ -12,6 +12,9 @@ import { SideCard } from './SideCard'
 import { HOVER_DEVICE } from './PreviewCard'
 import { DRAG_TYPE, type DragItem, droppedItem } from './drag'
 import { focusSideTabs, sideTabsKeys } from './arrowNav'
+import { noteFieldValues } from '@shared/preview'
+import { useCalendar } from '../calendarStore'
+import { insertAtCursor } from '../editor/activeEditor'
 
 interface Props {
   activePath: string | null
@@ -30,6 +33,7 @@ const sideFor = (p: string | null): Side | null =>
 export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Element {
   const version = useVault()
   const dialogs = useDialogs()
+  const calendar = useCalendar()
   const [query, setQuery] = useState('')
   const [side, setSide] = useState<Side>(() => {
     try {
@@ -174,6 +178,7 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
       { separator: true, label: '' }
     ]
     if (node.note || node.kind === 'note') items.push({ label: 'Apri in una nuova scheda', action: () => onOpen(node.note!.path, true) })
+    if (node.note) items.push(insertMenu(node.note.path))
     // Mondo › Libri: il capitolo corrispondente nel manoscritto (libri e atti compresi)
     const libriPath = node.note?.path ?? node.path
     // un capitolo è una cartella dentro un libro, o una scheda semplice messa direttamente nel libro
@@ -192,6 +197,25 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
     items.push({ label: window.lore.platform === 'android' ? 'Apri in OneDrive' : 'Mostra in Esplora risorse', action: () => window.lore.reveal(node.note?.path ?? node.path) })
     if (!isTypeRoot) items.push({ separator: true, label: '' }, { label: 'Elimina…', danger: true, action: () => remove(node) })
     return items
+  }
+
+  /** «Inserisci nel testo»: la scheda (collegamento o nome) o uno dei suoi campi, dove sta il cursore dell'ultimo testo usato. */
+  const insertMenu = (path: string): MenuItem => {
+    const note = vault.notes.get(path)!
+    const put = (content: Parameters<typeof insertAtCursor>[0]) => (): void => {
+      if (!insertAtCursor(content)) dialogs.toast('Apri prima un testo e metti il cursore dove vuoi inserire')
+    }
+    const target = vault.linkTextFor(path)
+    const fields = noteFieldValues(note, calendar)
+    return {
+      label: '✎ Inserisci nel testo',
+      children: [
+        { label: `🔗 Collegamento a «${note.title}»`, action: put({ type: 'wikiLink', attrs: { target, alias: null, heading: null } }) },
+        { label: `Il nome: ${note.title}`, action: put({ type: 'text', text: note.title }) },
+        ...(fields.length ? [{ label: '', separator: true }] : []),
+        ...fields.map((f) => ({ label: `${f.label}: ${f.value.length > 50 ? f.value.slice(0, 49) + '…' : f.value}`, action: put({ type: 'text', text: f.value }) }))
+      ]
+    }
   }
 
   /** Apre (creandolo se manca) il capitolo del manoscritto che corrisponde a una scheda di Mondo › Libri. */

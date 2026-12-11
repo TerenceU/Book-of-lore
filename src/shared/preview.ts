@@ -39,6 +39,16 @@ function fieldValue(f: FieldDef, raw: unknown, cal: Calendar): string {
   return strings(raw).join(', ')
 }
 
+/** Tutti i campi compilati di una scheda, interi (per metterli nel testo). */
+export function noteFieldValues(n: { fm: Frontmatter; type?: TypeDef }, cal: Calendar = EMPTY_CALENDAR): { label: string; value: string }[] {
+  const out: { label: string; value: string }[] = []
+  for (const f of n.type?.fields ?? []) {
+    const value = fieldValue(f, n.fm[f.key], cal)
+    if (value) out.push({ label: f.label, value })
+  }
+  return out
+}
+
 /** Il primo paragrafo di testo vero (i titoli di sezione si saltano). */
 export function firstParagraph(body: string): string {
   for (const block of body.split(/\n\s*\n/)) {
