@@ -4317,3 +4317,56 @@ td.lingua-parola {
   font-style: italic;
   color: var(--ink-soft);
 }
+/* Come funziona: schede interne */
+.lingua-sottotabs {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.4rem;
+}
+.lingua-sottotabs button {
+  font-size: 0.85rem;
+  padding: 0.2rem 0.7rem;
+}
+/* Coniugazioni */
+.cg-card {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.6rem 0;
+}
+.cg-card header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+.cg-card header button {
+  margin-left: auto;
+}
+.cg-table {
+  border-collapse: collapse;
+  margin-top: 0.3rem;
+}
+.cg-table th {
+  text-align: left;
+  font-weight: normal;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  padding: 0.1rem 0.5rem 0.1rem 0;
+}
+.cg-table td {
+  padding: 0.15rem 0.5rem 0.15rem 0;
+}
+.cg-table input {
+  width: 7rem;
+}
+.cg-persona {
+  min-width: 4.5rem;
+}
+.cg-esempio {
+  white-space: nowrap;
+}
+.cg-aggiungi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.6rem;
+}

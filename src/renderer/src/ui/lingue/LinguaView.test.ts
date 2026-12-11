@@ -160,6 +160,11 @@ describe('scheda di una lingua', () => {
     expect(host.textContent).toContain(`${salvata.voci.length - 1} selezionate`)
     clic('Come funziona')
     expect(host.textContent).toContain('Come nasce una parola')
+    // le coniugazioni: un tempo aggiunto mostra le sei persone
+    clic('Coniugazioni')
+    clic('+ Passato remoto')
+    expect(host.querySelectorAll('.cg-table tbody tr').length).toBe(6)
+    clic('Lingue di partenza')
     expect(host.querySelectorAll('.lingua-sorgente').length).toBe(7)
     // regole a righe semplici, con esempi veri
     expect(host.textContent).toContain("parole già dentro l'app")

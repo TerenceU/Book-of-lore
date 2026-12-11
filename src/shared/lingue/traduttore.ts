@@ -3,7 +3,10 @@
 import { togliAccenti } from './trascrivi'
 import { ARTICOLATE, chiaveIt, eVerbo, formeNome, formeVerbo, normIt, numeroItaliano, radice, tokensIt, RE_LETTERA } from './italiano'
 import { ARTICOLI, RIFLESSIVI } from './italianoDati'
+import { coniugazioneDi, PERSONE, PRONOMI_SOGGETTO, TEMPI, type Tempo } from './coniugazioni'
 import { type CambioLettere, type Grammatica, type ParolaSpeciale, type Voce, latoDi } from './lingua'
+
+const nomeTempo = (t: Tempo): string => TEMPI.find((x) => x.id === t)?.nome.toLowerCase() ?? t
 
 /** Le funzioni del sistema automatico che servono a comporre i numeri. */
 export interface PezziNumeri {
@@ -138,6 +141,19 @@ export class Traduttore {
     return trovato !== undefined && p.cedeAlDizionario ? undefined : p
   }
 
+  /** Inizio e fine di una forma del verbo (es. «sarò» → futuro, io), dalle coniugazioni della lingua. */
+  private coniuga(forma: string, voce: number, prima: string | undefined, plurale?: boolean): ReturnType<typeof coniugazioneDi> {
+    const cs = this.grammatica.coniugazioni
+    if (!cs?.length) return null
+    for (const alt of this.voci[voce].it.split('|')) {
+      const inf = chiaveIt(alt)
+      if (!eVerbo(inf)) continue
+      const c = coniugazioneDi(cs, forma, inf, prima, plurale)
+      if (c) return c
+    }
+    return null
+  }
+
   /** Una parola speciale vale qui? Con «solo con» la parola a cui si attacca dev'essere una di quelle (anche coniugata). */
   private ammessa(p: ParolaSpeciale, vicina: string | undefined): boolean {
     if (!p.soloCon?.length && !p.soloConGruppi?.length) return true
@@ -229,6 +245,22 @@ export class Traduttore {
     /** Un articolo in attesa: cambia le parole dopo (portata) e può attaccarsi dietro al nome. */
     let articolo: { p: ParolaSpeciale; resta: number; dietro: string } | null = null
     const soloSpazi = (x: string): boolean => /^[ \t]*$/.test(x)
+    /** Il pronome soggetto più vicino prima della parola i, nella stessa frase («loro dove sono» → loro). */
+    const soggetto = (i: number): string | undefined => {
+      for (let j = i - 1; j >= 0 && j >= i - 6; j--) {
+        if (/[.;:!?…\n]/.test(seps[j + 1])) return undefined
+        const p = normIt(parole[j])
+        if (PRONOMI_SOGGETTO[p] !== undefined) return p
+      }
+      return undefined
+    }
+    /** Il participio dopo dice il numero: «sono andati» → plurale, «sono andato» → singolare. */
+    const plurale = (i: number): boolean | undefined => {
+      const dopo = i + 1 < parole.length && /^[ \t]*$/.test(seps[i + 1]) ? normIt(parole[i + 1]) : ''
+      if (/(at|ut|it|st|tt|ss|rs)[ie]$/.test(dopo)) return true
+      if (/(at|ut|it|st|tt|ss|rs)[oa]$/.test(dopo)) return false
+      return undefined
+    }
     /** Suffissi da mettere alla fine della prossima parola. */
     const suffissiDopo: string[] = []
     for (let i = 0; i < parole.length;) {
@@ -360,6 +392,9 @@ export class Traduttore {
           base = applicaCambi(base, articolo.p.cambi ?? []) + articolo.dietro
           articolo.dietro = ''
         }
+        // verbi: inizio e fine del tempo e della persona, se la lingua li ha
+        const coniug = lung === 1 && trovato !== undefined ? this.coniuga(w, trovato, soggetto(i), plurale(i)) : null
+        if (coniug) base = coniug.inizio + base + coniug.fine
         testoOut = this.componi(prefissi, base)
         if (cap) testoOut = maiusc(testoOut)
         titolo =
@@ -367,7 +402,8 @@ export class Traduttore {
           ' → ' +
           v.parola +
           (v.origine ? `  (${v.origine})` : '') +
-          (tipo === 'approx' ? '\nForma dedotta: controlla' : '')
+          (tipo === 'approx' ? '\nForma dedotta: controlla' : '') +
+          (coniug ? `\n+ ${nomeTempo(coniug.tempo)}${coniug.persona !== undefined ? ', ' + PERSONE[coniug.persona] : ''}` : '')
         i += lung
       } else if (isMaiusc(parole[i])) {
         tipo = 'nome'

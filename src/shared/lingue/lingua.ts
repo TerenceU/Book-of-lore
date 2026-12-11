@@ -1,6 +1,7 @@
 // File di una lingua inventata: .bookoflore/lingue/<id della scheda>.json.
 // Contiene come funziona la lingua e il suo dizionario. Le regole scritte a parole stanno invece nel testo della scheda.
 import { fusionePredefinita, type Fusione } from './fusione'
+import { TEMPI, type Coniugazione, type Tempo } from './coniugazioni'
 import { SORGENTI_INIZIALI, type Sorgente } from './sorgenti'
 import { semplifica, type Passo } from './trascrivi'
 
@@ -82,6 +83,8 @@ export interface Grammatica {
   elisione: boolean
   /** I numeri si compongono dai numeri base del dizionario. */
   numeriComposti: boolean
+  /** Come si coniugano i verbi: per ogni tempo, inizio e fine della parola a ogni persona. */
+  coniugazioni?: Coniugazione[]
 }
 
 export interface Lingua {
@@ -241,8 +244,29 @@ function pulisciGrammatica(v: unknown): Grammatica {
       ...(Array.isArray(v.prefissi) && !Array.isArray(v.speciali)
         ? v.prefissi.filter(isObj).map((p) => pulisciSpeciale({ tipo: 'prefisso', pezzo: p.prefisso, parole: p.parole, cedeAlDizionario: true }))
         : [])
-    ].filter((p) => p.pezzo || p.tipo === 'articolo')
+    ].filter((p) => p.pezzo || p.tipo === 'articolo'),
+    ...(Array.isArray(v.coniugazioni) && v.coniugazioni.length ? { coniugazioni: pulisciConiugazioni(v.coniugazioni) } : {})
   }
+}
+
+const ID_TEMPI = new Set<string>(TEMPI.map((t) => t.id))
+
+function pulisciConiugazioni(v: unknown[]): Coniugazione[] {
+  const visti = new Set<string>()
+  return v.filter(isObj).flatMap((c) => {
+    const tempo = str(c.tempo)
+    if (!ID_TEMPI.has(tempo) || visti.has(tempo)) return []
+    visti.add(tempo)
+    const n = TEMPI.find((t) => t.id === tempo)!.persone ? 6 : 1
+    const righe = Array.isArray(c.persone) ? c.persone : []
+    const persone = Array.from({ length: n }, (_, i) => {
+      const r = isObj(righe[i]) ? righe[i] : {}
+      const inizio = str(r.inizio)
+      const fine = str(r.fine)
+      return { ...(inizio ? { inizio } : {}), ...(fine ? { fine } : {}) }
+    })
+    return [{ tempo: tempo as Tempo, persone }]
+  })
 }
 
 const TIPI = new Set<TipoSpeciale>(['prefisso', 'suffisso', 'legame', 'articolo'])

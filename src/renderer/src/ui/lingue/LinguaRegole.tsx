@@ -8,41 +8,79 @@ import { ScegliVoci, Sorgenti } from './LinguaSorgenti'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../../shortcuts'
 import type { Contesto } from './LinguaView'
 import { ParoleSpeciali } from './ParoleSpeciali'
+import { Coniugazioni } from './Coniugazioni'
 
 const parole = (s: string): string[] => s.split(/[\s,]+/).filter(Boolean)
+
+type Parte = 'grammatica' | 'coniugazioni' | 'sorgenti' | 'fusione' | 'fonti'
+/** L'ultima scheda aperta in «Come funziona», per lingua (dura finché l'app è aperta). */
+const ultimaParte = new Map<string, Parte>()
 
 export function LinguaRegole({ ctx }: { ctx: Contesto }): React.JSX.Element {
   const { lingua } = ctx
   const auto = lingua.modo === 'automatica'
   const g = lingua.grammatica
   const setG = (p: Partial<Grammatica>): void => ctx.salva({ ...lingua, grammatica: { ...g, ...p } })
+  const [parte, setParteState] = useState<Parte>(ultimaParte.get(ctx.id) ?? 'grammatica')
+  const setParte = (p: Parte): void => {
+    ultimaParte.set(ctx.id, p)
+    setParteState(p)
+  }
+  const parti: [Parte, string][] = [
+    ['grammatica', 'Grammatica'],
+    ['coniugazioni', 'Coniugazioni'],
+    ...(auto
+      ? ([
+          ['sorgenti', 'Lingue di partenza'],
+          ['fusione', 'Come nasce una parola'],
+          ['fonti', 'Fonti e licenze']
+        ] as [Parte, string][])
+      : [])
+  ]
+  const attiva = parti.some(([p]) => p === parte) ? parte : 'grammatica'
   return (
     <div className="lingua-regole">
       <p className="muted">
         Qui si imposta come lavorano il traduttore{auto ? ' e il generatore' : ''}. Le regole della lingua spiegate a parole (pronuncia,
         grammatica, storia) scrivile nel testo della scheda.
       </p>
+      <nav className="lingua-tabs lingua-sottotabs" role="tablist" aria-label="Parti di Come funziona">
+        {parti.map(([p, nome]) => (
+          <button key={p} type="button" role="tab" aria-selected={attiva === p} className={attiva === p ? 'on' : ''} onClick={() => setParte(p)}>
+            {nome}
+          </button>
+        ))}
+      </nav>
 
-      <h3>Grammatica del traduttore</h3>
-      <label className="lingua-check">
-        <input type="checkbox" checked={g.togliArticoli} onChange={(e) => setG({ togliArticoli: e.target.checked })} />
-        La lingua non ha articoli: «il, lo, la, un…» spariscono (tranne quelli fra le parole speciali)
-      </label>
-      <label className="lingua-check">
-        <input type="checkbox" checked={g.elisione} onChange={(e) => setG({ elisione: e.target.checked })} />
-        Davanti a vocale i prefissi si accorciano (de + amor → d'amor)
-      </label>
-      {auto && (
-        <label className="lingua-check">
-          <input type="checkbox" checked={g.numeriComposti} onChange={(e) => setG({ numeriComposti: e.target.checked })} />
-          Numeri composti dai numeri base del dizionario (uno…dieci, cento, mille)
-        </label>
+      {attiva === 'grammatica' && (
+        <>
+          <h3>Grammatica del traduttore</h3>
+          <label className="lingua-check">
+            <input type="checkbox" checked={g.togliArticoli} onChange={(e) => setG({ togliArticoli: e.target.checked })} />
+            La lingua non ha articoli: «il, lo, la, un…» spariscono (tranne quelli fra le parole speciali)
+          </label>
+          <label className="lingua-check">
+            <input type="checkbox" checked={g.elisione} onChange={(e) => setG({ elisione: e.target.checked })} />
+            Davanti a vocale i prefissi si accorciano (de + amor → d'amor)
+          </label>
+          {auto && (
+            <label className="lingua-check">
+              <input type="checkbox" checked={g.numeriComposti} onChange={(e) => setG({ numeriComposti: e.target.checked })} />
+              Numeri composti dai numeri base del dizionario (uno…dieci, cento, mille)
+            </label>
+          )}
+          <ParoleSpeciali g={g} voci={lingua.voci} setG={setG} />
+        </>
       )}
-      <ParoleSpeciali g={g} voci={lingua.voci} setG={setG} />
-
-      {auto && <Sorgenti ctx={ctx} />}
-      {auto && lingua.fusione && <RegoleFusione ctx={ctx} f={lingua.fusione} />}
-      {auto && (
+      {attiva === 'coniugazioni' && (
+        <>
+          <h3>Coniugazioni</h3>
+          <Coniugazioni g={g} voci={lingua.voci} setG={setG} />
+        </>
+      )}
+      {attiva === 'sorgenti' && <Sorgenti ctx={ctx} />}
+      {attiva === 'fusione' && lingua.fusione && <RegoleFusione ctx={ctx} f={lingua.fusione} />}
+      {attiva === 'fonti' && (
         <>
           <h3>Fonti e licenze</h3>
           <p className="muted lingua-licenze">
