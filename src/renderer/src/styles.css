@@ -4024,6 +4024,12 @@ td.lingua-parola {
   border-radius: 3px;
   cursor: pointer;
 }
+.hc-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+  font-style: italic;
+}
 .hc-actions button.main {
   color: var(--link);
   font-weight: 600;

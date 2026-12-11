@@ -156,6 +156,24 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
 11. **Mondo e linea del tempo.** Trascinare gli elementi del mondo direttamente nella linea del tempo
     per creare o collegare eventi.
 
+**Note dell'autore (2026-12-11)** — prove sempre nel mondo `vault-prova-new`:
+
+12. **Crea nel Mondo con sottocartella.** Tasto destro su parole selezionate › «Crea nel Mondo»: scegliere anche
+    la sottocartella del tipo.
+13. **Elemento del Mondo nel punto del cursore.** Tasto destro su un elemento del Mondo › inserirlo dove sta il cursore,
+    scegliendo anche quale proprietà inserire (es. la data di nascita).
+14. **Libri lato Mondo più guidati.** Sotto «Libri» al primo livello si crea un *libro*; al livello sotto si sceglie
+    *atto* o *capitolo*; sotto un atto, *capitolo*. Sotto il capitolo le schede non toccano il manoscritto,
+    i livelli sopra sì (niente capitoli dentro capitoli).
+15. **Revisioni delle scene.** Passando da bozza a revisione il testo viene salvato a parte come prima versione;
+    ogni revisione nuova ha il suo file. Nomi automatici: `[nome]-bozza`, `[nome]-rev1`, `rev2`…, `[nome]-fin`.
+    PDF e Word esportano solo l'ultima versione; nella finestra Esporta un albero con caselle per scegliere i file
+    (una sola versione per scena).
+16. **Parole speciali.** I prefissi diventano un elenco di parole speciali: prefissi, suffissi, parole sempre legate a
+    un'altra (scelta tra quelle del dizionario), parole che legano la precedente e la successiva, parti che cambiano
+    in base all'articolo (menu con gli articoli creati e il loro effetto sulle parole vicine).
+17. **Altre lingue:** russo, ucraino e polacco, se si trovano i dizionari.
+
 ## Sviluppo
 
 Serve Node.js 22 o più recente.

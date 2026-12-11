@@ -184,13 +184,16 @@ export function CardSection({
   title,
   children,
   actions,
-  done
+  done,
+  note
 }: {
   kicker: React.ReactNode
   title?: React.ReactNode
   children?: React.ReactNode
   actions: CardAction[]
   done: () => void
+  /** Riga piccola sotto i pulsanti (un promemoria). */
+  note?: React.ReactNode
 }): React.JSX.Element {
   return (
     <section className="hc-section">
@@ -215,6 +218,7 @@ export function CardSection({
           ))}
         </footer>
       )}
+      {note != null && <p className="hc-note">{note}</p>}
     </section>
   )
 }

@@ -22,7 +22,9 @@ import { autoFixFor } from '@shared/proofing'
 import { parseUserFixes } from '@shared/autocorrect'
 import { PersonalFixPicker } from '../ui/PersonalFixes'
 import { typeFolder, vault } from '../store'
-import { getEditorPrefs, onEditorPrefsChange } from '../editorPrefs'
+import { buildTree, findFolder, folderMenu } from '../tree'
+import { getEditorPrefs, onEditorPrefsChange, setEditorPrefs } from '../editorPrefs'
+import { disableCheckFor } from './disableCheck'
 import { type MenuItem, useDialogs } from '../ui/dialogs'
 import { TYPES, type TypeDef } from '@shared/schema'
 import { dirName } from '@shared/links'
@@ -166,6 +168,7 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     const apos = aposText
     const put = (a: number, b: number, t: string) => () => editor.chain().focus().insertContentAt({ from: a, to: b }, t).run()
 
+    const offShown = new Set<string>()
     for (const m of marks) {
       const sp = m.spec
       if (sp.kind === 'gram') {
@@ -199,6 +202,19 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
           action: () => linkName(editor, m.from, m.to, target)
         })
       }
+      // come nella scheda al passaggio del mouse: spegnere il controllo che l'ha trovata (una volta sola)
+      const off = disableCheckFor(sp)
+      if (off && !offShown.has(off.name)) {
+        offShown.add(off.name)
+        items.push({
+          label: `⊘ Disattiva questo tipo («${off.name}»)`,
+          action: () => {
+            setEditorPrefs(off.patch(getEditorPrefs()))
+            dialogs.toast(`«${off.name}» disattivato: si riattiva dal menu ☰ in alto a destra`)
+          }
+        })
+        items.push({ label: 'Si riattiva dal menu ☰ in alto a destra', disabled: true })
+      }
       items.push({ label: '', separator: true })
     }
 
@@ -223,12 +239,16 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     }
     if (dictWord) items.push({ label: '', separator: true })
     if (selected && selected.length <= 120) {
+      // per ogni tipo si può scegliere la sottocartella (se ce ne sono)
+      const tree = buildTree()
       items.push({
         label: 'Crea nel Mondo',
-        children: TYPES.filter((t) => t.id !== 'capitoli').map((t) => ({
-          label: `${t.icon} ${t.singular}`,
-          action: () => void createFromSelection(t, from, to, selected)
-        }))
+        children: TYPES.filter((t) => t.id !== 'capitoli').map((t) => {
+          const label = `${t.icon} ${t.singular}`
+          const pick = (folder: string): void => void createFromSelection(t, folder, from, to, selected)
+          const root = findFolder(tree, typeFolder(t))
+          return root ? folderMenu(root, label, pick) : { label, action: () => pick(typeFolder(t)) }
+        })
       })
       items.push({ label: '', separator: true })
     }
@@ -306,13 +326,13 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
   }
 
   /** Crea una scheda del Mondo col testo selezionato come nome, e al suo posto mette il collegamento. */
-  const createFromSelection = async (type: TypeDef, from: number, to: number, text: string): Promise<void> => {
+  const createFromSelection = async (type: TypeDef, folder: string, from: number, to: number, text: string): Promise<void> => {
     if (!editor) return
     const name = text.replace(/[[\]|#]/g, '').trim()
     if (!name) return
     try {
       const existing = vault.resolve(name)
-      const path = existing ? existing.path : await vault.createNote(typeFolder(type), name, type)
+      const path = existing ? existing.path : await vault.createNote(folder, name, type)
       const target = vault.linkTextFor(path)
       editor
         .chain()

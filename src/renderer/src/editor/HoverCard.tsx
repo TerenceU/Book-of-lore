@@ -15,6 +15,8 @@ import { type Anchor, type CardAction, CardSection, FloatingCard, NoteSection, u
 import { azioniSegno } from './linguaAzioni'
 import { type HoverTarget, hoverTargets, proofClass, targetsKey } from './hoverTargets'
 import { fixLabel, linkName, replaceRange, unlink } from './wordActions'
+import { disableCheckFor } from './disableCheck'
+import { getEditorPrefs, setEditorPrefs } from '../editorPrefs'
 
 interface Props {
   editor: Editor
@@ -169,6 +171,11 @@ function Section({ target, props, done }: { target: HoverTarget; props: Props; d
   }
 
   const sp = target.spec
+  // spegnere il controllo che ha trovato la segnalazione (si riaccende dal ☰); il pulsante va in fondo
+  const disable = disableCheckFor(sp)
+  const offAction = (): CardAction[] =>
+    disable ? [act('⊘ Disattiva questo tipo', () => setEditorPrefs(disable.patch(getEditorPrefs())))] : []
+  const offNote = disable ? <>«{disable.name}» si riattiva dal menu ☰ in alto a destra.</> : undefined
   const kicker = (label: string): React.JSX.Element => (
     <span className="hc-kicker">
       <span className={'cm-swatch ' + proofClass(sp)} /> {label}
@@ -186,7 +193,7 @@ function Section({ target, props, done }: { target: HoverTarget; props: Props; d
     actions.push(act('＋ Aggiungi al dizionario', () => addToDictionary(sp.word)))
     actions.push(act('Ignora', () => ignoreWord(sp.word)))
     return (
-      <CardSection kicker={kicker('Ortografia')} title={sp.word} actions={actions} done={done}>
+      <CardSection kicker={kicker('Ortografia')} title={sp.word} actions={[...actions, ...offAction()]} done={done} note={offNote}>
         <p className="hc-text faint">{sugg.length ? 'Non è nel dizionario. Forse:' : 'Non è nel dizionario, e non ci sono suggerimenti.'}</p>
       </CardSection>
     )
@@ -194,7 +201,7 @@ function Section({ target, props, done }: { target: HoverTarget; props: Props; d
   if (sp.kind === 'gram') {
     if (sp.fix !== null) fixAction(sp.fix, fixLabel)
     return (
-      <CardSection kicker={kicker(sp.soft ? 'Da controllare' : 'Correzione')} actions={actions} done={done}>
+      <CardSection kicker={kicker(sp.soft ? 'Da controllare' : 'Correzione')} actions={[...actions, ...offAction()]} done={done} note={offNote}>
         {sp.why.split('\n').map((line, i) => (
           <p className="hc-text" key={i}>
             {line}
@@ -206,7 +213,7 @@ function Section({ target, props, done }: { target: HoverTarget; props: Props; d
   if (sp.kind === 'style') {
     if (sp.fix) fixAction(sp.fix, (text) => `✓ ${text}`)
     return (
-      <CardSection kicker={kicker(`Stile · ${STYLE_LABEL[sp.style] ?? sp.style}`)} actions={actions} done={done}>
+      <CardSection kicker={kicker(`Stile · ${STYLE_LABEL[sp.style] ?? sp.style}`)} actions={[...actions, ...offAction()]} done={done} note={offNote}>
         <p className="hc-text">{sp.why}</p>
       </CardSection>
     )
@@ -214,7 +221,7 @@ function Section({ target, props, done }: { target: HoverTarget; props: Props; d
   const book = props.path ? bookPath(props.path) : null
   if (book) actions.push(act('🔎 Rapporto tic del libro', () => openTicReport({ path: book, name: bookOf(props.path!)! })))
   return (
-    <CardSection kicker={kicker('Tic di scrittura')} title={`«${sp.label}»`} actions={actions} done={done}>
+    <CardSection kicker={kicker('Tic di scrittura')} title={`«${sp.label}»`} actions={[...actions, ...offAction()]} done={done} note={offNote}>
       <p className="hc-text">{sp.why}</p>
     </CardSection>
   )

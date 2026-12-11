@@ -447,6 +447,7 @@ export function contextHints(text: string, tokens: Token[], o: GrammarOptions = 
       }
     }
   }
+  for (const h of out) h.group = 'accenti'
 
   if (sentences) {
     for (let i = 0; i < n; i++) {
@@ -597,6 +598,7 @@ export function contextHints(text: string, tokens: Token[], o: GrammarOptions = 
     // (le « aperte e non chiuse no: nei dialoghi lunghi il paragrafo si apre e si chiude solo all'ultimo)
     for (const k of open) out.push({ from: k, to: k + 1, fix: null, why: 'Parentesi aperta e mai chiusa' })
   }
+  for (const h of out) h.group ??= 'frasi'
 
   return out
 }

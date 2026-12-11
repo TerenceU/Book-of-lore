@@ -37,7 +37,7 @@ export interface ProofingOptions {
 /** Cosa c'è sotto una sottolineatura o un nome colorato. */
 export type ProofSpec =
   | { kind: 'spell'; word: string }
-  | { kind: 'gram'; fix: string | null; why: string; soft?: boolean }
+  | { kind: 'gram'; fix: string | null; why: string; soft?: boolean; group?: 'accenti' | 'frasi' }
   | { kind: 'style'; style: StyleKind; why: string; fix?: string }
   | { kind: 'world'; path: string }
   | { kind: 'tic'; tic: TicKind; id: string; label: string; why: string }
@@ -158,7 +158,7 @@ function checkBlock(node: PmNode, c: Context): BlockMark[] {
         from: h.from,
         to: h.to,
         attrs: { class: h.soft ? 'sp-maybe' : 'sp-gram' },
-        spec: { kind: 'gram', fix: h.fix, why: h.why, soft: h.soft },
+        spec: { kind: 'gram', fix: h.fix, why: h.why, soft: h.soft, group: h.group },
         live: true
       })
   }

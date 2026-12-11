@@ -1,6 +1,7 @@
 import { baseName, dirName, normalizeKey } from '@shared/links'
 import { TypeDef, TYPE_BY_FOLDER } from '@shared/schema'
 import { Note, isFolderNote, vault } from './store'
+import type { MenuItem } from './ui/dialogs'
 
 export interface TreeNode {
   /** Chiave unica: percorso della cartella o del file. */
@@ -84,6 +85,32 @@ export function buildTree(): TreeNode[] {
   const typeOrder = [...TYPE_BY_FOLDER.keys()]
   typed.sort((a, b) => typeOrder.indexOf(a.path.toLowerCase()) - typeOrder.indexOf(b.path.toLowerCase()))
   return [...typed, ...other, ...sortNodes(rootNotes)]
+}
+
+/** Voce di menu per scegliere una cartella dentro `node`: senza sottocartelle è una voce semplice,
+ *  altrimenti un sottomenu con «Qui» in cima e poi le sottocartelle (anche quelle delle note cartella). */
+export function folderMenu(node: TreeNode, label: string, onPick: (folder: string) => void): MenuItem {
+  const subs = node.children.filter((c) => c.kind === 'folder')
+  if (!subs.length) return { label, action: () => onPick(node.path) }
+  return {
+    label,
+    children: [
+      { label: `📂 Qui, in «${node.name}»`, action: () => onPick(node.path) },
+      { label: '', separator: true },
+      ...subs.map((s) => folderMenu(s, `📁 ${s.name}`, onPick))
+    ]
+  }
+}
+
+/** Il nodo dell'albero con questo percorso di cartella (maiuscole ignorate). */
+export function findFolder(nodes: TreeNode[], path: string): TreeNode | undefined {
+  const p = path.toLowerCase()
+  for (const n of nodes) {
+    if (n.kind !== 'folder') continue
+    if (n.path.toLowerCase() === p) return n
+    if (p.startsWith(n.path.toLowerCase() + '/')) return findFolder(n.children, path)
+  }
+  return undefined
 }
 
 /** Filtra l'albero tenendo i rami che contengono corrispondenze (nome o altri nomi). */

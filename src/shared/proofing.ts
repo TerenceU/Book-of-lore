@@ -117,6 +117,8 @@ export interface Hint {
   /** Caso dubbio: da controllare, non per forza sbagliato. */
   soft?: boolean
   why: string
+  /** Il controllo che l'ha trovata (per spegnerlo): accenti o forma della frase; assente = forme fisse. */
+  group?: 'accenti' | 'frasi'
 }
 
 /** Riporta la maiuscola iniziale del testo scritto sulla correzione. */
