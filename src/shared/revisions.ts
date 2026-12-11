@@ -47,6 +47,11 @@ export function stepOf(fm: Frontmatter): number {
   return Number.isFinite(n) && n >= 0 ? n : 0
 }
 
+/** Copia lasciata da un conflitto di sincronizzazione (telefono, OneDrive): non è una versione né una scena. */
+export function isConflictCopy(fm: Frontmatter, title: string): boolean {
+  return fm.conflitto !== undefined || /\(conflitto[^)]*\)( \d+)?$/i.test(title)
+}
+
 /** La chiave che tiene insieme le versioni di una scena: `scena`, altrimenti la scheda stessa. */
 export function sceneKeyOf(fm: Frontmatter, path: string): string {
   return typeof fm.scena === 'string' && fm.scena ? 'scena:' + fm.scena : 'file:' + path

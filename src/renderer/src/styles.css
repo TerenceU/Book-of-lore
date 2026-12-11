@@ -370,20 +370,38 @@ input[type='radio'] {
   background: var(--page);
   color: var(--ink);
 }
-/* vista affiancata: la linguetta mostrata nell'altro riquadro, e il filo dorato su quella del riquadro attivo */
+/* vista affiancata: ogni riquadro ha le sue linguette sopra (come i gruppi di VS Code).
+   Quella mostrata nel riquadro non attivo è chiara; quella del riquadro attivo ha il filo dorato. */
 .tab.shown {
   background: var(--page-2, var(--page));
   color: var(--ink-soft, var(--ink));
   opacity: 0.85;
 }
-.tab.in-main.active,
-.tab.in-side.active {
+.pane-col.focused .tab.active {
   box-shadow: inset 0 2px 0 var(--gilt);
 }
-.tab.in-side .tab-label::after {
-  content: ' ▸';
-  font-size: 0.75em;
-  opacity: 0.6;
+.pane-col {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pane-col > .tabs {
+  flex: 0 0 auto;
+  min-height: 2.1rem;
+  padding-left: 0;
+  margin-right: 10px;
+}
+.pane-col-main > .tabs {
+  margin-right: 0;
+}
+.app:not(.side-open) .pane-col-main > .tabs {
+  margin-left: 10px;
+}
+.pane-col > .content {
+  flex: 1;
+  min-height: 0;
 }
 .icon-button.on {
   background: var(--leather-2);
@@ -574,12 +592,72 @@ input[type='radio'] {
 .app:not(.side-open) .content.pane-main {
   margin-left: 10px;
 }
+.tabs.tabs-spacer {
+  pointer-events: none;
+}
 /* i riquadri: uno solo, o due affiancati */
 .panes {
   flex: 1;
   min-width: 0;
   display: flex;
   gap: 8px;
+  position: relative;
+}
+/* voce trascinata dall'elenco: le zone dove rilasciarla per aprirla, in giallo scuro sopra a tutto.
+   Vista singola: i lati della pagina (sotto il puntatore diventa la metà dove andrà). Vista affiancata: le linguette. */
+.drop-edge {
+  position: absolute;
+  top: 0;
+  bottom: 10px;
+  width: clamp(70px, 18%, 200px);
+  z-index: 50;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--gilt) 22%, transparent);
+  border: 2px dashed color-mix(in srgb, var(--gilt) 60%, transparent);
+  transition:
+    width 0.12s ease,
+    background 0.12s ease;
+}
+.drop-edge.left {
+  left: 0;
+}
+.drop-edge.right {
+  right: 10px;
+}
+.app:not(.side-open) .drop-edge.left {
+  left: 10px;
+}
+.drop-edge span {
+  writing-mode: vertical-rl;
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--ink);
+  opacity: 0.7;
+}
+.drop-edge.drop-on {
+  width: calc(50% - 10px);
+  background: color-mix(in srgb, var(--gilt) 55%, transparent);
+  border-style: solid;
+  border-color: var(--gilt);
+}
+.drop-edge.drop-on span {
+  writing-mode: horizontal-tb;
+  opacity: 1;
+}
+.tabs.drop-zone {
+  background: color-mix(in srgb, var(--gilt) 22%, transparent);
+  outline: 2px dashed color-mix(in srgb, var(--gilt) 60%, transparent);
+  outline-offset: -2px;
+  border-radius: 4px 4px 0 0;
+}
+.tabs.drop-on {
+  background: color-mix(in srgb, var(--gilt) 55%, transparent);
+  outline: 2px solid var(--gilt);
+  outline-offset: -2px;
+  border-radius: 4px 4px 0 0;
 }
 .panes.split .pane-main {
   margin-right: 0;
@@ -2003,31 +2081,47 @@ input[type='radio'] {
   margin-bottom: 1em;
 }
 
-.writing-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
+/* barra di stato: in fondo alla finestra, da un lato all'altro (come VS Code, ma più alta).
+   A sinistra i comandi della pagina attiva, a destra timer, parole di oggi e fuocherello. */
+.statusbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.9rem;
+  background: var(--leather);
+  border-top: 1px solid var(--leather-3);
+  color: var(--leather-text);
+  font-size: 0.92rem;
+}
+.sb-pane {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem 0.9rem;
-  padding: 0.45rem clamp(0.6rem, 3vw, 1.5rem);
-  background: var(--leather);
-  color: var(--leather-text);
-  font-size: 0.92rem;
 }
-.writing-bar button,
-.writing-bar select {
+.sb-global {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.statusbar button,
+.statusbar select {
   background: var(--leather-2);
   border: 1px solid var(--leather-3);
   color: var(--leather-text);
   padding: 0.12rem 0.55rem;
 }
-.writing-bar button:hover {
+.statusbar button:hover {
   background: var(--leather-3);
   border-color: var(--gilt);
 }
-.writing-bar b {
+.statusbar b {
   color: var(--gilt-bright);
   font-variant-numeric: tabular-nums;
 }
@@ -2094,15 +2188,15 @@ input[type='radio'] {
 .fire-button:hover {
   opacity: 1;
 }
-.writing-bar .fire-button {
+.statusbar .fire-button {
   background: none;
   border-color: transparent;
 }
-.writing-bar .save-status {
+.statusbar .save-status {
   margin-left: auto;
   color: var(--leather-faint);
 }
-.writing-bar .save-status.errore {
+.statusbar .save-status.errore {
   color: #e07a5f;
 }
 
@@ -2116,7 +2210,11 @@ body.scrittura-piena .content {
   margin: 0 !important;
   border-radius: 0;
 }
-body.scrittura-piena .panes.split .pane:not(.focused) {
+body.scrittura-piena .panes.split .pane:not(.focused),
+body.scrittura-piena .panes.split .pane-col:not(.focused) {
+  display: none;
+}
+body.scrittura-piena .pane-col > .tabs {
   display: none;
 }
 body.scrittura-piena .panes.split .pane {
@@ -2128,7 +2226,7 @@ body.scrittura-piena .panes.split .pane {
 .side-tabs {
   display: flex;
   gap: 4px;
-  padding: 0.55rem 0.8rem 0.4rem;
+  padding: 0.3rem 0.8rem 0.4rem;
 }
 .side-tabs button {
   flex: 1;
@@ -2151,6 +2249,35 @@ body.scrittura-piena .panes.split .pane {
   background: var(--leather-2);
   border-color: var(--leather-3);
   color: var(--gilt-bright);
+}
+/* barra delle opzioni sopra Mondo / Manoscritto: piccoli pulsanti, se ne possono aggiungere altri */
+.side-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 0.4rem 0.8rem 0;
+}
+.side-tools button.side-tool {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--leather-faint);
+  line-height: 0;
+  padding: 0.25rem 0.35rem;
+}
+.side-tools button.side-tool:hover {
+  background: var(--leather-2);
+  border-color: var(--leather-3);
+  color: var(--leather-text);
+}
+.side-tools button.side-tool.on {
+  border-color: var(--leather-3);
+  color: var(--gilt-bright);
+  background: var(--leather-2);
+}
+.side-tools button.side-tool[aria-pressed='false'] {
+  opacity: 0.55;
 }
 
 .mst {

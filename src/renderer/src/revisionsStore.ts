@@ -4,7 +4,7 @@
 
 import { dirName } from '@shared/links'
 import type { Frontmatter } from '@shared/note'
-import { type RevTag, type StatusChoice, baseSceneName, nextFrontmatter, nextRev, revLabel, revOf, sceneKeyOf, stepOf, versionName } from '@shared/revisions'
+import { type RevTag, type StatusChoice, baseSceneName, isConflictCopy, nextFrontmatter, nextRev, revLabel, revOf, sceneKeyOf, stepOf, versionName } from '@shared/revisions'
 import { type Note, vault } from './store'
 
 /** Tutte le versioni della scena di `path` (lei compresa), dalla prima. */
@@ -15,7 +15,7 @@ export function versionsOf(path: string): Note[] {
   if (key.startsWith('file:')) return [note]
   const dir = dirName(path)
   return [...vault.notes.values()]
-    .filter((n) => dirName(n.path) === dir && sceneKeyOf(n.fm, n.path) === key)
+    .filter((n) => dirName(n.path) === dir && sceneKeyOf(n.fm, n.path) === key && (n.path === path || !isConflictCopy(n.fm, n.title)))
     .sort((a, b) => stepOf(a.fm) - stepOf(b.fm))
 }
 

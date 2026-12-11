@@ -353,11 +353,25 @@ export class OneDriveVault {
   async write(rel: string, text: string): Promise<number> {
     const id = this.idOf(rel)
     const known = id ? this.byId.get(id) : undefined
-    const res = await this.put(rel, text, { ifMatch: known?.eTag })
+    let res = await this.put(rel, text, { ifMatch: known?.eTag })
     if (res.status === 412) {
-      // cambiato altrove nel frattempo: la versione del telefono va in una copia, l'originale si ricarica
-      const copy = await this.create(rel.replace(/\.md$/i, '') + ' (conflitto telefono).md', text)
-      this.emit({ kind: 'add', path: copy, text, mtime: Date.now() })
+      // l'eTag di OneDrive cambia anche senza toccare il testo (metadati, sincronizzazione del PC):
+      // se il testo sul server è ancora quello che conosceva il telefono, non è un conflitto
+      const now = await this.current(rel)
+      if (now && (now.text === this.texts.get(rel) || now.text === text)) {
+        if (now.text === text) {
+          this.remember(now.it, rel, text)
+          await this.save()
+          return mtimeOf(now.it)
+        }
+        res = await this.put(rel, text, { ifMatch: now.it.eTag })
+      }
+    }
+    if (res.status === 412) {
+      // cambiato davvero altrove: la versione del telefono va in una copia, l'originale si ricarica
+      const copyText = asConflictCopy(text, rel)
+      const copy = await this.create(rel.replace(/\.md$/i, '') + ' (conflitto telefono).md', copyText)
+      this.emit({ kind: 'add', path: copy, text: copyText, mtime: Date.now() })
       await this.sync()
       return Date.now()
     }
@@ -365,6 +379,15 @@ export class OneDriveVault {
     this.remember(it, rel, text)
     await this.save()
     return mtimeOf(it)
+  }
+
+  /** Il file com'è adesso su OneDrive (null se non c'è più). */
+  private async current(rel: string): Promise<{ it: DriveItem; text: string } | null> {
+    const res = await this.deps.graph(this.at(rel))
+    if (res.status === 404) return null
+    const it = (await (await ok(res, 'Lettura')).json()) as DriveItem
+    const url = it['@microsoft.graph.downloadUrl']
+    return { it, text: url ? await this.deps.download(url) : await this.fetchText(it.id) }
   }
 
   /** Scrive un file non di testo (es. un .docx esportato), sostituendo quello che c'è. */
@@ -538,6 +561,18 @@ export class OneDriveVault {
 }
 
 /** Esegue i lavori al massimo n alla volta. */
+/**
+ * La copia di conflitto non è un'altra versione della scena: perde id, scena e passo
+ * (altrimenti comparirebbe tra le revisioni) e ricorda da quale file viene.
+ */
+export function asConflictCopy(text: string, rel: string): string {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/.exec(text)
+  const from = 'conflitto: ' + JSON.stringify(rel.split('/').pop()!.replace(/\.md$/i, ''))
+  if (!m) return text
+  const kept = m[1].split(/\r?\n/).filter((l) => !/^(id|scena|passo):/.test(l))
+  return `---\n${[...kept, from].join('\n')}\n---${m[2] || '\n'}` + text.slice(m[0].length)
+}
+
 async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>): Promise<void> {
   let i = 0
   await Promise.all(

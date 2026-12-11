@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { baseName } from '@shared/links'
 import { vault, useVault } from './store'
 import { Sidebar } from './ui/Sidebar'
@@ -17,7 +17,9 @@ import { isScene } from '@shared/manuscript'
 import { libriRoot } from './libri'
 import { openMenuAtFocus } from './keyMenu'
 import { TicReportPanel } from './ui/TicReportPanel'
-import { closeTab, cycleTab, EMPTY_TABS, normalizeTabs, openBeside, openTab, remapTabs, showIn, toggleSplit, type Pane, type Tabs } from './tabs'
+import { draggedNote, droppedItem, isTreeDrag } from './ui/drag'
+import { StatusBar } from './ui/StatusBar'
+import { allTabs, closeOthers, closeTab, cycleTab, EMPTY_TABS, listOf, moveToOther, normalizeTabs, openBeside, openSplit, openTab, remapTabs, showIn, shownIn, toggleSplit, type Pane, type Tabs } from './tabs'
 import { KeyHints } from './ui/KeyHints'
 import { focusSideTabs } from './ui/arrowNav'
 import { APP_SHORTCUTS, BUTTON_SHORTCUTS as BS, SEARCH_ALT, type Combo, buttonAttrs, keyAttrs, matches, titleWith } from './shortcuts'
@@ -196,7 +198,7 @@ function Workspace(): React.JSX.Element {
   useEffect(() => localStorage.setItem(tabsKey(), JSON.stringify(tabs)), [tabs])
 
   // schede spostate seguono il file; quelle eliminate si chiudono
-  const missing = tabs.list.filter((p) => !isVirtual(p) && !vault.notes.has(p))
+  const missing = allTabs(tabs).filter((p) => !isVirtual(p) && !vault.notes.has(p))
   useEffect(() => {
     if (!missing.length) return
     setTabs((t) => remapTabs(t, (p) => (isVirtual(p) ? p : (vault.currentPath(p) ?? null))))
@@ -261,6 +263,72 @@ function Workspace(): React.JSX.Element {
   }, [])
 
   const close = (path: string): void => setTabs((t) => closeTab(t, path))
+  // ---- voci trascinate dagli elenchi verso i riquadri ----
+  // Vista singola: ai lati della pagina si apre affiancata. Vista affiancata: sulle linguette di un riquadro.
+  // Al centro della pagina decide il testo (menu «Inserisci nel testo», vedi Editor.tsx).
+  type Zone = 'left' | 'right' | 'tabs-main' | 'tabs-side'
+  const [dragging, setDragging] = useState(false)
+  const [zone, setZone] = useState<Zone | null>(null)
+  const draggingRef = useRef(false)
+  useEffect(() => {
+    const over = (e: DragEvent): void => {
+      if (!draggingRef.current && isTreeDrag(e.dataTransfer)) {
+        draggingRef.current = true
+        setDragging(true)
+      }
+    }
+    const end = (e: Event): void => {
+      // uscendo dalla finestra arriva un dragleave senza destinazione
+      if (e.type === 'dragleave' && (e as DragEvent).relatedTarget) return
+      draggingRef.current = false
+      setDragging(false)
+      setZone(null)
+    }
+    document.addEventListener('dragover', over, true)
+    document.addEventListener('dragend', end, true)
+    document.addEventListener('drop', end, true)
+    document.addEventListener('dragleave', end, true)
+    return () => {
+      document.removeEventListener('dragover', over, true)
+      document.removeEventListener('dragend', end, true)
+      document.removeEventListener('drop', end, true)
+      document.removeEventListener('dragleave', end, true)
+    }
+  }, [])
+  /** La zona di un lato della pagina sotto il puntatore (solo con la vista singola). */
+  const edgeAt = (e: React.DragEvent<HTMLElement>): Zone | null => {
+    if (tabs.split || window.lore.platform === 'android') return null
+    const r = e.currentTarget.getBoundingClientRect()
+    const w = Math.min(200, Math.max(70, r.width * 0.18))
+    const x = e.clientX - r.left
+    return x < w ? 'left' : x > r.width - w ? 'right' : null
+  }
+  const dropOpen = (e: React.DragEvent, z: Zone): void => {
+    const item = droppedItem(e.dataTransfer)
+    const note = item && draggedNote(item)
+    setZone(null)
+    if (!note) return dialogs.toast('È una cartella senza scheda: non c\'è niente da aprire')
+    if (z === 'left' || z === 'right') setTabs((t) => openSplit(t, note, z === 'left' ? 'main' : 'side'))
+    else setTabs((t) => openTab(t, note, z === 'tabs-side' ? 'side' : 'main'))
+  }
+  /** Le linguette come zona di rilascio: la voce si apre in quel riquadro. */
+  const tabDropProps = (pane: Pane): React.HTMLAttributes<HTMLElement> => ({
+    onDragOver: (e) => {
+      if (!isTreeDrag(e.dataTransfer)) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'link'
+      if (zone !== 'tabs-' + pane) setZone(('tabs-' + pane) as Zone)
+    },
+    onDragLeave: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setZone((z) => (z === 'tabs-' + pane ? null : z))
+    },
+    onDrop: (e) => {
+      if (!isTreeDrag(e.dataTransfer)) return
+      e.preventDefault()
+      dropOpen(e, ('tabs-' + pane) as Zone)
+    }
+  })
+
   /** La scheda del riquadro attivo (quella evidenziata e collegata all'elenco). */
   const focusedPath = tabs.split && tabs.focus === 'side' ? tabs.side : tabs.active
 
@@ -305,6 +373,85 @@ function Workspace(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  /** Le linguette di un riquadro: in alto se la vista è una sola, sopra ogni riquadro se è affiancata. */
+  const tabStrip = (pane: Pane): React.JSX.Element => {
+    const list = listOf(tabs, pane)
+    return (
+      <div
+        className={'tabs' + (dragging && tabs.split ? ' drop-zone' : '') + (zone === 'tabs-' + pane ? ' drop-on' : '')}
+        {...tabDropProps(pane)}
+        role="tablist"
+        aria-label={tabs.split ? (pane === 'main' ? 'Schede a sinistra' : 'Schede a destra') : 'Schede aperte'}
+        onKeyDown={(e) => {
+          // frecce tra le schede aperte, Canc per chiuderle
+          const btns = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.tab-label')]
+          const i = btns.indexOf(document.activeElement as HTMLButtonElement)
+          if (i < 0) return
+          let j = i
+          if (e.key === 'ArrowRight') j = (i + 1) % btns.length
+          else if (e.key === 'ArrowLeft') j = (i - 1 + btns.length) % btns.length
+          else if (e.key === 'Home') j = 0
+          else if (e.key === 'End') j = btns.length - 1
+          else if (e.key === 'Delete') {
+            close(list[i])
+            setTimeout(() => document.querySelector<HTMLElement>('.tab.active .tab-label, .tab.shown .tab-label')?.focus())
+          } else if (e.key === 'ArrowDown') {
+            document.querySelector<HTMLElement>('.pane.focused .ProseMirror, .pane .ProseMirror')?.focus()
+          } else return
+          e.preventDefault()
+          if (j !== i) {
+            btns[j].focus()
+            setTabs((t) => showIn(t, listOf(t, pane)[j], pane))
+          }
+        }}
+      >
+        {list.map((p) => {
+          const n = vault.notes.get(p)
+          const isShown = p === shownIn(tabs, pane)
+          // la linguetta del riquadro attivo col filo dorato; quella mostrata nell'altro riquadro, chiara ma senza filo
+          const cls = 'tab' + (p === focusedPath ? ' active' : isShown ? ' shown' : '')
+          return (
+            <div
+              key={p}
+              className={cls}
+              role="presentation"
+              // tasto centrale: chiude (senza preventDefault, con tante schede partirebbe lo scorrimento automatico)
+              onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+              onAuxClick={(e) => e.button === 1 && close(p)}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                dialogs.menu(e.clientX, e.clientY, [
+                  tabs.split
+                    ? { label: pane === 'main' ? 'Sposta a destra' : 'Sposta a sinistra', action: () => setTabs((t) => moveToOther(t, p)) }
+                    : { label: 'Apri a destra (affiancata)', action: () => setTabs((t) => openBeside(t, p)) },
+                  { separator: true, label: '' },
+                  { label: 'Chiudi', action: () => close(p) },
+                  { label: 'Chiudi le altre', action: () => setTabs((t) => closeOthers(t, p)) }
+                ])
+              }}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isShown}
+                tabIndex={isShown ? 0 : -1}
+                className="tab-label"
+                title={p}
+                // Alt+clic: la scheda passa nell'altro riquadro
+                onClick={(e) => setTabs((t) => (e.altKey ? moveToOther(t, p) : showIn(t, p, pane)))}
+              >
+                {p === TIMELINE_TAB ? '⏳ Linea del tempo' : p === MANUSCRIPT_TAB ? '📖 Manoscritto' : <>{isScene(p) ? '✒' : n?.type?.icon} {n?.title ?? baseName(p)}</>}
+              </button>
+              <button type="button" className="tab-close" tabIndex={-1} aria-label={`Chiudi ${n?.title ?? p}`} onClick={() => close(p)}>
+                ×
+              </button>
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
   const rootName = baseName((vault.root ?? '').replace(/\\/g, '/'))
 
   return (
@@ -327,78 +474,7 @@ function Workspace(): React.JSX.Element {
             {rootName}
           </span>
         </div>
-        <div
-          className="tabs"
-          role="tablist"
-          aria-label="Schede aperte"
-          onKeyDown={(e) => {
-            // frecce tra le schede aperte, Canc per chiuderle
-            const btns = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.tab-label')]
-            const i = btns.indexOf(document.activeElement as HTMLButtonElement)
-            if (i < 0) return
-            let j = i
-            if (e.key === 'ArrowRight') j = (i + 1) % btns.length
-            else if (e.key === 'ArrowLeft') j = (i - 1 + btns.length) % btns.length
-            else if (e.key === 'Home') j = 0
-            else if (e.key === 'End') j = btns.length - 1
-            else if (e.key === 'Delete') {
-              close(tabs.list[i])
-              setTimeout(() => document.querySelector<HTMLElement>('.tab.active .tab-label')?.focus())
-            } else if (e.key === 'ArrowDown') {
-              document.querySelector<HTMLElement>('.pane.focused .ProseMirror, .pane .ProseMirror')?.focus()
-            } else return
-            e.preventDefault()
-            if (j !== i) {
-              btns[j].focus()
-              setTabs((t) => showIn(t, t.list[j]))
-            }
-          }}
-        >
-          {tabs.list.map((p) => {
-            const n = vault.notes.get(p)
-            const where: Pane | null = p === tabs.active ? 'main' : tabs.split && p === tabs.side ? 'side' : null
-            const cls = 'tab' + (p === focusedPath ? ' active' : where ? ' shown' : '') + (tabs.split && where ? ' in-' + where : '')
-            return (
-              <div
-                key={p}
-                className={cls}
-                role="presentation"
-                // tasto centrale: chiude (senza preventDefault, con tante schede partirebbe lo scorrimento automatico)
-                onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-                onAuxClick={(e) => e.button === 1 && close(p)}
-                onContextMenu={(e) => {
-                  e.preventDefault()
-                  dialogs.menu(e.clientX, e.clientY, [
-                    { label: 'Apri a sinistra', action: () => setTabs((t) => showIn(t, p, 'main')) },
-                    { label: 'Apri a destra (affiancata)', action: () => setTabs((t) => openBeside(t, p)) },
-                    { separator: true, label: '' },
-                    { label: 'Chiudi', action: () => close(p) },
-                    {
-                      label: 'Chiudi le altre',
-                      action: () => setTabs((t) => ({ list: [p], active: p, split: t.split, side: null, focus: 'main' }))
-                    }
-                  ])
-                }}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={p === focusedPath}
-                  tabIndex={p === focusedPath ? 0 : -1}
-                  className="tab-label"
-                  title={where === 'side' && tabs.split ? `${p} — a destra` : p}
-                  // Alt+clic: la scheda va nel riquadro di destra
-                  onClick={(e) => setTabs((t) => (e.altKey ? openBeside(t, p) : showIn(t, p)))}
-                >
-                  {p === TIMELINE_TAB ? '⏳ Linea del tempo' : p === MANUSCRIPT_TAB ? '📖 Manoscritto' : <>{isScene(p) ? '✒' : n?.type?.icon} {n?.title ?? baseName(p)}</>}
-                </button>
-                <button type="button" className="tab-close" tabIndex={-1} aria-label={`Chiudi ${n?.title ?? p}`} onClick={() => close(p)}>
-                  ×
-                </button>
-              </div>
-            )
-          })}
-        </div>
+        {tabs.split ? <div className="tabs tabs-spacer" /> : tabStrip('main')}
         {window.lore.platform !== 'android' && (
           <button
             type="button"
@@ -457,14 +533,43 @@ function Workspace(): React.JSX.Element {
       <div className="main">
         {sideOpen && <div className="side-backdrop" onClick={() => setSideOpen(false)} />}
         <Sidebar activePath={focusedPath} onOpen={openPath} onRenamed={renamed} />
-        <div className={'panes' + (tabs.split ? ' split' : '')}>
+        <div
+          className={'panes' + (tabs.split ? ' split' : '')}
+          onDragOverCapture={(e) => {
+            if (!isTreeDrag(e.dataTransfer)) return
+            const z = edgeAt(e)
+            if (z !== zone && (z || zone === 'left' || zone === 'right')) setZone(z)
+            if (!z) return
+            // sui lati la pagina non riceve niente: si apre affiancata
+            e.preventDefault()
+            e.stopPropagation()
+            e.dataTransfer.dropEffect = 'link'
+          }}
+          onDropCapture={(e) => {
+            const z = isTreeDrag(e.dataTransfer) ? edgeAt(e) : null
+            if (!z) return
+            e.preventDefault()
+            e.stopPropagation()
+            dropOpen(e, z)
+          }}
+        >
+          {dragging && !tabs.split && window.lore.platform !== 'android' && (
+            <>
+              <div className={'drop-edge left' + (zone === 'left' ? ' drop-on' : '')} aria-hidden="true">
+                <span>Apri affiancata a sinistra</span>
+              </div>
+              <div className={'drop-edge right' + (zone === 'right' ? ' drop-on' : '')} aria-hidden="true">
+                <span>Apri affiancata a destra</span>
+              </div>
+            </>
+          )}
           {(tabs.split ? (['main', 'side'] as const) : (['main'] as const)).map((pane) => {
             const path = pane === 'main' ? tabs.active : tabs.side
             const focused = tabs.split && tabs.focus === pane
             const takeFocus = (): void => {
               if (tabs.split && tabs.focus !== pane) setTabs((t) => ({ ...t, focus: pane }))
             }
-            return (
+            const content = (
               <main
                 key={pane}
                 className={'content pane pane-' + pane + (focused ? ' focused' : '')}
@@ -474,6 +579,7 @@ function Workspace(): React.JSX.Element {
                 <PaneContent
                   path={path}
                   side={pane === 'side'}
+                  active={!tabs.split || tabs.focus === pane}
                   onOpenPath={paneOpeners[pane]}
                   onOpenLink={openLink}
                   onRenamed={renamed}
@@ -481,9 +587,17 @@ function Workspace(): React.JSX.Element {
                 />
               </main>
             )
+            if (!tabs.split) return content
+            return (
+              <div key={pane} className={'pane-col pane-col-' + pane + (focused ? ' focused' : '')} onMouseDownCapture={takeFocus}>
+                {tabStrip(pane)}
+                {content}
+              </div>
+            )
           })}
         </div>
       </div>
+      <StatusBar />
       {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} onOpen={openPath} />}
       <TicReportPanel onOpen={openPath} />
     </div>
@@ -493,6 +607,8 @@ function Workspace(): React.JSX.Element {
 interface PaneProps {
   path: string | null
   side: boolean
+  /** Il riquadro attivo (o l'unico): la sua scena usa la barra di stato. */
+  active: boolean
   onOpenPath: (path: string, newTab?: boolean) => void
   onOpenLink: (target: string, newTab: boolean) => void | Promise<void>
   onRenamed: (oldPath: string, newPath: string) => void
@@ -500,12 +616,12 @@ interface PaneProps {
 }
 
 /** Il contenuto di un riquadro: scheda, scena, manoscritto o linea del tempo. */
-function PaneContent({ path, side, onOpenPath, onOpenLink, onRenamed, onCloseSplit }: PaneProps): React.JSX.Element {
+function PaneContent({ path, side, active, onOpenPath, onOpenLink, onRenamed, onCloseSplit }: PaneProps): React.JSX.Element {
   const note = path ? vault.notes.get(path) : undefined
   if (path === TIMELINE_TAB) return <TimelineView onOpen={onOpenPath} />
   if (path === MANUSCRIPT_TAB) return <ManuscriptView onOpen={onOpenPath} />
   if (note && isScene(note.path))
-    return <WritingView key={note.path} note={note} onOpenLink={onOpenLink} onOpenPath={onOpenPath} onRenamed={onRenamed} />
+    return <WritingView key={note.path} note={note} active={active} onOpenLink={onOpenLink} onOpenPath={onOpenPath} onRenamed={onRenamed} />
   if (note) return <NoteView key={note.path} note={note} onOpenLink={onOpenLink} onOpenPath={onOpenPath} onRenamed={onRenamed} />
   if (side)
     return (

@@ -31,6 +31,9 @@ import { TYPES, type TypeDef } from '@shared/schema'
 import { dirName } from '@shared/links'
 import { ticMatcherFor } from '../ticsStore'
 import { onTicReveal, takeTicReveal } from '../ticReport'
+import { draggedNote, droppedItem, isTreeDrag } from '../ui/drag'
+import { insertItems } from '../ui/insertMenu'
+import { TextSelection } from '@tiptap/pm/state'
 
 interface Props {
   /** Markdown del corpo. */
@@ -51,8 +54,9 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
   /** Finestra delle correzioni personali aperta su questa parola. */
   const [fixFor, setFixFor] = useState<{ from: number; to: number; word: string; suggestions: string[] } | null>(null)
   const [dict, setDict] = useState<{ from: number; to: number; target: DictionaryTarget } | null>(null)
-  const cb = useRef({ onChange, onOpenLink, path })
-  cb.current = { onChange, onOpenLink, path }
+  const cb = useRef({ onChange, onOpenLink, path, dialogs })
+  cb.current = { onChange, onOpenLink, path, dialogs }
+  const self = useRef<ReturnType<typeof useEditor>>(null)
 
   const editor = useEditor({
     extensions: [
@@ -104,7 +108,22 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
       // il controllo lo fa il nostro dizionario (uguale su PC e telefono), non quello del sistema
       attributes: { spellcheck: 'false', lang: 'it' },
       scrollThreshold: { top: 80, bottom: 120, left: 0, right: 0 },
-      scrollMargin: { top: 80, bottom: 120, left: 0, right: 0 }
+      scrollMargin: { top: 80, bottom: 120, left: 0, right: 0 },
+      // una voce trascinata dall'elenco (Mondo o Manoscritto): il cursore va dove la si lascia e si sceglie cosa inserire
+      handleDrop: (view, event) => {
+        if (!isTreeDrag(event.dataTransfer)) return false
+        const item = droppedItem(event.dataTransfer!)
+        const note = item && draggedNote(item)
+        event.preventDefault()
+        if (!note) return true
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
+        if (at) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))))
+        view.focus()
+        if (self.current) rememberEditor(self.current)
+        const { dialogs: d } = cb.current
+        d.menu(event.clientX, event.clientY, insertItems(note, d.toast))
+        return true
+      }
     },
     // a ogni tasto non si ridisegna tutto: la barra segue lo stato del testo con useEditorState
     shouldRerenderOnTransaction: false,
@@ -117,6 +136,8 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
       cb.current.onChange(md)
     }
   })
+
+  self.current = editor
 
   // l'ultimo testo usato riceve quello che si inserisce da fuori (tasto destro sull'elenco del Mondo)
   useEffect(() => {

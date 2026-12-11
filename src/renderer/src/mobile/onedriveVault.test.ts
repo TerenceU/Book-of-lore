@@ -202,6 +202,23 @@ describe('mondo su OneDrive', () => {
     expect(events.map((e) => `${e.kind} ${e.path}`)).toContain('change Personaggi/Lorna.md')
   })
 
+  it('eTag cambiato ma testo uguale: niente conflitto, si salva e basta', async () => {
+    const v = await open()
+    drive.edit(lorna, '# Lorna') // stesso testo, eTag nuovo (come quando il PC risincronizza)
+    await v.write('Personaggi/Lorna.md', '# Lorna dal telefono')
+    const files = Object.fromEntries(v.scan().files.map((f) => [f.path, f.text]))
+    expect(Object.keys(files)).toEqual(['Personaggi/Lorna.md'])
+    expect(drive.items.get(lorna)!.text).toBe('# Lorna dal telefono')
+  })
+
+  it('conflitto vero: la copia perde id, scena e passo (non è una revisione)', async () => {
+    const v = await open()
+    drive.edit(lorna, '---\nid: a\nscena: s1\npasso: 2\nstato: rivista\n---\nDal PC')
+    await v.write('Personaggi/Lorna.md', '---\nid: a\nscena: s1\npasso: 2\nstato: rivista\n---\nDal telefono')
+    const files = Object.fromEntries(v.scan().files.map((f) => [f.path, f.text]))
+    expect(files['Personaggi/Lorna (conflitto telefono).md']).toBe('---\nstato: rivista\nconflitto: "Lorna"\n---\nDal telefono')
+  })
+
   it('sposta, rinomina cartelle, cestina', async () => {
     const v = await open()
     await v.move('Personaggi/Lorna.md', 'Personaggi/Famiglia/Lorna.md')

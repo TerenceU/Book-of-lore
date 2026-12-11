@@ -3,7 +3,7 @@
 
 import { baseName, dirName, stripMd } from './links'
 import { markdownToText } from './search'
-import { baseSceneName, revLabel, revOf, sceneKeyOf, stepOf } from './revisions'
+import { baseSceneName, isConflictCopy, revLabel, revOf, sceneKeyOf, stepOf } from './revisions'
 
 export const MANUSCRIPT_FOLDER = 'Manoscritto'
 
@@ -180,7 +180,7 @@ export function buildManuscript(items: MsItem[], folders: Iterable<string>): MsN
   // le versioni di una scena (stessa cartella, stessa `scena`) diventano una scena sola: vale l'ultima
   const sceneSets = new Map<string, MsItem[]>()
   for (const it of items) {
-    if (!inManuscript(it.path)) continue
+    if (!inManuscript(it.path) || isConflictCopy(it.fm, it.title)) continue
     const dir = dirName(it.path)
     if (isFolderNotePath(it.path)) {
       const g = group(dir)

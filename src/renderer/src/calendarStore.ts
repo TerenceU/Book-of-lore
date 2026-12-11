@@ -65,6 +65,9 @@ async function persist(cal: Calendar): Promise<void> {
   await window.lore.writeSetting('calendario', current)
 }
 
+/** Il calendario del mondo aperto, fuori da React (es. per i menu). */
+export const currentCalendar = (): Calendar => current
+
 export function useCalendar(): Calendar {
   return useSyncExternalStore(
     (fn) => {

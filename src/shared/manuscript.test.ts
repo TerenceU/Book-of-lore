@@ -55,6 +55,25 @@ describe('manoscritto: albero', () => {
   })
 })
 
+describe('manoscritto: copie di conflitto', () => {
+  it('le copie (conflitto telefono) non sono versioni né scene', () => {
+    const v = (title: string, passo: number, revisione?: number) => ({
+      path: `Manoscritto/Libro/Cap/${title}.md`,
+      title,
+      fm: { id: 'x', scena: 's1', passo, stato: revisione ? 'rivista' : 'bozza', revisione },
+      body: 'uno due'
+    })
+    const tree = buildManuscript(
+      [v('Cap-bozza', 0), v('Cap-rev1', 1, 1), v('Cap-rev2', 2, 2), v('Cap-rev2 (conflitto telefono)', 2, 2), v('Cap-rev2 (conflitto telefono) 2', 2, 2)],
+      ['Manoscritto', 'Manoscritto/Libro']
+    )
+    const scenes = scenesInOrder(tree)
+    expect(scenes).toHaveLength(1)
+    expect(scenes[0].versions!.map((x) => x.label)).toEqual(['Bozza', 'Revisione 1', 'Revisione 2'])
+    expect(scenes[0].path).toBe('Manoscritto/Libro/Cap/Cap-rev2.md')
+  })
+})
+
 describe('manoscritto: giorni di scrittura', () => {
   // martedì 8 dicembre 2026; la settimana va da lunedì 7 a domenica 13
   const today = new Date(2026, 11, 8, 15)

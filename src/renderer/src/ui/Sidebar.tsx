@@ -6,16 +6,15 @@ import { TreeNode, buildTree, filterTree } from '../tree'
 import { MenuItem, useDialogs } from './dialogs'
 import { VersionTag } from './Settings'
 import { MANUSCRIPT_FOLDER, inManuscript } from '@shared/manuscript'
-import { MANUSCRIPT_TAB, ManuscriptTree } from './ManuscriptView'
+import { MANUSCRIPT_TAB, ManuscriptTree, setAllCollapsed, useAnyMsOpen } from './ManuscriptView'
 import { createInLibri, firstSceneOf, generateInManuscript, manuscriptFor, mondoLevelOf } from '../libri'
 import { type MondoLevel, MONDO_LEVEL_LABEL, childLevels } from '@shared/libriLevels'
 import { SideCard } from './SideCard'
 import { HOVER_DEVICE } from './PreviewCard'
 import { DRAG_TYPE, type DragItem, droppedItem } from './drag'
+import { insertItems } from './insertMenu'
 import { focusSideTabs, sideTabsKeys } from './arrowNav'
-import { noteFieldValues } from '@shared/preview'
 import { useCalendar } from '../calendarStore'
-import { insertAtCursor } from '../editor/activeEditor'
 
 interface Props {
   activePath: string | null
@@ -26,15 +25,28 @@ interface Props {
 
 const EXPANDED_KEY = 'bol-expanded'
 const SIDE_KEY = 'bol-elenco'
+const LINK_KEY = 'bol-elenco-segue'
 
 type Side = 'mondo' | 'manoscritto'
 const sideFor = (p: string | null): Side | null =>
   !p ? null : p === MANUSCRIPT_TAB || inManuscript(p) ? 'manoscritto' : p.startsWith('::') ? null : 'mondo'
 
+/** Piccola icona a tratto (stile Lucide) per la barra dell'elenco: prende il colore del testo. */
+function ToolIcon({ d }: { d: string[] }): React.JSX.Element {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {d.map((p) => (
+        <path key={p} d={p} />
+      ))}
+    </svg>
+  )
+}
+
 export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Element {
   const version = useVault()
   const dialogs = useDialogs()
-  const calendar = useCalendar()
+  // il calendario serve ai campi con le date nel menu «Inserisci nel testo»: si tiene caricato
+  useCalendar()
   const [query, setQuery] = useState('')
   const [side, setSide] = useState<Side>(() => {
     try {
@@ -51,10 +63,31 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
       /* solo comodità */
     }
   }
-  // la scheda dell'elenco segue quello che si apre: una scena porta al manoscritto, una scheda al mondo
+  // come «Collega all'editor» di VS Code: se acceso, l'elenco segue quello che si apre
+  // (una scena porta al Manoscritto, una scheda al Mondo); spento, l'elenco resta dov'è
+  const [linked, setLinked] = useState(() => {
+    try {
+      return localStorage.getItem(LINK_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggleLinked = (): void => {
+    const on = !linked
+    setLinked(on)
+    try {
+      localStorage.setItem(LINK_KEY, on ? '1' : '0')
+    } catch {
+      /* solo comodità */
+    }
+    const s = on ? sideFor(activePath) : null
+    if (s) choose(s)
+  }
   useEffect(() => {
+    if (!linked) return
     const s = sideFor(activePath)
     if (s) choose(s)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePath])
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     try {
@@ -96,6 +129,32 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
     return find(shown) ?? shown[0]?.key
   }, [shown, activePath])
   const filtering = query.trim().length > 0
+
+  const anyMsOpen = useAnyMsOpen()
+  // nel Mondo contano solo le cartelle che esistono ancora (in `expanded` possono restare chiavi vecchie)
+  const anyOpen =
+    side === 'manoscritto'
+      ? anyMsOpen
+      : (() => {
+          const has = (list: TreeNode[]): boolean => list.some((n) => n.kind === 'folder' && (expanded.has(n.key) || has(n.children)))
+          return has(tree)
+        })()
+
+  /** Apre o chiude tutte le cartelle dell'elenco che si vede (Mondo o Manoscritto). */
+  const expandAll = (open: boolean): void => {
+    if (side === 'manoscritto') return setAllCollapsed(!open)
+    if (!open) return setExpanded(new Set())
+    const keys: string[] = []
+    const walk = (list: TreeNode[]): void => {
+      for (const n of list)
+        if (n.kind === 'folder') {
+          keys.push(n.key)
+          walk(n.children)
+        }
+    }
+    walk(tree)
+    setExpanded(new Set(keys))
+  }
 
   const toggle = (key: string, open?: boolean): void =>
     setExpanded((s) => {
@@ -236,24 +295,8 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
     return items
   }
 
-  /** «Inserisci nel testo»: la scheda (collegamento o nome) o uno dei suoi campi, dove sta il cursore dell'ultimo testo usato. */
-  const insertMenu = (path: string): MenuItem => {
-    const note = vault.notes.get(path)!
-    const put = (content: Parameters<typeof insertAtCursor>[0]) => (): void => {
-      if (!insertAtCursor(content)) dialogs.toast('Apri prima un testo e metti il cursore dove vuoi inserire')
-    }
-    const target = vault.linkTextFor(path)
-    const fields = noteFieldValues(note, calendar)
-    return {
-      label: '✎ Inserisci nel testo',
-      children: [
-        { label: `🔗 Collegamento a «${note.title}»`, action: put({ type: 'wikiLink', attrs: { target, alias: null, heading: null } }) },
-        { label: `Il nome: ${note.title}`, action: put({ type: 'text', text: note.title }) },
-        ...(fields.length ? [{ label: '', separator: true }] : []),
-        ...fields.map((f) => ({ label: `${f.label}: ${f.value.length > 50 ? f.value.slice(0, 49) + '…' : f.value}`, action: put({ type: 'text', text: f.value }) }))
-      ]
-    }
-  }
+  /** «Inserisci nel testo» (vedi insertMenu.ts). */
+  const insertMenu = (path: string): MenuItem => ({ label: '✎ Inserisci nel testo', children: insertItems(path, dialogs.toast) })
 
   /** Apre (creandolo se manca) il capitolo del manoscritto che corrisponde a una scheda di Mondo › Libri. */
   const openInManuscript = async (path: string): Promise<void> => {
@@ -287,6 +330,32 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
 
   return (
     <nav className="sidebar" aria-label="Elenco" ref={navRef}>
+      <div className="side-tools" role="toolbar" aria-label="Opzioni dell'elenco">
+        <button
+          type="button"
+          className={`side-tool${linked ? ' on' : ''}`}
+          aria-pressed={linked}
+          aria-label="Elenco ed editor allineati"
+          title={
+            linked
+              ? 'Elenco ed editor allineati: aprendo una scena si passa al Manoscritto, aprendo una scheda al Mondo. Clic per staccarli.'
+              : "Elenco ed editor staccati: l'elenco resta dov'è. Clic per allinearli."
+          }
+          onClick={toggleLinked}
+        >
+          <ToolIcon d={['M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71', 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71']} />
+        </button>
+        {/* un pulsante solo: se c'è qualcosa di aperto chiude tutto, altrimenti apre tutto (e cambia icona) */}
+        <button
+          type="button"
+          className="side-tool"
+          aria-label={anyOpen ? 'Chiudi tutte' : 'Apri tutte'}
+          title={anyOpen ? 'Chiudi tutte le cartelle' : 'Apri tutte le cartelle'}
+          onClick={() => expandAll(!anyOpen)}
+        >
+          <ToolIcon d={anyOpen ? ['m7 20 5-5 5 5', 'm7 4 5 5 5-5'] : ['m7 15 5 5 5-5', 'm7 9 5-5 5 5']} />
+        </button>
+      </div>
       <div className="side-tabs" role="tablist" aria-label="Che cosa mostrare" onKeyDown={sideTabsKeys}>
         <button type="button" role="tab" aria-selected={side === 'mondo'} className={side === 'mondo' ? 'on' : ''} onClick={() => choose('mondo')}>
           🗺 Mondo
@@ -404,7 +473,7 @@ function Row({
         onAuxClick={(e) => e.button === 1 && notePath && onOpen(notePath, true)}
         draggable={!typeRoot}
         onDragStart={(e) => {
-          const item: DragItem = { path: node.path, kind: node.kind }
+          const item: DragItem = { path: node.path, kind: node.kind, note: node.note?.path }
           e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(item))
           e.dataTransfer.effectAllowed = "linkMove"
         }}

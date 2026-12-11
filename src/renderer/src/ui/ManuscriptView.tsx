@@ -27,6 +27,7 @@ import { QuotesDialog } from './QuotesDialog'
 import { openTicReport } from '../ticReport'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../shortcuts'
 import { focusSideTabs } from './arrowNav'
+import { DRAG_TYPE, type DragItem } from './drag'
 
 export const MANUSCRIPT_TAB = '::manoscritto'
 
@@ -60,6 +61,38 @@ function toggleCollapsed(p: string, close?: boolean): void {
   collapsed = s
   try {
     localStorage.setItem(COLLAPSED_KEY(), JSON.stringify([...s]))
+  } catch {
+    /* solo comodità */
+  }
+  collapseListeners.forEach((fn) => fn())
+}
+
+/** Tutti i rami (libri, atti, capitoli) del manoscritto. */
+function allGroups(): string[] {
+  const groups: string[] = []
+  const walk = (list: MsNode[]): void => {
+    for (const n of list)
+      if (n.kind === 'group') {
+        groups.push(n.path)
+        walk(n.children)
+      }
+  }
+  walk(msTree())
+  return groups
+}
+
+/** C'è almeno un ramo aperto nell'elenco del manoscritto? (per il pulsante apri/chiudi tutte) */
+export function useAnyMsOpen(): boolean {
+  const closed = useCollapsed()
+  return allGroups().some((g) => !closed.has(g))
+}
+
+/** «Apri tutte» / «Chiudi tutte» nell'elenco del manoscritto. */
+export function setAllCollapsed(close: boolean): void {
+  const groups = allGroups()
+  collapsed = close ? new Set(groups) : new Set()
+  try {
+    localStorage.setItem(COLLAPSED_KEY(), JSON.stringify([...collapsed]))
   } catch {
     /* solo comodità */
   }
@@ -526,8 +559,11 @@ export function ManuscriptTree({
     draggable: true,
     onDragStart: (e) => {
       e.stopPropagation()
-      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.effectAllowed = 'linkMove'
       e.dataTransfer.setData('text/plain', n.name)
+      // come dall'elenco del Mondo: sul testo si inserisce, ai lati della pagina o sulle linguette si apre
+      const item: DragItem = { path: n.path, kind: n.kind === 'scene' ? 'note' : 'folder', note: n.kind === 'scene' ? n.path : n.note }
+      e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(item))
       setDrag(n)
     },
     onDragEnd: () => {

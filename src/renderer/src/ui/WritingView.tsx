@@ -1,17 +1,18 @@
 // Pagina di scrittura di una scena: colonna centrale, carattere a scelta, zoom, schermo intero,
-// barra in basso con parole, stato, timer, obiettivo del giorno e fuocherello.
+// i suoi comandi (parole, stato, carattere, versioni…) vanno nella barra di stato in fondo alla finestra.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useStatusSlot } from './StatusBar'
 import { Frontmatter, serializeNote } from '@shared/note'
-import { bookOf, countText, dayKey, sceneStatus, scenesInOrder } from '@shared/manuscript'
+import { bookOf, countText, sceneStatus, scenesInOrder } from '@shared/manuscript'
 import { type StatusChoice, currentChoice, revLabel, revOf, statusChoices } from '@shared/revisions'
 import { changeSceneStatus, isLatestVersion, renameScene, sceneBaseName, versionsOf } from '../revisionsStore'
 import { Note, vault } from '../store'
 import { Editor } from '../editor/Editor'
 import { useDialogs } from './dialogs'
 import { MANUSCRIPT_TAB, manuscriptTree } from './ManuscriptView'
-import { countWords, flushWriting, setWritingPrefs, timerControls, timerLeft, updateWriting, useTimer, useWriting, useWritingPrefs } from '../writingStore'
-import { FireButton } from './WritingDiary'
+import { countWords, flushWriting, updateWriting, useWriting } from '../writingStore'
 import { VersionsDialog } from './VersionsDialog'
 import { afterSave, beginSession } from '../versionsStore'
 import { APP_SHORTCUTS, BUTTON_SHORTCUTS as BS, buttonAttrs, comboText, keyAttrs, titleWith } from '../shortcuts'
@@ -21,6 +22,8 @@ interface Props {
   onOpenLink: (target: string, newTab: boolean) => void
   onOpenPath: (path: string, newTab: boolean) => void
   onRenamed: (oldPath: string, newPath: string) => void
+  /** È nel riquadro attivo: i suoi comandi vanno nella barra di stato in fondo alla finestra. */
+  active?: boolean
 }
 
 const SAVE_DELAY = 700
@@ -34,10 +37,10 @@ function count(md: string): { words: number; chars: number } {
   return lastCount.counts
 }
 
-export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props): React.JSX.Element {
+export function WritingView({ note, onOpenLink, onOpenPath, onRenamed, active = true }: Props): React.JSX.Element {
+  const slot = useStatusSlot()
   const dialogs = useDialogs()
   const stats = useWriting()
-  const prefs = useWritingPrefs()
   const [fm, setFm] = useState<Frontmatter>(note.fm)
   const [body, setBody] = useState(note.body)
   const [saveState, setSaveState] = useState<'salvato' | 'modificato' | 'errore'>('salvato')
@@ -243,51 +246,54 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
       <section className="writing-page" style={{ fontSize: `${stats.zoom * 100}%` }} aria-label="Testo della scena">
         <Editor key={note.path} value={body} onChange={onText} onOpenLink={onOpenLink} placeholder="C'era una volta…" worldNames path={note.path} />
       </section>
-      <footer className="writing-bar" aria-label="Barra di scrittura">
-        <span className="wb-count" title={`${fmt(chars)} caratteri`}>
-          <b>{fmt(words)}</b> parole · {fmt(chars)} car.
-        </span>
-        <select
-          aria-label="Stato della scena"
-          title={titleWith(BS.status)}
-          {...buttonAttrs(BS.status)}
-          className={'wb-status ' + status}
-          value={currentChoice(rev)}
-          disabled={!latest}
-          onChange={(e) => void changeStatus(e.target.value as StatusChoice)}
-        >
-          {statusChoices(rev).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-        <Timer minutes={prefs.timerMinuti} />
-        <Goal />
-        <span className="wb-tools">
-          <button type="button" title={titleWith(BS.zoomOut)} {...buttonAttrs(BS.zoomOut)} onClick={() => updateWriting((s) => ({ ...s, zoom: Math.max(0.6, +(s.zoom - 0.1).toFixed(2)) }))}>
-            A−
-          </button>
-          <button type="button" title={titleWith(BS.zoomIn)} {...buttonAttrs(BS.zoomIn)} onClick={() => updateWriting((s) => ({ ...s, zoom: Math.min(2, +(s.zoom + 0.1).toFixed(2)) }))}>
-            A+
-          </button>
-          <button
-            type="button"
-            title={titleWith(BS.font, stats.carattere === 'serif' ? 'Carattere da macchina da scrivere' : 'Carattere da libro')}
-            {...buttonAttrs(BS.font)}
-            onClick={() => updateWriting((s) => ({ ...s, carattere: s.carattere === 'serif' ? 'macchina' : 'serif' }))}
-          >
-            {stats.carattere === 'serif' ? '⌨' : '𝔄'}
-          </button>
-          <button type="button" title={titleWith(BS.versions, 'Versioni della scena: vedere, confrontare, tornare indietro')} {...buttonAttrs(BS.versions)} onClick={openVersions}>
-            🕘
-          </button>
-          <button type="button" title={full ? 'Esci dallo schermo intero (Esc)' : titleWith(BS.fullscreen)} {...buttonAttrs(BS.fullscreen)} aria-pressed={full} onClick={() => setFull(!full)}>
-            ⛶
-          </button>
-        </span>
-        <span className={'save-status ' + saveState}>{saveState === 'salvato' ? 'Salvato' : saveState === 'errore' ? 'Errore!' : '…'}</span>
-      </footer>
+      {active && slot
+        ? createPortal(
+            <>
+              <span className="wb-count" title={`${fmt(chars)} caratteri`}>
+                <b>{fmt(words)}</b> parole · {fmt(chars)} car.
+              </span>
+              <select
+                aria-label="Stato della scena"
+                title={titleWith(BS.status)}
+                {...buttonAttrs(BS.status)}
+                className={'wb-status ' + status}
+                value={currentChoice(rev)}
+                disabled={!latest}
+                onChange={(e) => void changeStatus(e.target.value as StatusChoice)}
+              >
+                {statusChoices(rev).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              <span className="wb-tools">
+                <button type="button" title={titleWith(BS.zoomOut)} {...buttonAttrs(BS.zoomOut)} onClick={() => updateWriting((s) => ({ ...s, zoom: Math.max(0.6, +(s.zoom - 0.1).toFixed(2)) }))}>
+                  A−
+                </button>
+                <button type="button" title={titleWith(BS.zoomIn)} {...buttonAttrs(BS.zoomIn)} onClick={() => updateWriting((s) => ({ ...s, zoom: Math.min(2, +(s.zoom + 0.1).toFixed(2)) }))}>
+                  A+
+                </button>
+                <button
+                  type="button"
+                  title={titleWith(BS.font, stats.carattere === 'serif' ? 'Carattere da macchina da scrivere' : 'Carattere da libro')}
+                  {...buttonAttrs(BS.font)}
+                  onClick={() => updateWriting((s) => ({ ...s, carattere: s.carattere === 'serif' ? 'macchina' : 'serif' }))}
+                >
+                  {stats.carattere === 'serif' ? '⌨' : '𝔄'}
+                </button>
+                <button type="button" title={titleWith(BS.versions, 'Versioni della scena: vedere, confrontare, tornare indietro')} {...buttonAttrs(BS.versions)} onClick={openVersions}>
+                  🕘
+                </button>
+                <button type="button" title={full ? 'Esci dallo schermo intero (Esc)' : titleWith(BS.fullscreen)} {...buttonAttrs(BS.fullscreen)} aria-pressed={full} onClick={() => setFull(!full)}>
+                  ⛶
+                </button>
+              </span>
+              <span className={'save-status ' + saveState}>{saveState === 'salvato' ? 'Salvato' : saveState === 'errore' ? 'Errore!' : '…'}</span>
+            </>,
+            slot
+          )
+        : null}
       {versions && fm.id ? (
         <VersionsDialog
           id={String(fm.id)}
@@ -299,65 +305,5 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
         />
       ) : null}
     </article>
-  )
-}
-
-function Timer({ minutes }: { minutes: number }): React.JSX.Element {
-  const dialogs = useDialogs()
-  const t = useTimer()
-  const left = timerLeft(t)
-  const idle = !t.running && left === 0
-  const ms = idle ? minutes * 60000 : left
-  const mm = Math.floor(ms / 60000)
-  const ss = Math.floor((ms % 60000) / 1000)
-  const setMinutes = async (): Promise<void> => {
-    const v = await dialogs.prompt('Durata del timer (minuti)', String(minutes), 'Salva')
-    const n = Number(v?.replace(',', '.'))
-    if (v && n >= 1 && n <= 600) setWritingPrefs({ timerMinuti: Math.round(n) })
-  }
-  return (
-    <span className={'wb-timer' + (t.running ? ' running' : '') + (t.done ? ' done' : '')}>
-      <button type="button" title={titleWith(BS.timer, t.running ? 'Pausa' : 'Avvia il timer')} {...buttonAttrs(BS.timer)} onClick={() => (t.running ? timerControls.pause() : timerControls.start(minutes))}>
-        {t.running ? '⏸' : '▶'}
-      </button>
-      <button type="button" className="wb-time" title={idle ? titleWith(BS.timerTime, 'Cambia la durata') : 'Tempo rimasto'} {...(idle ? buttonAttrs(BS.timerTime) : {})} onClick={() => idle && setMinutes()}>
-        {t.done ? 'Fine!' : `${mm}:${String(ss).padStart(2, '0')}`}
-      </button>
-      {!idle || t.done ? (
-        <button type="button" title={titleWith(BS.timerReset)} {...buttonAttrs(BS.timerReset)} onClick={() => timerControls.reset()}>
-          ↺
-        </button>
-      ) : null}
-    </span>
-  )
-}
-
-function Goal(): React.JSX.Element {
-  const dialogs = useDialogs()
-  const stats = useWriting()
-  const prefs = useWritingPrefs()
-  const today = stats.giorni[dayKey(new Date())] ?? 0
-  const goal = prefs.obiettivo
-  const pct = goal ? Math.min(100, Math.round((today / goal) * 100)) : 0
-  const edit = async (): Promise<void> => {
-    const v = await dialogs.prompt('Obiettivo di parole al giorno (0 = nessuno)', String(goal), 'Salva')
-    const n = Number(v)
-    if (v != null && v.trim() !== '' && n >= 0) setWritingPrefs({ obiettivo: Math.round(n) })
-  }
-  return (
-    <>
-      <button type="button" className="wb-goal" title={titleWith(BS.goal, "Parole scritte oggi: tocca per cambiare l'obiettivo")} {...buttonAttrs(BS.goal)} onClick={edit}>
-        <span>
-          Oggi {fmt(today)}
-          {goal > 0 && ` / ${fmt(goal)}`}
-        </span>
-        {goal > 0 && (
-          <span className="wb-goal-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-            <span style={{ width: `${pct}%` }} className={pct >= 100 ? 'met' : ''} />
-          </span>
-        )}
-      </button>
-      <FireButton className="wb-fire" />
-    </>
   )
 }
