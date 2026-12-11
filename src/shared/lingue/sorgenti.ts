@@ -57,6 +57,58 @@ const EGIZIANO: Record<string, string> = {
   o: 'o'
 }
 
+/** Cirillico russo → lettere latine (come si pronuncia, senza segni). */
+const RUSSO: Record<string, string> = {
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'g',
+  д: 'd',
+  е: 'e',
+  ё: 'yo',
+  ж: 'zh',
+  з: 'z',
+  и: 'i',
+  й: 'y',
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'kh',
+  ц: 'ts',
+  ч: 'ch',
+  ш: 'sh',
+  щ: 'shch',
+  ъ: '',
+  ы: 'y',
+  ь: '',
+  э: 'e',
+  ю: 'yu',
+  я: 'ya'
+}
+/** Cirillico ucraino: г è una h, и una y, і una i. */
+const UCRAINO: Record<string, string> = {
+  ...RUSSO,
+  г: 'h',
+  ґ: 'g',
+  и: 'y',
+  і: 'i',
+  ї: 'yi',
+  є: 'ye',
+  е: 'e'
+}
+delete UCRAINO['ё']
+delete UCRAINO['ы']
+delete UCRAINO['э']
+delete UCRAINO['ъ']
+
 const SORGENTI_SCRITTE: Sorgente[] = [
   {
     codice: 'he',
@@ -217,6 +269,54 @@ const SORGENTI_SCRITTE: Sorgente[] = [
       s('(?<=^.{3,})e$'),
       s('([^aeiou])\\1+', '$1')
     ]
+  },
+  {
+    codice: 'ru',
+    nome: 'Russo',
+    abbr: 'russ.',
+    caratteri: ['ж', 'х', 'ц', 'ч', 'ш', 'щ', 'ы', 'ь', 'ю', 'я'],
+    passi: [MIN, { tipo: 'mappa', tabella: RUSSO }, s('([^aeiouy])\\1+', '$1')]
+  },
+  {
+    codice: 'uk',
+    nome: 'Ucraino',
+    abbr: 'ucr.',
+    caratteri: ['ж', 'х', 'ц', 'ч', 'ш', 'щ', 'і', 'ї', 'є', 'ґ'],
+    passi: [MIN, s("['’ʼ]"), { tipo: 'mappa', tabella: UCRAINO }, s('([^aeiouy])\\1+', '$1')]
+  },
+  {
+    codice: 'pl',
+    nome: 'Polacco',
+    abbr: 'pol.',
+    caratteri: ['ą', 'ę', 'ł', 'ś', 'ż', 'ź', 'ć', 'ń', 'ó'],
+    passi: [
+      MIN,
+      s('ch', 'kh'),
+      // ci, si, zi, ni davanti a vocale: una sola consonante morbida (cie = «che»)
+      s('ci(?=[aeouyąęó])', 'ć'),
+      s('si(?=[aeouyąęó])', 'ś'),
+      s('zi(?=[aeouyąęó])', 'ź'),
+      s('ni(?=[aeouyąęó])', 'ń'),
+      s('w', 'v'),
+      s('szcz', 'shch'),
+      s('sz', 'sh'),
+      s('cz', 'ch'),
+      s('rz', 'zh'),
+      s('[żź]', 'zh'),
+      s('ś', 'sh'),
+      s('ć', 'ch'),
+      s('ń', 'nj'),
+      s('ł', 'w'),
+      s('ó', 'u'),
+      s('ą', 'on'),
+      s('ę', 'en'),
+      s('j', 'y_'),
+      s('y(?!_)', 'i'),
+      s('y_', 'y'),
+      s('c(?!h)', 'ts'),
+      s('[^a-z]'),
+      s('([^aeiouy])\\1+', '$1')
+    ]
   }
 ]
 
@@ -224,6 +324,9 @@ const SORGENTI_SCRITTE: Sorgente[] = [
 export const SORGENTI: Sorgente[] = SORGENTI_SCRITTE.map((s) => ({ ...s, passi: semplifica(s.passi) }))
 
 /** Le lingue di cui l'app ha già il vocabolario: le loro parole si trovano da sole. */
+/** Le lingue con cui parte una lingua nuova: le altre (russo, ucraino, polacco) si aggiungono da «Lingue di partenza». */
+export const SORGENTI_INIZIALI: Sorgente[] = SORGENTI.filter((x) => !['ru', 'uk', 'pl'].includes(x.codice))
+
 export const CON_VOCABOLARIO = new Set(SORGENTI.map((s) => s.codice))
 
 export const sorgentePredefinita = (codice: string): Sorgente | undefined => SORGENTI.find((x) => x.codice === codice)

@@ -14,7 +14,7 @@ import type { Contesto } from './LinguaView'
 /** Parole italiane usate per mostrare esempi di trascrizione. */
 const ESEMPI = ['casa', 'acqua', 'cuore', 'notte', 'fuoco']
 /** Posizione della parola di ogni lingua in un significato del vocabolario. */
-const POS: Record<string, number> = { en: 1, he: 2, eg: 3, fi: 4, is: 5, fr: 6 }
+const POS: Record<string, number> = { en: 1, he: 2, eg: 3, fi: 4, is: 5, fr: 6, ru: 7, uk: 8, pl: 9 }
 
 function parolaNelVocabolario(voc: Vocabolario, codice: string, it: string): string {
   if (codice === 'it') return it

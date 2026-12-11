@@ -1,7 +1,7 @@
 // File di una lingua inventata: .bookoflore/lingue/<id della scheda>.json.
 // Contiene come funziona la lingua e il suo dizionario. Le regole scritte a parole stanno invece nel testo della scheda.
 import { fusionePredefinita, type Fusione } from './fusione'
-import { SORGENTI, type Sorgente } from './sorgenti'
+import { SORGENTI_INIZIALI, type Sorgente } from './sorgenti'
 import { semplifica, type Passo } from './trascrivi'
 
 /** automatica: le parole nascono fondendo parole vere. manuale: le scrivi tu, una per una. */
@@ -113,7 +113,7 @@ export function aggiungiAutomatica(l: Lingua): Lingua {
     ...l,
     modo: 'automatica',
     fusione: l.fusione ?? fusionePredefinita(),
-    sorgenti: l.sorgenti ?? structuredClone(SORGENTI)
+    sorgenti: l.sorgenti ?? structuredClone(SORGENTI_INIZIALI)
   }
 }
 
@@ -181,7 +181,7 @@ function pulisciPasso(p: unknown): Passo | null {
 }
 
 function pulisciSorgenti(v: unknown): Sorgente[] {
-  if (!Array.isArray(v)) return structuredClone(SORGENTI)
+  if (!Array.isArray(v)) return structuredClone(SORGENTI_INIZIALI)
   return v.filter(isObj).flatMap((s) => {
     const codice = str(s.codice).trim()
     if (!codice) return []

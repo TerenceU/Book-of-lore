@@ -172,7 +172,7 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
 16. ~~**Parole speciali.**~~ fatta (Lingua › Come funziona; i vecchi prefissi si convertono da soli). I prefissi diventano un elenco di parole speciali: prefissi, suffissi, parole sempre legate a
     un'altra (scelta tra quelle del dizionario), parole che legano la precedente e la successiva, parti che cambiano
     in base all'articolo (menu con gli articoli creati e il loro effetto sulle parole vicine).
-17. **Altre lingue:** russo, ucraino e polacco, se si trovano i dizionari.
+17. ~~**Altre lingue:** russo, ucraino e polacco, se si trovano i dizionari.~~ fatta: lingue di partenza pronte (Wiktionary e plWordNet tramite Open Multilingual Wordnet; script `scripts/vocabolario-slavo.mjs`).
 
 ## Sviluppo
 

@@ -7,7 +7,19 @@ import type { Voce } from './lingua'
 /** [traslitterazione, codice, glossa] per ebraico ed egiziano. */
 type Radice = [string, string, string]
 /** [campo, inglese, ebraico, egiziano, finlandese, islandese, francese] */
-export type Significato = [string, string, Radice | null, Radice | null, string | null, string | null, string | null]
+/** [campo, inglese, ebraico, egiziano, finlandese, islandese, francese, russo?, ucraino?, polacco?] */
+export type Significato = [
+  string,
+  string,
+  Radice | null,
+  Radice | null,
+  string | null,
+  string | null,
+  string | null,
+  (string | null)?,
+  (string | null)?,
+  (string | null)?
+]
 
 export interface Vocabolario {
   licenze: string
@@ -15,7 +27,7 @@ export interface Vocabolario {
   /** Lemma italiano → significati (dal più comune). */
   it: Record<string, string[]>
   /** Parole grammaticali scritte a mano nelle lingue vere. */
-  grammaticali: Record<'it' | 'he' | 'fi' | 'is' | 'fr' | 'eg' | 'en', string>[]
+  grammaticali: (Record<'it' | 'he' | 'fi' | 'is' | 'fr' | 'eg' | 'en', string> & Partial<Record<'ru' | 'uk' | 'pl', string>>)[]
   /** Vocabolario di base: [forme italiane, significato, radici riviste a mano]. */
   base: [string, string, { he?: Radice; eg?: Radice }?][]
 }
@@ -157,7 +169,7 @@ export function sensoDa(voc: Vocabolario, sid: string, lemmaIt: string): Senso |
   return {
     lex: x[0],
     en: x[1],
-    fonti: { he: radice(x[2]), eg: radice(x[3]), fi: x[4], is: x[5], fr: x[6], it: lemmaIt, en: x[1] }
+    fonti: { he: radice(x[2]), eg: radice(x[3]), fi: x[4], is: x[5], fr: x[6], ru: x[7], uk: x[8], pl: x[9], it: lemmaIt, en: x[1] }
   }
 }
 
@@ -182,7 +194,7 @@ function senzoGrammaticale(g: Vocabolario['grammaticali'][number]): { senso: Sen
     senso: {
       lex,
       en: primo,
-      fonti: { he: { parola: g.he }, fi: g.fi, is: g.is, fr: g.fr, eg: { parola: g.eg }, it: primo, en: g.en }
+      fonti: { he: { parola: g.he }, fi: g.fi, is: g.is, fr: g.fr, eg: { parola: g.eg }, ru: g.ru, uk: g.uk, pl: g.pl, it: primo, en: g.en }
     },
     corto: lex !== 'noun.communication'
   }
