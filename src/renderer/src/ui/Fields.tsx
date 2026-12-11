@@ -1,6 +1,7 @@
 // Modulo dei campi di una scheda (frontmatter), generato dallo schema del tipo.
 
 import { useId, useState } from 'react'
+import { ComboInput } from './Picker'
 import { FieldDef, SYSTEM_KEYS, TypeDef, fieldsOf } from '@shared/schema'
 import { parseWikiLink } from '@shared/links'
 import { Frontmatter } from '@shared/note'
@@ -149,25 +150,17 @@ function Field({
         </div>
       )
     default: {
-      const listId = def.options ? `${id}-opts` : undefined
+      const text = typeof value === 'string' || typeof value === 'number' ? String(value) : value == null ? '' : JSON.stringify(value)
+      const placeholder = def.kind === 'date' ? 'es. Anno 1441, Era 4' : undefined
       return (
         <div className="field">
           {label}
-          <input
-            id={id}
-            list={listId}
-            value={typeof value === 'string' || typeof value === 'number' ? String(value) : value == null ? '' : JSON.stringify(value)}
-            placeholder={def.kind === 'date' ? 'es. Anno 1441, Era 4' : undefined}
-            onChange={(e) => onChange(e.target.value)}
-          />
-          {hint && <span className={"date-hint" + (hint.bad ? " bad" : "")}>{hint.text}</span>}
-          {def.options && (
-            <datalist id={listId}>
-              {def.options.map((o) => (
-                <option key={o} value={o} />
-              ))}
-            </datalist>
+          {def.options ? (
+            <ComboInput id={id} value={text} options={def.options} placeholder={placeholder} onChange={(v) => onChange(v)} />
+          ) : (
+            <input id={id} value={text} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
           )}
+          {hint && <span className={"date-hint" + (hint.bad ? " bad" : "")}>{hint.text}</span>}
         </div>
       )
     }
@@ -190,7 +183,6 @@ function Chips({
   placeholder?: string
 }): React.JSX.Element {
   const [text, setText] = useState('')
-  const listId = options ? `${id}-opts` : undefined
   const add = (raw: string): void => {
     const v = raw.trim()
     if (v && !values.includes(v)) onChange([...values, v])
@@ -211,17 +203,15 @@ function Chips({
           </button>
         </span>
       ))}
-      <input
+      <ComboInput
         id={id}
-        list={listId}
         value={text}
+        options={(options ?? []).filter((o) => !values.includes(o))}
         placeholder={placeholder ?? 'Aggiungi…'}
-        onChange={(e) => {
-          const v = e.target.value
-          // scelta da un elenco: si aggiunge subito
-          if (options?.includes(v)) add(v)
-          else setText(v)
-        }}
+        onChange={setText}
+        // scelta dall'elenco: si aggiunge subito e la casella resta pronta per la prossima
+        onPick={add}
+        keepOpen
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault()
@@ -230,13 +220,6 @@ function Chips({
         }}
         onBlur={() => text && add(text)}
       />
-      {options && (
-        <datalist id={listId}>
-          {options.filter((o) => !values.includes(o)).map((o) => (
-            <option key={o} value={o} />
-          ))}
-        </datalist>
-      )}
     </div>
   )
 }

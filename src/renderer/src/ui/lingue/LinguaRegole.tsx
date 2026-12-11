@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react'
 import type { Grammatica } from '@shared/lingue/lingua'
 import type { Fusione, GruppoCampi } from '@shared/lingue/fusione'
-import { CAMPI_WN } from '@shared/lingue/generatore'
+import { CAMPI_WN, etichettaCampo, suggerimentoCampo } from '@shared/lingue/generatore'
 import { ScegliVoci, Sorgenti } from './LinguaSorgenti'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../../shortcuts'
 import type { Contesto } from './LinguaView'
+import { ParoleSpeciali } from './ParoleSpeciali'
 
 const parole = (s: string): string[] => s.split(/[\s,]+/).filter(Boolean)
 
@@ -25,7 +26,7 @@ export function LinguaRegole({ ctx }: { ctx: Contesto }): React.JSX.Element {
       <h3>Grammatica del traduttore</h3>
       <label className="lingua-check">
         <input type="checkbox" checked={g.togliArticoli} onChange={(e) => setG({ togliArticoli: e.target.checked })} />
-        La lingua non ha articoli: «il, lo, la, un…» spariscono
+        La lingua non ha articoli: «il, lo, la, un…» spariscono (tranne quelli fra le parole speciali)
       </label>
       <label className="lingua-check">
         <input type="checkbox" checked={g.elisione} onChange={(e) => setG({ elisione: e.target.checked })} />
@@ -37,58 +38,7 @@ export function LinguaRegole({ ctx }: { ctx: Contesto }): React.JSX.Element {
           Numeri composti dai numeri base del dizionario (uno…dieci, cento, mille)
         </label>
       )}
-      <h4>Prefissi</h4>
-      <p className="muted">
-        Parole italiane che nella lingua diventano un pezzetto attaccato alla parola dopo (es. «e» → ya-). Le preposizioni articolate (al,
-        della…) seguono da sole.
-      </p>
-      <table className="lingua-griglia">
-        <thead>
-          <tr>
-            <th>Prefisso</th>
-            <th>Parole italiane</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {g.prefissi.map((p, i) => (
-            <tr key={i}>
-              <td>
-                <input
-                  value={p.prefisso}
-                  aria-label="Prefisso"
-                  onChange={(e) => setG({ prefissi: g.prefissi.map((x, j) => (j === i ? { ...x, prefisso: e.target.value.trim() } : x)) })}
-                />
-              </td>
-              <td>
-                <TestoLista
-                  valore={p.parole}
-                  aria="Parole italiane"
-                  onChange={(v) => setG({ prefissi: g.prefissi.map((x, j) => (j === i ? { ...x, parole: v } : x)) })}
-                />
-              </td>
-              <td>
-                <button
-                  type="button"
-                  className="piccolo"
-                  title="Togli"
-                  onClick={() => setG({ prefissi: g.prefissi.filter((_, j) => j !== i) })}
-                >
-                  ✕
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <button
-        type="button"
-        title={titleWith(BS.langAdd, 'Aggiungi un prefisso')}
-        {...buttonAttrs(BS.langAdd)}
-        onClick={() => setG({ prefissi: [...g.prefissi, { prefisso: '', parole: [] }] })}
-      >
-        + Prefisso
-      </button>
+      <ParoleSpeciali g={g} voci={lingua.voci} setG={setG} />
 
       {auto && <Sorgenti ctx={ctx} />}
       {auto && lingua.fusione && <RegoleFusione ctx={ctx} f={lingua.fusione} />}
@@ -158,11 +108,7 @@ function RegoleFusione({ ctx, f }: { ctx: Contesto; f: Fusione }): React.JSX.Ele
   const setGruppo = (i: number, p: Partial<GruppoCampi>): void =>
     setF({ gruppiCampi: f.gruppiCampi.map((x, j) => (j === i ? { ...x, ...p } : x)) })
   const lingueOp = (lingua.sorgenti ?? []).map((s) => ({ id: s.codice, nome: s.nome }))
-  const TIPI: Record<string, string> = { noun: 'cose', verb: 'azioni', adj: 'aggettivi', adv: 'avverbi' }
-  const campiOp = Object.entries(CAMPI_WN).map(([id, it]) => ({
-    id,
-    nome: TIPI[id.split('.')[0]] ? `${it} (${TIPI[id.split('.')[0]]})` : it
-  }))
+  const campiOp = Object.keys(CAMPI_WN).map((id) => ({ id, nome: etichettaCampo(id), esempi: suggerimentoCampo(id) }))
   return (
     <>
       <h3>Come nasce una parola</h3>

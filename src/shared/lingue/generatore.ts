@@ -70,6 +70,78 @@ export const CAMPI_WN: Record<string, string> = {
   grammatica: 'parole grammaticali'
 }
 
+/** Nomi da mostrare nei menu: dove CAMPI_WN ha nomi uguali si distinguono, e si dice il tipo di parola. */
+const NOMI_DISTINTI: Record<string, string> = {
+  'noun.object': 'natura: cose',
+  'noun.phenomenon': 'natura: fenomeni',
+  'verb.weather': 'natura: tempo atmosferico',
+  'adj.all': 'qualità',
+  'adj.pert': 'qualità legate a qualcosa (solare, marino)',
+  'adj.ppl': 'qualità da verbi (rotto, amato)',
+  'adv.all': 'modi (avverbi)'
+}
+const TIPI_WN: Record<string, string> = { noun: 'cose', verb: 'azioni', adj: 'aggettivi', adv: 'avverbi' }
+
+/** Esempi di parole per ogni gruppo di significato (per il suggerimento nei menu). */
+export const ESEMPI_CAMPI: Record<string, string> = {
+  'noun.body': 'mano, cuore, occhio, sangue',
+  'noun.animal': 'lupo, cavallo, aquila, serpente',
+  'noun.plant': 'albero, quercia, rosa, erba',
+  'noun.food': 'pane, vino, carne, miele',
+  'noun.artifact': 'spada, casa, nave, anello',
+  'noun.object': 'pietra, monte, fiume, stella',
+  'noun.substance': 'ferro, oro, acqua, legno',
+  'noun.location': 'città, regno, valle, confine',
+  'noun.phenomenon': 'fuoco, luce, vento, tempesta',
+  'noun.shape': 'cerchio, punta, linea, croce',
+  'noun.event': 'battaglia, festa, incontro, caduta',
+  'noun.process': 'crescita, nascita, sonno, respiro',
+  'noun.person': 're, madre, guerriero, amico',
+  'noun.feeling': 'paura, gioia, rabbia, amore',
+  'noun.cognition': 'idea, memoria, sapere, sogno',
+  'noun.communication': 'parola, nome, canto, lettera',
+  'noun.attribute': 'forza, bellezza, altezza, colore',
+  'noun.state': 'pace, guerra, salute, sonno',
+  'noun.time': 'giorno, notte, anno, inverno',
+  'noun.quantity': 'metà, misura, peso, migliaio',
+  'noun.relation': 'parte, legame, opposto, ordine',
+  'noun.group': 'popolo, esercito, famiglia, clan',
+  'noun.motive': 'motivo, scopo, ragione, dovere',
+  'noun.possession': 'tesoro, moneta, dono, eredità',
+  'noun.act': 'viaggio, lavoro, caccia, giuramento',
+  'noun.Tops': 'cosa, essere, oggetto, vita',
+  'verb.body': 'dormire, respirare, piangere, sanguinare',
+  'verb.contact': 'colpire, prendere, tagliare, toccare',
+  'verb.motion': 'correre, camminare, volare, cadere',
+  'verb.consumption': 'mangiare, bere, nutrire, divorare',
+  'verb.creation': 'costruire, forgiare, scrivere, dipingere',
+  'verb.weather': 'piovere, nevicare, tuonare, soffiare',
+  'verb.change': 'diventare, crescere, rompere, finire',
+  'verb.competition': 'combattere, vincere, difendere, sfidare',
+  'verb.perception': 'vedere, sentire, ascoltare, annusare',
+  'verb.emotion': 'amare, temere, odiare, sperare',
+  'verb.cognition': 'pensare, sapere, ricordare, capire',
+  'verb.communication': 'dire, chiamare, cantare, giurare',
+  'verb.social': 'regnare, servire, sposare, governare',
+  'verb.possession': 'avere, dare, comprare, perdere',
+  'verb.stative': 'essere, restare, esistere, bastare',
+  'adj.all': 'grande, forte, rosso, antico',
+  'adj.pert': 'solare, marino, reale, nordico',
+  'adj.ppl': 'rotto, amato, perduto, nascosto',
+  'adv.all': 'presto, sempre, qui, insieme',
+  grammatica: 'e, di, non, che, il'
+}
+
+/** Il suggerimento di un gruppo: «Comprende correre, camminare, volare, cadere…». */
+export const suggerimentoCampo = (id: string): string | undefined => (ESEMPI_CAMPI[id] ? `Comprende ${ESEMPI_CAMPI[id]}…` : undefined)
+
+/** Il nome di un gruppo di significato, per i menu: «persone (cose)», «movimento (azioni)». */
+export function etichettaCampo(id: string): string {
+  const nome = NOMI_DISTINTI[id] ?? CAMPI_WN[id] ?? id
+  const tipo = TIPI_WN[id.split('.')[0]]
+  return tipo && !nome.includes('(') ? `${nome} (${tipo})` : nome
+}
+
 const radice = (r: Radice | null | undefined): Fonte | null => (r ? { parola: r[0], glossa: r[2] || undefined } : null)
 const testo = (f: Fonte | null | undefined): string => (!f ? '' : typeof f === 'string' ? f : f.parola)
 

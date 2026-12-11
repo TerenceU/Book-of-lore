@@ -1,6 +1,7 @@
 // Le lingue vere da cui il sistema automatico prende le parole: da dove arrivano le parole,
 // come si trascrivono (regole a righe semplici) e, per le lingue aggiunte a mano, il loro elenco di parole.
 import { useEffect, useRef, useState } from 'react'
+import { MultiPicker } from '../Picker'
 import { CON_VOCABOLARIO, SORGENTI, sorgentePredefinita, type Sorgente } from '@shared/lingue/sorgenti'
 import { passiInTesto, testoInPassi } from '@shared/lingue/passiTesto'
 import { trascrivi, type Passo } from '@shared/lingue/trascrivi'
@@ -543,34 +544,15 @@ export function ScegliVoci({
   vuoto = 'nessuna'
 }: {
   valore: string[]
-  opzioni: { id: string; nome: string }[]
+  opzioni: { id: string; nome: string; esempi?: string }[]
   onChange: (v: string[]) => void
   aria: string
   vuoto?: string
 }): React.JSX.Element {
-  const nome = (id: string): string => opzioni.find((o) => o.id === id)?.nome ?? id
-  const libere = opzioni.filter((o) => !valore.includes(o.id))
+  const esempi = new Map(opzioni.map((o) => [o.id, o.esempi]))
+  const nomi = new Map(opzioni.map((o) => [o.id, o.nome]))
+  // selezione multipla vera: caselle e ricerca, resta aperta a ogni scelta (l'ordine è quello delle spunte)
   return (
-    <span className="lingua-pezzi">
-      {!valore.length && <span className="muted">{vuoto}</span>}
-      {valore.map((v, i) => (
-        <span key={v} className="lingua-pezzo">
-          {nome(v)}
-          <button type="button" title={`Togli ${nome(v)}`} onClick={() => onChange(valore.filter((_, j) => j !== i))}>
-            ×
-          </button>
-        </span>
-      ))}
-      {libere.length > 0 && (
-        <select value="" aria-label={aria} onChange={(e) => e.target.value && onChange([...valore, e.target.value])}>
-          <option value="">+</option>
-          {libere.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.nome}
-            </option>
-          ))}
-        </select>
-      )}
-    </span>
+    <MultiPicker values={valore} options={opzioni.map((o) => o.id)} labelOf={(id) => nomi.get(id) ?? id} hintOf={(id) => esempi.get(id)} label={aria} empty={vuoto} onChange={onChange} />
   )
 }

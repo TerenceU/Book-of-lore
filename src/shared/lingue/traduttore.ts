@@ -3,7 +3,7 @@
 import { togliAccenti } from './trascrivi'
 import { ARTICOLATE, chiaveIt, eVerbo, formeNome, formeVerbo, normIt, numeroItaliano, radice, tokensIt, RE_LETTERA } from './italiano'
 import { ARTICOLI, RIFLESSIVI } from './italianoDati'
-import type { Grammatica, Voce } from './lingua'
+import { type CambioLettere, type Grammatica, type ParolaSpeciale, type Voce, latoDi } from './lingua'
 
 /** Le funzioni del sistema automatico che servono a comporre i numeri. */
 export interface PezziNumeri {
@@ -51,8 +51,11 @@ export class Traduttore {
   private idxParola = new Map<string, number>()
   private maxIt = 1
   private maxParola = 1
-  /** Parola italiana → prefisso. */
-  private prefissi = new Map<string, string>()
+  /** Parola italiana → parola speciale, per tipo. */
+  private prefissi = new Map<string, ParolaSpeciale>()
+  private suffissi = new Map<string, ParolaSpeciale>()
+  private legami = new Map<string, ParolaSpeciale>()
+  private articoliSpeciali = new Map<string, ParolaSpeciale>()
   /** Prefisso (anche eliso, es. d') → prefisso intero. */
   private prefissiInversi: [string, string][] = []
   private articoli: Set<string>
@@ -62,20 +65,37 @@ export class Traduttore {
     readonly grammatica: Grammatica,
     private numeri?: PezziNumeri
   ) {
-    for (const p of grammatica.prefissi)
+    const mappa = { prefisso: this.prefissi, suffisso: this.suffissi, legame: this.legami, articolo: this.articoliSpeciali }
+    for (const p of grammatica.speciali)
       for (const w of p.parole) {
         const k = normIt(w.trim())
         if (!k) continue
-        if (!this.prefissi.has(k)) this.prefissi.set(k, p.prefisso)
-        for (const a of ARTICOLATE_PREFISSI[k] ?? []) if (!this.prefissi.has(a)) this.prefissi.set(a, p.prefisso)
+        const m = mappa[p.tipo]
+        if (!m.has(k)) m.set(k, p)
+        if (p.tipo === 'prefisso') for (const a of ARTICOLATE_PREFISSI[k] ?? []) if (!m.has(a)) m.set(a, p)
       }
-    for (const p of grammatica.prefissi) {
-      const pr = p.prefisso.toLowerCase()
+    for (const p of grammatica.speciali) {
+      if (p.tipo !== 'prefisso' || !p.pezzo) continue
+      const pr = p.pezzo.toLowerCase()
       this.prefissiInversi.push([pr, pr])
       if (grammatica.elisione) this.prefissiInversi.push([pr[0] + "'", pr])
     }
-    this.articoli = new Set(grammatica.togliArticoli ? ARTICOLI : [])
-    const nonForme = new Set([...this.prefissi.keys(), ...this.articoli, ...RIFLESSIVI, 'che', 'non', 'ma', 'se', 'o', 'più', 'era'])
+    this.articoli = new Set(grammatica.togliArticoli ? ARTICOLI.filter((a) => !this.articoliSpeciali.has(a)) : [])
+    const nonForme = new Set([
+      ...this.prefissi.keys(),
+      ...this.suffissi.keys(),
+      ...this.legami.keys(),
+      ...this.articoliSpeciali.keys(),
+      ...this.articoli,
+      ...RIFLESSIVI,
+      'che',
+      'non',
+      'ma',
+      'se',
+      'o',
+      'più',
+      'era'
+    ])
     voci.forEach((v, i) => {
       if (!v.parola || !v.it) return
       for (const alt of v.it.split('|')) {
@@ -106,6 +126,30 @@ export class Traduttore {
   voceDi(forma: string): number | undefined {
     const k = chiaveIt(forma)
     return this.idxIt.get(k) ?? this.idxForme.get(k)
+  }
+
+  /**
+   * La parola speciale per questa parola, se c'è: vince sul dizionario, tranne se «cede al dizionario» e la parola
+   * c'è; una locuzione più lunga del dizionario (es. «senza dubbio») vince sempre.
+   */
+  private speciale(m: Map<string, ParolaSpeciale>, w: string, lung: number, trovato: number | undefined): ParolaSpeciale | undefined {
+    const p = m.get(w)
+    if (!p || lung > 1) return undefined
+    return trovato !== undefined && p.cedeAlDizionario ? undefined : p
+  }
+
+  /** Una parola speciale vale qui? Con «solo con» la parola a cui si attacca dev'essere una di quelle (anche coniugata). */
+  private ammessa(p: ParolaSpeciale, vicina: string | undefined): boolean {
+    if (!p.soloCon?.length && !p.soloConGruppi?.length) return true
+    if (!vicina) return false
+    const v = this.voceDi(vicina)
+    // una delle parole scelte, oppure una parola di uno dei gruppi scelti
+    const lex = v !== undefined ? this.voci[v].lex : undefined
+    if (lex && p.soloConGruppi?.includes(lex)) return true
+    return (p.soloCon ?? []).some((w) => {
+      const j = this.voceDi(w)
+      return j !== undefined ? j === v : normIt(w) === normIt(vicina)
+    })
   }
 
   /** Mette i prefissi davanti alla parola: de + amor → d'amor (con l'elisione) o deamor. */
@@ -149,7 +193,7 @@ export class Traduttore {
       return pezzi
     }
     // «e» davanti all'ultimo pezzo, se la lingua ha un prefisso per «e»
-    const e = this.prefissi.get('e')
+    const e = this.prefissi.get('e')?.pezzo
     const conE = (ps: string[]): string[] => ps.map((p, i) => (e && i === ps.length - 1 && i > 0 ? this.componi([e], p) : p))
     const migliaia = Math.floor(n / 1000)
     const resto = n % 1000
@@ -180,9 +224,18 @@ export class Traduttore {
     let pref: { p: string[]; sep: string; cap: boolean } | null = null
     let sepRiporto: string | null = null
     let capRiporto = false
+    /** Un legame in attesa: la parola dopo si unirà a quella prima. */
+    let legame: ParolaSpeciale | null = null
+    /** Un articolo in attesa: cambia le parole dopo (portata) e può attaccarsi dietro al nome. */
+    let articolo: { p: ParolaSpeciale; resta: number; dietro: string } | null = null
+    const soloSpazi = (x: string): boolean => /^[ \t]*$/.test(x)
+    /** Suffissi da mettere alla fine della prossima parola. */
+    const suffissiDopo: string[] = []
     for (let i = 0; i < parole.length;) {
       const sepQui: string = sepRiporto !== null ? sepRiporto : seps[i]
       sepRiporto = null
+      // la punteggiatura chiude l'accordo dell'articolo
+      if (articolo && /[.,;:!?…«»"()\n]/.test(seps[i])) articolo = null
       // locuzioni e parole del dizionario (prima le più lunghe)
       let trovato: number | undefined
       let lung = 0
@@ -203,9 +256,62 @@ export class Traduttore {
         trovato = this.idxIt.get('essere')
         lung = 1
       }
-      if (trovato === undefined && this.prefissi.has(w) && i + 1 < parole.length) {
+      // prefisso: all'inizio della parola dopo (o, se scelto, di quella prima)
+      const pre = this.speciale(this.prefissi, w, lung, trovato)
+      if (pre && latoDi(pre) === 'dopo' && i + 1 < parole.length && this.ammessa(pre, parole[i + 1])) {
         if (!pref) pref = { p: [], sep: sepQui, cap: isMaiusc(parole[i]) }
-        pref.p.push(this.prefissi.get(w)!)
+        pref.p.push(pre.pezzo)
+        i++
+        continue
+      }
+      if (pre && latoDi(pre) === 'prima' && pezzi.length && !pref && soloSpazi(sepQui) && this.ammessa(pre, parole[i - 1])) {
+        const ult = pezzi[pezzi.length - 1]
+        const big = isMaiusc(ult.testo)
+        ult.testo = this.componi([pre.pezzo], minusc(ult.testo))
+        if (big) ult.testo = maiusc(ult.testo)
+        ult.titolo += `\n+ ${parole[i]} → ${pre.pezzo}- (prefisso)`
+        i++
+        continue
+      }
+      // suffisso: alla fine della parola prima (o, se scelto, di quella dopo)
+      const suf = this.speciale(this.suffissi, w, lung, trovato)
+      if (suf && latoDi(suf) === 'prima' && pezzi.length && !pref && soloSpazi(sepQui) && this.ammessa(suf, parole[i - 1])) {
+        const ult = pezzi[pezzi.length - 1]
+        ult.testo += suf.pezzo
+        ult.titolo += `\n+ ${parole[i]} → -${suf.pezzo} (suffisso)`
+        i++
+        continue
+      }
+      if (suf && latoDi(suf) === 'dopo' && i + 1 < parole.length && this.ammessa(suf, parole[i + 1])) {
+        suffissiDopo.push(suf.pezzo)
+        if (!pref) {
+          sepRiporto = sepQui
+          capRiporto = isMaiusc(parole[i])
+        }
+        i++
+        continue
+      }
+      // legame: unisce la parola prima e quella dopo
+      const leg = this.speciale(this.legami, w, lung, trovato)
+      if (leg && pezzi.length && !pref && i + 1 < parole.length && soloSpazi(sepQui)) {
+        legame = leg
+        i++
+        continue
+      }
+      // articolo della lingua: a sé, davanti o dietro al nome; poi cambia le lettere delle parole dopo
+      const art = this.speciale(this.articoliSpeciali, w, lung, trovato)
+      if (art && i + 1 < parole.length) {
+        const pos = art.posizione ?? 'separato'
+        articolo = { p: art, resta: art.portata ?? 1, dietro: pos === 'dopo' ? art.pezzo : '' }
+        if (pos === 'separato' && art.pezzo) {
+          pezzi.push({ sep: sepQui, testo: isMaiusc(parole[i]) ? maiusc(art.pezzo) : art.pezzo, tipo: 'ok', titolo: `${parole[i]} → ${art.pezzo} (articolo)` })
+        } else if (pos === 'prima' && art.pezzo) {
+          if (!pref) pref = { p: [], sep: sepQui, cap: isMaiusc(parole[i]) }
+          pref.p.push(art.pezzo)
+        } else if (!pref) {
+          sepRiporto = sepQui
+          capRiporto = isMaiusc(parole[i])
+        }
         i++
         continue
       }
@@ -249,7 +355,12 @@ export class Traduttore {
       }
       const v = trovato !== undefined ? this.voci[trovato] : numeroComposto
       if (v) {
-        testoOut = this.componi(prefissi, minusc(v.parola))
+        let base = minusc(v.parola)
+        if (articolo) {
+          base = applicaCambi(base, articolo.p.cambi ?? []) + articolo.dietro
+          articolo.dietro = ''
+        }
+        testoOut = this.componi(prefissi, base)
         if (cap) testoOut = maiusc(testoOut)
         titolo =
           parole.slice(i, i + lung).join(' ') +
@@ -270,7 +381,21 @@ export class Traduttore {
         titolo = 'Manca nel dizionario'
         i++
       }
-      pezzi.push({ sep: sepUsato, testo: testoOut, tipo, titolo, ...(trovato !== undefined ? { voce: trovato } : {}) })
+      if (articolo && --articolo.resta <= 0) articolo = null
+      if (suffissiDopo.length) {
+        testoOut += suffissiDopo.join('')
+        suffissiDopo.length = 0
+      }
+      const nuovo: Pezzo = { sep: sepUsato, testo: testoOut, tipo, titolo, ...(trovato !== undefined ? { voce: trovato } : {}) }
+      if (legame && pezzi.length) {
+        // prima + legame + dopo in un pezzo solo (attaccati o col carattere scelto in mezzo)
+        const ult = pezzi[pezzi.length - 1]
+        const j = legame.inMezzo ?? ''
+        ult.testo = ult.testo + j + legame.pezzo + j + (j ? nuovo.testo : minusc(nuovo.testo))
+        ult.titolo += `\n+ ${legame.parole[0] ?? ''} → ${legame.pezzo} (legame)\n+ ${nuovo.titolo}`
+        if (nuovo.tipo !== 'ok') ult.tipo = nuovo.tipo
+        legame = null
+      } else pezzi.push(nuovo)
     }
     if (pref) pezzi.push({ sep: pref.sep, testo: pref.p.join(''), tipo: 'ok', titolo: 'prefisso' })
     const inCorso = coda === '' && parole.length ? normIt(parole[parole.length - 1]) : null
@@ -294,8 +419,9 @@ export class Traduttore {
     const mancanti = new Set<string>()
     const norm = (w: string): string => togliAccenti(w).toLowerCase().replace(/’/g, "'")
     const italianoDi = new Map<string, string>()
-    for (const p of this.grammatica.prefissi) {
-      const pr = p.prefisso.toLowerCase()
+    for (const p of this.grammatica.speciali) {
+      if (p.tipo !== 'prefisso' || !p.pezzo) continue
+      const pr = p.pezzo.toLowerCase()
       if (p.parole[0] && !italianoDi.has(pr)) italianoDi.set(pr, p.parole[0])
     }
     const togli = (w: string, acc: string[]): { pref: string[]; v: number | undefined } | null => {
@@ -358,6 +484,21 @@ export class Traduttore {
     }
     return { pezzi, coda: sep, mancanti: [...mancanti], inCorso: null }
   }
+}
+
+/** Cambia l'inizio o la fine di una parola: «c → g» all'inizio, «o → um» alla fine (da vuoto = aggiunge). */
+export function applicaCambi(parola: string, cambi: CambioLettere[]): string {
+  let w = parola
+  for (const c of cambi) {
+    const da = c.da.toLowerCase()
+    const low = w.toLowerCase()
+    if (c.dove === 'inizio') {
+      if (!da) w = c.a + w
+      else if (low.startsWith(da)) w = c.a + w.slice(da.length)
+    } else if (!da) w = w + c.a
+    else if (low.endsWith(da)) w = w.slice(0, w.length - da.length) + c.a
+  }
+  return w
 }
 
 /** Il testo della traduzione, senza colori. */

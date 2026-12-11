@@ -96,7 +96,11 @@ describe('scheda di una lingua', () => {
     expect(host.querySelector('.lingua-uscita')!.textContent).toBe('[la] dom [di] Lorna')
     expect(pulsante('+ la')).toBeTruthy()
     clic('Come funziona')
-    expect(host.textContent).toContain('Prefissi')
+    // tornando su Traduci la frase c'è ancora
+    clic('Traduci')
+    expect(host.querySelector('textarea')!.value).toBe('la casa di Lorna')
+    clic('Come funziona')
+    expect(host.textContent).toContain('Parole speciali')
     expect(host.textContent).not.toContain('Come nasce una parola')
     // dal menu in alto: passa all'automatica, con conferma
     const tipo = host.querySelector<HTMLSelectElement>('select[aria-label="Tipo di lingua"]')!
@@ -114,7 +118,7 @@ describe('scheda di una lingua', () => {
 
   it('lingua automatica: traduce, genera, forgia', async () => {
     const l = nuovaLingua('automatica')
-    l.grammatica = { togliArticoli: true, elisione: true, numeriComposti: true, prefissi: [{ prefisso: 'de', parole: ['di'] }] }
+    l.grammatica = { togliArticoli: true, elisione: true, numeriComposti: true, speciali: [{ tipo: 'prefisso', pezzo: 'de', parole: ['di'] }] }
     l.voci.push({ it: 'cuore', parola: 'lebsen' })
     files['.bookoflore/lingue/l2.json'] = scriviLingua(l)
     render('l2')

@@ -51,3 +51,11 @@ describe('generatore', () => {
     expect(f?.fonti.en).toBeTruthy()
   })
 })
+
+import { CAMPI_WN as TUTTI_I_CAMPI, suggerimentoCampo } from './generatore'
+describe('esempi dei gruppi di significato', () => {
+  it('ogni gruppo ha i suoi esempi', () => {
+    for (const id of Object.keys(TUTTI_I_CAMPI)) expect(suggerimentoCampo(id), id).toMatch(/^Comprende .+…$/)
+    expect(suggerimentoCampo('verb.motion')).toBe('Comprende correre, camminare, volare, cadere…')
+  })
+})

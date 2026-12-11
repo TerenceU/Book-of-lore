@@ -69,7 +69,7 @@ export function strumentiPer(l: Lingua): Strumenti {
         traduttore ??= new Traduttore(l.voci, l.grammatica, motore ?? undefined)
         return traduttore
       },
-      riservate: l.grammatica.prefissi.map((p) => p.prefisso)
+      riservate: l.grammatica.speciali.map((p) => p.pezzo).filter(Boolean)
     }
     cache.set(l, s)
   }

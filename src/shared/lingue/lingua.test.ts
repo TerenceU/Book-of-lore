@@ -32,7 +32,11 @@ describe('file della lingua', () => {
     )
     expect(l?.modo).toBe('manuale')
     expect(l?.voci).toEqual([{ it: 'sì', parola: 'ken' }])
-    expect(l?.grammatica.prefissi).toEqual([{ prefisso: 'ya', parole: ['e'] }])
+    // i vecchi prefissi diventano parole speciali
+    expect(l?.grammatica.speciali).toEqual([{ tipo: 'prefisso', pezzo: 'ya', parole: ['e'], cedeAlDizionario: true }])
+    // un legame salvato col vecchio «trattino» diventa «-» in mezzo
+    const v = leggiLingua('{"voci":[],"grammatica":{"speciali":[{"tipo":"legame","pezzo":"ek","parole":["era"],"trattino":true}]}}')
+    expect(v?.grammatica.speciali[0].inMezzo).toBe('-')
     const a = leggiLingua(
       '{"modo":"automatica","fusione":{"vocali":"aeiouy"},"sorgenti":[{"codice":"xx","passi":[{"tipo":"boh"},{"tipo":"minuscole"}]}]}'
     )

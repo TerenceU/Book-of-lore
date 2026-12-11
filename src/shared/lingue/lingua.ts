@@ -24,17 +24,60 @@ export interface Voce {
   note?: string
 }
 
-/** Un prefisso che sostituisce una parola italiana (e → ya-, di → de-). */
-export interface Prefisso {
-  prefisso: string
-  /** Parole italiane che diventano questo prefisso. */
+/**
+ * Parola speciale: una parola italiana che nella lingua non è una parola a sé.
+ * - prefisso: si attacca alla parola dopo (e → ya-, di → de-)
+ * - suffisso: si attacca alla parola prima (-ne)
+ * - legame: unisce la parola prima e quella dopo (lui era lesto → luy-ek-alest)
+ * - articolo: può restare a sé o attaccarsi al nome, e cambia le lettere del nome (e delle parole dopo, per l'accordo)
+ */
+export type TipoSpeciale = 'prefisso' | 'suffisso' | 'legame' | 'articolo'
+
+export const TIPI_SPECIALI: { id: TipoSpeciale; nome: string; spiega: string }[] = [
+  { id: 'prefisso', nome: 'Prefisso', spiega: "si attacca all'inizio di una parola (di base quella dopo)" },
+  { id: 'suffisso', nome: 'Suffisso', spiega: 'si attacca alla fine di una parola (di base quella prima)' },
+  { id: 'legame', nome: 'Legame', spiega: 'unisce la parola prima e quella dopo' },
+  { id: 'articolo', nome: 'Articolo', spiega: 'resta a sé o si attacca al nome, e ne cambia le lettere' }
+]
+
+/** La parola a cui si attacca un prefisso o un suffisso: quella scelta, o di base dopo (prefisso) / prima (suffisso). */
+export const latoDi = (p: ParolaSpeciale): 'prima' | 'dopo' => p.lato ?? (p.tipo === 'suffisso' ? 'prima' : 'dopo')
+
+/** Un cambio di lettere: all'inizio o alla fine della parola, «da» diventa «a» (da vuoto = aggiungi). */
+export interface CambioLettere {
+  dove: 'inizio' | 'fine'
+  da: string
+  a: string
+}
+
+export interface ParolaSpeciale {
+  tipo: TipoSpeciale
+  /** Il pezzo nella lingua inventata (per un articolo può essere vuoto: sparisce). */
+  pezzo: string
+  /** Parole italiane che diventano questo pezzo. */
   parole: string[]
+  /** Se la parola italiana è anche nel dizionario, vince il dizionario (com'era per i vecchi prefissi). Di base vince la parola speciale. */
+  cedeAlDizionario?: boolean
+  /** Prefissi e suffissi: solo vicino a queste parole (italiane, dal dizionario); vuoto = con tutte. */
+  soloCon?: string[]
+  /** Prefissi e suffissi: oppure con le parole di questi gruppi di significato (campi WordNet, es. noun.person). */
+  soloConGruppi?: string[]
+  /** Prefissi e suffissi: a quale parola si attaccano (di base: dopo per i prefissi, prima per i suffissi). «Solo con» guarda quella. */
+  lato?: 'prima' | 'dopo'
+  /** Legame: il carattere messo in mezzo (luy-ek-alest, luy·ek·alest); assente = tutto attaccato (luyekalest). */
+  inMezzo?: string
+  /** Articolo: a sé, attaccato davanti al nome o dietro. */
+  posizione?: 'separato' | 'prima' | 'dopo'
+  /** Articolo: come cambiano le parole dopo. */
+  cambi?: CambioLettere[]
+  /** Articolo: a quante parole dopo si applicano i cambi (1 = solo il nome; di più per accordare gli aggettivi). */
+  portata?: number
 }
 
 export interface Grammatica {
-  /** Gli articoli italiani spariscono nella traduzione. */
+  /** Gli articoli italiani spariscono nella traduzione (tranne quelli fra le parole speciali). */
   togliArticoli: boolean
-  prefissi: Prefisso[]
+  speciali: ParolaSpeciale[]
   /** Davanti a vocale il prefisso si accorcia: de + amor → d'amor. */
   elisione: boolean
   /** I numeri si compongono dai numeri base del dizionario. */
@@ -55,7 +98,7 @@ export const cartellaLingue = '.bookoflore/lingue'
 export const fileLingua = (id: string): string => `${cartellaLingue}/${id.replace(/[^A-Za-z0-9_-]/g, '_')}.json`
 
 export function grammaticaVuota(): Grammatica {
-  return { togliArticoli: false, prefissi: [], elisione: false, numeriComposti: false }
+  return { togliArticoli: false, speciali: [], elisione: false, numeriComposti: false }
 }
 
 export function nuovaLingua(modo: ModoLingua): Lingua {
@@ -192,13 +235,42 @@ function pulisciGrammatica(v: unknown): Grammatica {
     togliArticoli: bool(v.togliArticoli, d.togliArticoli),
     elisione: bool(v.elisione, d.elisione),
     numeriComposti: bool(v.numeriComposti, d.numeriComposti),
-    prefissi: Array.isArray(v.prefissi)
-      ? v.prefissi
-          .filter(isObj)
-          .map((p) => ({ prefisso: str(p.prefisso).trim(), parole: strs(p.parole) }))
-          .filter((p) => p.prefisso)
-      : []
+    speciali: [
+      ...(Array.isArray(v.speciali) ? v.speciali.filter(isObj).map(pulisciSpeciale) : []),
+      // i file di prima avevano solo i prefissi
+      ...(Array.isArray(v.prefissi) && !Array.isArray(v.speciali)
+        ? v.prefissi.filter(isObj).map((p) => pulisciSpeciale({ tipo: 'prefisso', pezzo: p.prefisso, parole: p.parole, cedeAlDizionario: true }))
+        : [])
+    ].filter((p) => p.pezzo || p.tipo === 'articolo')
   }
+}
+
+const TIPI = new Set<TipoSpeciale>(['prefisso', 'suffisso', 'legame', 'articolo'])
+
+function pulisciSpeciale(p: Obj): ParolaSpeciale {
+  const tipo = TIPI.has(p.tipo as TipoSpeciale) ? (p.tipo as TipoSpeciale) : 'prefisso'
+  const out: ParolaSpeciale = { tipo, pezzo: str(p.pezzo).trim(), parole: strs(p.parole) }
+  if (p.cedeAlDizionario === true) out.cedeAlDizionario = true
+  if ((tipo === 'prefisso' || tipo === 'suffisso') && strs(p.soloCon).length) out.soloCon = strs(p.soloCon)
+  if ((tipo === 'prefisso' || tipo === 'suffisso') && strs(p.soloConGruppi).length) out.soloConGruppi = strs(p.soloConGruppi)
+  if ((tipo === 'prefisso' || tipo === 'suffisso') && (p.lato === 'prima' || p.lato === 'dopo')) out.lato = p.lato
+  if (tipo === 'legame') {
+    // i file di prima avevano solo trattino sì/no
+    const m = typeof p.inMezzo === 'string' ? p.inMezzo : p.trattino === true ? '-' : undefined
+    if (m !== undefined) out.inMezzo = m
+  }
+  if (tipo === 'articolo') {
+    out.posizione = p.posizione === 'prima' || p.posizione === 'dopo' ? p.posizione : 'separato'
+    out.cambi = Array.isArray(p.cambi)
+      ? p.cambi
+          .filter(isObj)
+          .map((c) => ({ dove: c.dove === 'inizio' ? ('inizio' as const) : ('fine' as const), da: str(c.da), a: str(c.a) }))
+          .filter((c) => c.da || c.a)
+      : []
+    const n = Number(p.portata)
+    out.portata = Number.isInteger(n) && n >= 1 && n <= 5 ? n : 1
+  }
+  return out
 }
 
 /** Legge il testo del file; null se non è il file di una lingua. */

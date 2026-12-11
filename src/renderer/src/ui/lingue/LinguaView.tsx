@@ -125,6 +125,24 @@ export function LinguaView({ id, nome, scheda }: { id: string; nome: string; sch
 // ---------------------------------------------------------------------------
 // Traduci
 
+/** Ultimo testo di Traduci per lingua: resta per tutta la sessione (anche ricaricando la finestra). */
+const TESTO_KEY = 'bol-lingua-traduci:'
+function letto(id: string): { testo: string; versoIt: boolean } {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(TESTO_KEY + id) ?? 'null') as { testo?: unknown; versoIt?: unknown } | null
+    return { testo: typeof v?.testo === 'string' ? v.testo : '', versoIt: v?.versoIt === true }
+  } catch {
+    return { testo: '', versoIt: false }
+  }
+}
+function ricorda(id: string, v: { testo: string; versoIt: boolean }): void {
+  try {
+    sessionStorage.setItem(TESTO_KEY + id, JSON.stringify(v))
+  } catch {
+    /* solo comodità */
+  }
+}
+
 function Traduci({
   ctx,
   onApriVoce,
@@ -135,8 +153,15 @@ function Traduci({
   onForgia: (w: string) => void
 }): React.JSX.Element {
   const { lingua, s, voc, nome } = ctx
-  const [testo, setTesto] = useState('')
-  const [versoIt, setVersoIt] = useState(false)
+  // il testo resta finché l'app è aperta (anche cambiando scheda o pagina), per ogni lingua
+  const [testo, setTestoState] = useState(() => letto(ctx.id).testo)
+  const [versoIt, setVersoItState] = useState(() => letto(ctx.id).versoIt)
+  const setTesto = (t: string): void => {
+    setTestoState(t)
+    ricorda(ctx.id, { testo: t, versoIt })
+  }
+  /** Parole che il generatore non ha trovato: si forgiano a mano, ma solo se lo chiedi tu. */
+  const [fallite, setFallite] = useState<string[]>([])
   const [autoGenera, setAutoGenera] = useState(() => localStorage.getItem(AUTO_KEY) === '1')
   const tentate = useRef(new Set<string>())
   const r: Traduzione = useMemo(() => (versoIt ? s.traduttore.versoItaliano(testo) : s.traduttore.daItaliano(testo)), [s, testo, versoIt])
@@ -147,10 +172,10 @@ function Traduci({
     if (!s.motore || !voc) return
     const g = generaMancanti(voc, s.motore, lingua.voci, parole, (f) => s.traduttore.voceDi(f) !== undefined, s.riservate)
     if (g.fatte.length) ctx.salva({ ...lingua, voci: g.voci })
-    if (g.fallite.length === 1 && parole.length === 1) {
-      ctx.toast(`Non trovo «${g.fallite[0]}» nel vocabolario: forgiala a mano`)
-      onForgia(g.fallite[0])
-    } else
+    // mai aprire la Forgia da sola: le parole non trovate restano qui sotto con ⚒
+    if (g.fallite.length) setFallite((old) => [...new Set([...old, ...g.fallite])])
+    if (g.fallite.length === 1 && parole.length === 1) ctx.toast(`Non trovo «${g.fallite[0]}» nel vocabolario: puoi forgiarla a mano (⚒ qui sotto)`)
+    else
       ctx.toast(
         [g.fatte.length ? `Nuove parole: ${g.fatte.join(', ')}` : '', g.fallite.length ? `Da forgiare a mano: ${g.fallite.join(', ')}` : '']
           .filter(Boolean)
@@ -172,8 +197,10 @@ function Traduci({
   }, [r, puoGenerare, autoGenera])
 
   const inverti = (): void => {
-    setTesto(piano.replace(/\[([^\]]*)\]/g, '$1'))
-    setVersoIt(!versoIt)
+    const t = piano.replace(/\[([^\]]*)\]/g, '$1')
+    setTestoState(t)
+    setVersoItState(!versoIt)
+    ricorda(ctx.id, { testo: t, versoIt: !versoIt })
   }
   const da = versoIt ? nome : 'Italiano'
   const a = versoIt ? 'Italiano' : nome
@@ -238,11 +265,17 @@ function Traduci({
           ) : (
             <span className="muted">{versoIt ? 'Non riconosciute:' : 'Mancano nel dizionario:'}</span>
           )}
-          {r.mancanti.map((w) => (
-            <button key={w} type="button" className="piccolo" onClick={() => (puoGenerare ? genera([w]) : onForgia(w))}>
-              + {w}
-            </button>
-          ))}
+          {r.mancanti.map((w) =>
+            puoGenerare && fallite.includes(w) ? (
+              <button key={w} type="button" className="piccolo" title="Non trovata nel vocabolario: apri nella Forgia" onClick={() => onForgia(w)}>
+                ⚒ {w}
+              </button>
+            ) : (
+              <button key={w} type="button" className="piccolo" onClick={() => (puoGenerare ? genera([w]) : onForgia(w))}>
+                + {w}
+              </button>
+            )
+          )}
         </div>
       )}
       {!!s.motore && !versoIt && (

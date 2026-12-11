@@ -4161,3 +4161,159 @@ td.lingua-parola {
 .xp-off {
   opacity: 0.5;
 }
+
+/* ---- lingue: parole speciali ---- */
+.ps-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+}
+.ps-card {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.45rem 0.6rem;
+  background: var(--page-2, transparent);
+}
+.ps-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.ps-sub {
+  margin-top: 0.35rem;
+  font-size: 0.88rem;
+}
+.ps-pezzo {
+  width: 7rem;
+}
+.ps-lettere {
+  width: 4.5rem;
+}
+.ps-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1;
+}
+.ps-field input {
+  flex: 1;
+  min-width: 8rem;
+}
+.ps-del {
+  margin-left: auto;
+}
+.ps-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.ps-scegli {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.ps-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0 0.2rem 0 0.45rem;
+  border-radius: 999px;
+  background: var(--wash);
+}
+.ps-tag button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--ink-faint);
+  padding: 0 0.15rem;
+}
+.ps-hint {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+}
+.ps-add {
+  display: flex;
+  gap: 0.4rem;
+}
+
+/* ---- menu di scelta dell'app (al posto dei datalist del sistema) ---- */
+.picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.picker-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0 0.2rem 0 0.5rem;
+  border-radius: 999px;
+  background: var(--wash);
+}
+.picker-tag button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--ink-faint);
+  padding: 0 0.15rem;
+}
+.picker-open {
+  font-size: 0.85rem;
+}
+.picker-pop {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-width: min(26rem, calc(100vw - 16px));
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(40, 25, 10, 0.25);
+}
+.picker-pop ul {
+  list-style: none;
+  margin: 0;
+  padding: 0.2rem 0;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.picker-pop li > label,
+.picker-option {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.7rem;
+  cursor: pointer;
+}
+.picker-pop li.hi > label,
+.picker-option.hi {
+  background: var(--page-3);
+}
+.picker-none {
+  padding: 0.4rem 0.7rem;
+}
+.picker-search {
+  margin: 0.45rem;
+}
+.picker-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.picker-hint {
+  padding: 0.3rem 0.7rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--ink-soft);
+}
