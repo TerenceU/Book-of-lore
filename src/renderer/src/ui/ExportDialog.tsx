@@ -5,7 +5,8 @@ import { useMemo, useState } from 'react'
 import { DEFAULT_MARGIN, type ExportLayout, PRESETS, type PresetId, normalizeLayout, wordCountLine } from '@shared/exportCommon'
 import { LEVEL_LABEL, MsNode } from '@shared/manuscript'
 import { versionWhen } from '@shared/versions'
-import { toExport } from '../exportTree'
+import { type ExportPick, NO_PICK, pickedWords, toExport } from '../exportTree'
+import { ExportPicker } from './ExportPicker'
 import { type AutoFormat, autoExportAvailable, autoStatus, getAutoBook, setAutoBook, useAutoExport } from '../autoExport'
 import { Modal, useDialogs } from './dialogs'
 
@@ -88,7 +89,9 @@ export function ExportDialog({ node, onClose }: { node: MsNode; onClose: () => v
   const pdf = prefs.format === 'pdf'
   const l = prefs.layout
   const preset = presetOf(prefs)
-  const exportRoot = useMemo(() => toExport(node), [node])
+  const [pick, setPick] = useState<ExportPick>(NO_PICK)
+  const exportRoot = useMemo(() => toExport(node, pick), [node, pick])
+  const words = pickedWords(node, pick)
   const setLayout = (p: Partial<ExportLayout>): void => setPrefs((old) => ({ ...old, layout: { ...old.layout, ...p } }))
   const usePreset = (id: PresetId): void =>
     setPrefs((old) => ({
@@ -163,8 +166,18 @@ export function ExportDialog({ node, onClose }: { node: MsNode; onClose: () => v
   return (
     <Modal title="Esporta" onClose={onClose}>
       <p>
-        Esporta {what} «{node.name}» ({node.words.toLocaleString('it-IT')} parole).
+        Esporta {what} «{node.name}» ({words.toLocaleString('it-IT')} parole).
       </p>
+      {!auto && (node.kind === 'group' || node.versions) && (
+        <details className="export-pick">
+          <summary>
+            {node.kind === 'group' ? 'Scegli che cosa esportare' : 'Scegli la versione'}
+            {(pick.skip.size > 0 || pick.version.size > 0) && ' (scelta tua)'}
+          </summary>
+          <p className="hint">Di ogni scena si esporta l'ultima versione; con più revisioni se ne può scegliere un'altra, una sola per scena.</p>
+          <ExportPicker root={node} pick={pick} onChange={setPick} />
+        </details>
+      )}
       {!auto && (
         <div className="export-row" role="radiogroup" aria-label="Formato">
           <span className="export-label">Formato</span>

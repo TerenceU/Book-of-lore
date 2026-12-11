@@ -3,7 +3,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Frontmatter, serializeNote } from '@shared/note'
-import { STATUSES, bookOf, countText, dayKey, sceneStatus, scenesInOrder } from '@shared/manuscript'
+import { bookOf, countText, dayKey, sceneStatus, scenesInOrder } from '@shared/manuscript'
+import { type StatusChoice, currentChoice, revLabel, revOf, statusChoices } from '@shared/revisions'
+import { changeSceneStatus, isLatestVersion, renameScene, sceneBaseName, versionsOf } from '../revisionsStore'
 import { Note, vault } from '../store'
 import { Editor } from '../editor/Editor'
 import { useDialogs } from './dialogs'
@@ -141,14 +143,29 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
   }
 
   const rename = async (): Promise<void> => {
-    const name = await dialogs.prompt('Rinomina la scena', note.title, 'Rinomina')
-    if (!name || name === note.title) return
+    const base = sceneBaseName(note)
+    const name = (await dialogs.prompt('Rinomina la scena', base, 'Rinomina'))?.trim()
+    if (!name || name === base) return
     await flush()
     try {
-      const old = note.path
-      onRenamed(old, await vault.renameNote(old, name))
+      // con le revisioni si rinominano tutte le versioni
+      for (const r of await renameScene(note.path, name)) onRenamed(r.from, r.to)
     } catch (e) {
       dialogs.toast((e as Error).message)
+    }
+  }
+
+  /** Nuovo stato: la versione di prima resta in un file a parte e si continua in quella nuova. */
+  const changeStatus = async (choice: StatusChoice): Promise<void> => {
+    await flush()
+    const was = revOf(fm)
+    try {
+      const r = await changeSceneStatus(note.path, choice)
+      if (r.path === note.path) return
+      onRenamed(note.path, r.path)
+      dialogs.toast(`${revLabel(was)} salvata a parte${r.archived ? ` in «${vault.notes.get(r.archived)?.title ?? ''}»` : ''}: ora scrivi in «${vault.notes.get(r.path)?.title ?? ''}»`)
+    } catch (e) {
+      dialogs.toast(`Cambio di stato non riuscito: ${(e as Error).message}`)
     }
   }
 
@@ -182,6 +199,11 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
   const next = idx >= 0 && idx < scenes.length - 1 ? scenes[idx + 1] : undefined
   const crumbs = note.path.split('/').slice(1, -1)
   const status = sceneStatus(fm.stato)
+  const rev = revOf(fm)
+  // una versione vecchia (bozza o revisione già superata): si rilegge, lo stato non si cambia da qui
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const latest = useMemo(() => isLatestVersion(note.path), [vault.version, note.path])
+  const live = latest ? undefined : versionsOf(note.path).at(-1)
   const { words, chars } = count(body)
 
   return (
@@ -205,9 +227,18 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
         </nav>
         <h1 className="writing-title">
           <button type="button" className="title-button" title={titleWith(BS.rename)} {...buttonAttrs(BS.rename)} onClick={rename}>
-            {note.title}
+            {sceneBaseName(note)}
           </button>
+          {typeof fm.scena === 'string' && <small className="writing-rev">{revLabel(rev)}</small>}
         </h1>
+        {live && (
+          <p className="writing-old">
+            Questa è una versione passata della scena.{' '}
+            <button type="button" className="link-button" onClick={() => void go(live.path)}>
+              Vai all'ultima ({revLabel(revOf(live.fm))})
+            </button>
+          </p>
+        )}
       </header>
       <section className="writing-page" style={{ fontSize: `${stats.zoom * 100}%` }} aria-label="Testo della scena">
         <Editor key={note.path} value={body} onChange={onText} onOpenLink={onOpenLink} placeholder="C'era una volta…" worldNames path={note.path} />
@@ -221,14 +252,11 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed }: Props):
           title={titleWith(BS.status)}
           {...buttonAttrs(BS.status)}
           className={'wb-status ' + status}
-          value={status}
-          onChange={(e) => {
-            const nfm = { ...fm, stato: e.target.value }
-            setFm(nfm)
-            schedule(nfm, body)
-          }}
+          value={currentChoice(rev)}
+          disabled={!latest}
+          onChange={(e) => void changeStatus(e.target.value as StatusChoice)}
         >
-          {STATUSES.map((s) => (
+          {statusChoices(rev).map((s) => (
             <option key={s.id} value={s.id}>
               {s.label}
             </option>

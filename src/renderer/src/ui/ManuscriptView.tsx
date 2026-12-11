@@ -20,6 +20,8 @@ import { useWriting, useWritingPrefs } from '../writingStore'
 import { FireButton } from './WritingDiary'
 import { MenuItem, Modal, useDialogs } from './dialogs'
 import { createGroup, findMsNode, msTree, openMondoNotes } from '../libri'
+import { type StatusChoice, currentChoice, revOf, statusChoices } from '@shared/revisions'
+import { changeSceneStatus, moveScene, renameScene as renameSceneFiles, trashScene } from '../revisionsStore'
 import { ExportDialog } from './ExportDialog'
 import { QuotesDialog } from './QuotesDialog'
 import { openTicReport } from '../ticReport'
@@ -159,17 +161,40 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
     const what = n.kind === 'scene' ? 'la scena' : `${n.level === 'atto' ? "l'" : 'il '}${LEVEL_LABEL[n.level!].toLowerCase()}`
     const inside = n.kind === 'group' ? ` con tutto quello che contiene (${n.counts.bozza + n.counts.rivista + n.counts.finita} scene, ${fmt(n.words)} parole)` : ''
     const ok = await dialogs.confirm('Elimina', `Eliminare ${what} «${n.name}»${inside}? Va nel cestino, da lì si recupera.`, 'Elimina', true)
-    if (ok) await run('Elimino…', () => vault.trash(n.path))
+    if (ok) await run('Elimino…', () => (n.kind === 'scene' ? trashScene(n.path) : vault.trash(n.path)))
   }
 
   const renameScene = async (n: MsNode): Promise<void> => {
     const name = (await dialogs.prompt('Rinomina la scena', n.name, 'Rinomina'))?.trim()
-    if (name && name !== n.name) await run('Rinomino…', async () => void (await vault.renameNote(n.path, name)))
+    if (name && name !== n.name) await run('Rinomino…', async () => void (await renameSceneFiles(n.path, name)))
   }
 
-  const setStatus = async (n: MsNode, stato: string): Promise<void> => {
+  /** Nuovo stato: la versione di prima resta in un file a parte (Scena-bozza, Scena-rev1…). */
+  const setStatus = async (n: MsNode, choice: StatusChoice): Promise<void> => {
+    await run('Salvo…', async () => {
+      const r = await changeSceneStatus(n.path, choice)
+      if (r.path !== n.path) dialogs.toast(`Versione di prima salvata a parte: ora la scena è «${vault.notes.get(r.path)?.title ?? ''}»`)
+    })
+  }
+
+  /** Stati possibili della scena e versioni passate da rileggere. */
+  const statusItems = (n: MsNode): MenuItem[] => {
     const note = vault.notes.get(n.path)
-    if (note) await run('Salvo…', () => vault.save(n.path, { ...note.fm, stato }, note.body))
+    if (!note) return []
+    const rev = revOf(note.fm)
+    const items: MenuItem[] = statusChoices(rev).map((c) => ({
+      label: `${c.id === currentChoice(rev) ? '● ' : '○ '}${c.label}`,
+      action: () => void setStatus(n, c.id)
+    }))
+    if (n.versions)
+      items.push({
+        label: `🗂 Versioni (${n.versions.length})`,
+        children: n.versions.map((v) => ({
+          label: `${v.path === n.path ? '● ' : ''}${v.label} · ${fmt(v.words)} parole`,
+          action: () => onOpen(v.path, true)
+        }))
+      })
+    return items
   }
 
   /** Voci del menu col tasto destro (o tenendo premuto sul telefono). */
@@ -183,7 +208,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
         { label: '🔎 Rapporto tic di scrittura', action: () => openTicReport({ path: n.path, name: n.name }) },
         { label: '« » Rigenera virgolette…', action: () => setQuoting(n) },
         { label: '', separator: true },
-        ...STATUSES.map((st) => ({ label: `${n.status === st.id ? '● ' : '○ '}${st.label}`, action: () => void setStatus(n, st.id) })),
+        ...statusItems(n),
         { label: '', separator: true },
         { label: 'Elimina…', danger: true, action: () => void remove(n) }
       ]
@@ -221,7 +246,7 @@ function useManuscriptActions(onOpen: (path: string, newTab: boolean) => void) {
     if (destPath === n.path || destPath.startsWith(n.path + '/')) return
     await run('Sposto…', async () => {
       let np = n.path
-      if (dirName(n.path) !== destPath) np = await vault.move(n.path, n.kind === 'scene' ? 'note' : 'folder', destPath)
+      if (dirName(n.path) !== destPath) np = n.kind === 'scene' ? await moveScene(n.path, destPath) : await vault.move(n.path, 'folder', destPath)
       if (destPath !== MANUSCRIPT_FOLDER) toggleCollapsed(destPath, false)
       const tree = msTree()
       const list = destPath === MANUSCRIPT_FOLDER ? tree : (findMsNode(tree, destPath)?.children ?? [])
@@ -339,6 +364,7 @@ export function ManuscriptView({ onOpen }: { onOpen: (path: string, newTab: bool
             <span className={'ms-dot ' + n.status} title={STATUSES.find((s) => s.id === n.status)?.label} />
             <button type="button" className="ms-name" onClick={(e) => onOpen(n.path, e.ctrlKey || e.metaKey)}>
               {n.name}
+              {n.rev && <small className="ms-rev">{n.rev}</small>}
             </button>
             <span className="ms-words">{fmt(n.words)}</span>
             <Mover list={list} i={i} move={act.move} />
@@ -549,6 +575,7 @@ export function ManuscriptTree({
             >
               <span className="mst-icon">✒</span>
               <span className="mst-name">{n.name}</span>
+              {n.rev && <small className="ms-rev">{n.rev}</small>}
               <span className="mst-words">{n.words ? fmt(n.words) : ''}</span>
               <span className={'ms-dot ' + n.status} title={STATUSES.find((s) => s.id === n.status)?.label} />
             </button>

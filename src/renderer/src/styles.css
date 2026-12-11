@@ -4105,3 +4105,59 @@ td.lingua-parola {
   color: var(--red);
   margin-top: 0.2rem;
 }
+
+/* ---- revisioni delle scene ---- */
+.ms-rev,
+.writing-rev {
+  margin-left: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: normal;
+  color: var(--ink-faint);
+  font-style: italic;
+  white-space: nowrap;
+}
+.writing-rev {
+  font-size: 0.45em;
+  vertical-align: middle;
+}
+.writing-old {
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+/* ---- scelta di che cosa esportare ---- */
+.export-pick {
+  margin: 0.4rem 0 0.8rem;
+}
+.export-pick summary {
+  cursor: pointer;
+  color: var(--link);
+}
+.xp-tree,
+.xp-tree ul {
+  list-style: none;
+  margin: 0.2rem 0;
+  padding-left: 1.1rem;
+}
+.xp-tree {
+  max-height: 16rem;
+  overflow: auto;
+  padding-left: 0.2rem;
+}
+.xp-tree li > label {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+.xp-group > label {
+  font-weight: 600;
+}
+.xp-tree select {
+  margin-left: 0.5rem;
+  font-size: 0.8rem;
+}
+.xp-off {
+  opacity: 0.5;
+}

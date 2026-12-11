@@ -165,7 +165,7 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
 14. ~~**Libri lato Mondo più guidati.**~~ fatta (campo `livello` nella scheda). Sotto «Libri» al primo livello si crea un *libro*; al livello sotto si sceglie
     *atto* o *capitolo*; sotto un atto, *capitolo*. Sotto il capitolo le schede non toccano il manoscritto,
     i livelli sopra sì (niente capitoli dentro capitoli).
-15. **Revisioni delle scene.** Passando da bozza a revisione il testo viene salvato a parte come prima versione;
+15. ~~**Revisioni delle scene.**~~ fatta (campi `scena`, `passo`, `revisione`). Passando da bozza a revisione il testo viene salvato a parte come prima versione;
     ogni revisione nuova ha il suo file. Nomi automatici: `[nome]-bozza`, `[nome]-rev1`, `rev2`…, `[nome]-fin`.
     PDF e Word esportano solo l'ultima versione; nella finestra Esporta un albero con caselle per scegliere i file
     (una sola versione per scena).

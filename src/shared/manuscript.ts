@@ -3,13 +3,14 @@
 
 import { baseName, dirName, stripMd } from './links'
 import { markdownToText } from './search'
+import { baseSceneName, revLabel, revOf, sceneKeyOf, stepOf } from './revisions'
 
 export const MANUSCRIPT_FOLDER = 'Manoscritto'
 
 export type SceneStatus = 'bozza' | 'rivista' | 'finita'
 export const STATUSES: { id: SceneStatus; label: string }[] = [
   { id: 'bozza', label: 'Bozza' },
-  { id: 'rivista', label: 'Rivista' },
+  { id: 'rivista', label: 'Revisione' },
   { id: 'finita', label: 'Finita' }
 ]
 
@@ -112,6 +113,13 @@ export interface MsItem {
   words?: number
 }
 
+export interface SceneVersion {
+  path: string
+  /** «Bozza», «Revisione 2», «Finita». */
+  label: string
+  words: number
+}
+
 export interface MsNode {
   kind: 'group' | 'scene'
   /** Cartella (gruppo) o file (scena). */
@@ -127,6 +135,10 @@ export interface MsNode {
   note?: string
   /** Solo i gruppi. */
   level?: Level
+  /** Solo le scene con più versioni (bozza, revisioni, finita): tutte, dalla prima; l'ultima è la scena stessa. */
+  versions?: SceneVersion[]
+  /** Solo le scene con revisioni: la versione viva («Revisione 2»). */
+  rev?: string
   order?: number
 }
 
@@ -165,6 +177,8 @@ export function buildManuscript(items: MsItem[], folders: Iterable<string>): MsN
     return g
   }
   for (const f of folders) group(f)
+  // le versioni di una scena (stessa cartella, stessa `scena`) diventano una scena sola: vale l'ultima
+  const sceneSets = new Map<string, MsItem[]>()
   for (const it of items) {
     if (!inManuscript(it.path)) continue
     const dir = dirName(it.path)
@@ -179,19 +193,30 @@ export function buildManuscript(items: MsItem[], folders: Iterable<string>): MsN
       }
       continue
     }
-    const parent = group(dir)
+    const key = dir + '|' + sceneKeyOf(it.fm, it.path)
+    const set = sceneSets.get(key)
+    if (set) set.push(it)
+    else sceneSets.set(key, [it])
+  }
+  const wordsOf = (it: MsItem): number => it.words ?? countText(it.body).words
+  for (const set of sceneSets.values()) {
+    set.sort((a, b) => stepOf(a.fm) - stepOf(b.fm))
+    const it = set[set.length - 1]
+    const parent = group(dirName(it.path))
     const status = sceneStatus(it.fm.stato)
     const node: MsNode = {
       kind: 'scene',
       path: it.path,
-      name: it.title,
+      name: typeof it.fm.scena === 'string' ? baseSceneName(it.title) : it.title,
       depth: parent ? parent.depth + 1 : 0,
       children: [],
-      words: it.words ?? countText(it.body).words,
+      words: wordsOf(it),
       counts: { ...zero(), [status]: 1 },
       status,
       order: orderOf(it.fm)
     }
+    if (typeof it.fm.scena === 'string') node.rev = revLabel(revOf(it.fm))
+    if (set.length > 1) node.versions = set.map((v) => ({ path: v.path, label: revLabel(revOf(v.fm)), words: wordsOf(v) }))
     ;(parent ? parent.children : rootKids).push(node)
   }
   const total = (list: MsNode[]): void => {
