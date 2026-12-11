@@ -45,8 +45,11 @@ describe('creare in Mondo › Libri', () => {
     const libro = await createInLibri('Libri', 'libro', 'Il Sale')
     expect(libro).toBe('Libri/Il Sale/Il Sale.md')
     expect(mondoLevelOf(libro)).toBe('libro')
+    // il libro compare subito anche nel manoscritto
+    expect(vault.notes.has('Manoscritto/Il Sale/Il Sale.md')).toBe(true)
     const cap = await createInLibri(libro, 'capitolo', 'Arrivo')
     expect(mondoLevelOf(cap)).toBe('capitolo')
+    expect(vault.notes.get('Manoscritto/Il Sale/Arrivo/Arrivo.md')!.fm.livello).toBe('capitolo')
     const app = await createInLibri(cap, 'appunti', 'Idee')
     expect(app).toBe('Libri/Il Sale/Arrivo/Idee.md')
     // il capitolo ha figli ma resta un capitolo (livello scritto)
@@ -62,10 +65,13 @@ describe('creare in Mondo › Libri', () => {
   it('libro › atto › capitolo', async () => {
     const libro = await createInLibri('Libri', 'libro', 'Secondo')
     const atto = await createInLibri(libro, 'atto', 'Atto primo')
+    expect(vault.notes.get('Manoscritto/Secondo/Atto primo/Atto primo.md')!.fm.livello).toBe('atto')
     const cap = await createInLibri(atto, 'capitolo', 'Uno')
     expect([mondoLevelOf(atto), mondoLevelOf(cap)]).toEqual(['atto', 'capitolo'])
+    expect(vault.folders.has('Manoscritto/Secondo/Atto primo/Uno')).toBe(true)
+    // nessun doppione se si chiede di nuovo
     const r = await generateInManuscript(cap)
-    expect(r?.path).toBe('Manoscritto/Secondo/Atto primo/Uno')
+    expect(r).toEqual({ path: 'Manoscritto/Secondo/Atto primo/Uno', created: false })
     expect(vault.notes.get('Manoscritto/Secondo/Atto primo/Atto primo.md')!.fm.livello).toBe('atto')
   })
 })

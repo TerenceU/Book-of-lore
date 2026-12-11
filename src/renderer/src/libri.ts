@@ -165,7 +165,10 @@ export async function createInLibri(parent: string, level: MondoLevel, name: str
   const titolo = (n: string): Record<string, unknown> => (safeFileName(n) !== n ? { titolo: n } : {})
   if (level === 'appunti') return vault.createNote(dir, name, LIBRI)
   const sub = await vault.createFolder(dir, freeFolderName(dir, name))
-  return vault.createNote(sub, baseName(sub), LIBRI, { fm: { livello: level, ...titolo(name) } })
+  const p = await vault.createNote(sub, baseName(sub), LIBRI, { fm: { livello: level, ...titolo(name) } })
+  // libri, atti e capitoli esistono anche nel manoscritto (gli appunti no)
+  await generateInManuscript(p)
+  return p
 }
 
 // ---- da Mondo al manoscritto ----
@@ -181,7 +184,7 @@ export async function generateInManuscript(mondoPath: string): Promise<{ path: s
   const keep = manuscriptChainLength(c.levels)
   const chain = c.chain.slice(0, keep)
   const levels = c.levels.slice(0, keep)
-  if (chain.length < 2) return null
+  if (!chain.length) return null
 
   let parentPath = MANUSCRIPT_FOLDER
   let created = false
