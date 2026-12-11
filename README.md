@@ -162,7 +162,7 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
     la sottocartella del tipo.
 13. ~~**Elemento del Mondo nel punto del cursore.**~~ fatta: tasto destro sull'elenco del Mondo › «Inserisci nel testo». Tasto destro su un elemento del Mondo › inserirlo dove sta il cursore,
     scegliendo anche quale proprietà inserire (es. la data di nascita).
-14. **Libri lato Mondo più guidati.** Sotto «Libri» al primo livello si crea un *libro*; al livello sotto si sceglie
+14. ~~**Libri lato Mondo più guidati.**~~ fatta (campo `livello` nella scheda). Sotto «Libri» al primo livello si crea un *libro*; al livello sotto si sceglie
     *atto* o *capitolo*; sotto un atto, *capitolo*. Sotto il capitolo le schede non toccano il manoscritto,
     i livelli sopra sì (niente capitoli dentro capitoli).
 15. **Revisioni delle scene.** Passando da bozza a revisione il testo viene salvato a parte come prima versione;

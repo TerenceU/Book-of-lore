@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TYPE_BY_FOLDER, TypeDef } from '@shared/schema'
 import { baseName, dirName } from '@shared/links'
-import { vault, useVault } from '../store'
+import { isFolderNote, vault, useVault } from '../store'
 import { TreeNode, buildTree, filterTree } from '../tree'
 import { MenuItem, useDialogs } from './dialogs'
 import { VersionTag } from './Settings'
 import { MANUSCRIPT_FOLDER, inManuscript } from '@shared/manuscript'
 import { MANUSCRIPT_TAB, ManuscriptTree } from './ManuscriptView'
-import { firstSceneOf, generateInManuscript, inLibri, libriRoot, manuscriptFor } from '../libri'
+import { createInLibri, firstSceneOf, generateInManuscript, manuscriptFor, mondoLevelOf } from '../libri'
+import { type MondoLevel, MONDO_LEVEL_LABEL, childLevels } from '@shared/libriLevels'
 import { SideCard } from './SideCard'
 import { HOVER_DEVICE } from './PreviewCard'
 import { DRAG_TYPE, type DragItem, droppedItem } from './drag'
@@ -107,12 +108,35 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
   const typeFor = (folder: string): TypeDef | undefined => TYPE_BY_FOLDER.get(folder.split('/')[0].toLowerCase())
 
   const newNote = async (folder: string): Promise<void> => {
+    // in Mondo › Libri si crea il livello giusto (libro, capitolo, appunti); con due scelte decide il menu
+    const lv = mondoLevelOf(folder)
+    if (lv !== undefined && childLevels(lv).length === 1) return newInLibri(folder, childLevels(lv)[0])
     const type = typeFor(folder)
     const name = await dialogs.prompt(`Nuova scheda${type ? ` — ${type.singular}` : ''}`, '', 'Crea')
     if (!name) return
     try {
       const p = await vault.createNote(folder, name, type)
       toggle(folder, true)
+      onOpen(p, false)
+    } catch (e) {
+      dialogs.toast((e as Error).message)
+    }
+  }
+
+  /** Nuovo libro, atto, capitolo o scheda di appunti dentro `parent` (cartella o scheda di Mondo › Libri). */
+  const newInLibri = async (parent: string, level: MondoLevel): Promise<void> => {
+    const what = level === 'appunti' ? 'Nuova scheda di appunti' : `Nuovo ${MONDO_LEVEL_LABEL[level].toLowerCase()}`
+    const name = (await dialogs.prompt(what, '', level === 'appunti' ? 'Crea' : `Crea ${MONDO_LEVEL_LABEL[level].toLowerCase()}`))?.trim()
+    if (!name) return
+    try {
+      let where = parent
+      if (vault.notes.has(parent) && !isFolderNote(parent)) {
+        // una scheda semplice diventa nota cartella per poter avere figli
+        where = await vault.makeFolderNote(parent)
+        onRenamed(parent, where)
+      }
+      const p = await createInLibri(where, level, name)
+      toggle(isFolderNote(where) ? dirName(where) : where, true)
       onOpen(p, false)
     } catch (e) {
       dialogs.toast((e as Error).message)
@@ -172,19 +196,32 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
 
   const menuFor = (node: TreeNode): MenuItem[] => {
     const isTypeRoot = node.kind === 'folder' && !dirName(node.path) && !!typeFor(node.path)
-    const items: MenuItem[] = [
-      { label: node.kind === 'folder' ? 'Nuova scheda qui' : 'Nuova scheda figlia', action: () => newChild(node) },
-      { label: 'Nuova cartella', action: () => newFolder(node.kind === 'folder' ? node.path : dirName(node.path)) },
-      { separator: true, label: '' }
-    ]
+    const libriPath = node.note?.path ?? node.path
+    // Mondo › Libri: si crea il livello giusto; sotto il capitolo solo appunti, che non vanno nel manoscritto
+    const level = mondoLevelOf(libriPath)
+    const items: MenuItem[] =
+      level !== undefined
+        ? [
+            ...childLevels(level).map((l) => ({
+              label:
+                l === 'libro'
+                  ? '📕 Nuovo libro'
+                  : l === 'appunti'
+                    ? 'Nuova scheda di appunti (non va nel manoscritto)'
+                    : `Nuovo ${MONDO_LEVEL_LABEL[l].toLowerCase()}`,
+              action: () => void newInLibri(libriPath, l)
+            })),
+            { separator: true, label: '' }
+          ]
+        : [
+            { label: node.kind === 'folder' ? 'Nuova scheda qui' : 'Nuova scheda figlia', action: () => newChild(node) },
+            { label: 'Nuova cartella', action: () => newFolder(node.kind === 'folder' ? node.path : dirName(node.path)) },
+            { separator: true, label: '' }
+          ]
     if (node.note || node.kind === 'note') items.push({ label: 'Apri in una nuova scheda', action: () => onOpen(node.note!.path, true) })
     if (node.note) items.push(insertMenu(node.note.path))
-    // Mondo › Libri: il capitolo corrispondente nel manoscritto (libri e atti compresi)
-    const libriPath = node.note?.path ?? node.path
-    // un capitolo è una cartella dentro un libro, o una scheda semplice messa direttamente nel libro
-    const relDepth = (node.kind === 'folder' ? node.path : libriPath).split('/').length - libriRoot().split('/').length
-    const isChapterLike = node.kind === 'folder' ? relDepth >= 2 : relDepth === 2
-    if (inLibri(libriPath) && isChapterLike) {
+    // Mondo › Libri: la parte corrispondente nel manoscritto (atti e capitoli; dagli appunti, il loro capitolo)
+    if (level === 'atto' || level === 'capitolo' || level === 'appunti') {
       const ms = manuscriptFor(libriPath)
       items.push(
         ms
@@ -425,7 +462,7 @@ function Row({
           <button
             type="button"
             className="tree-add"
-            title={`Nuova scheda: ${typeRoot.singular}`}
+            title={typeRoot.id === 'capitoli' ? 'Nuovo libro' : `Nuova scheda: ${typeRoot.singular}`}
             tabIndex={-1}
             onClick={(e) => {
               e.stopPropagation()

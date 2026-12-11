@@ -5,6 +5,7 @@ import { baseName, dirName, safeFileName } from '@shared/links'
 import { Level, MANUSCRIPT_FOLDER, MsNode, NamedEntry, buildManuscript, countText, findCounterpart, inManuscript, scenesInOrder } from '@shared/manuscript'
 import { TYPE_BY_ID } from '@shared/schema'
 import { type Note, isFolderNote, vault } from './store'
+import { type MondoLevel, chainLevels, manuscriptChainLength } from '@shared/libriLevels'
 
 const LIBRI = TYPE_BY_ID.get('capitoli')!
 
@@ -71,6 +72,8 @@ interface MondoEntry extends NamedEntry {
   kind: 'folder' | 'note'
   /** Scheda da aprire: la nota stessa, o la nota cartella. */
   note?: string
+  /** Il campo `livello` della scheda (libro, atto, capitolo, appunti). */
+  livello?: unknown
 }
 
 /** Cartelle e schede dentro Libri, con i nomi dei figli diretti. */
@@ -86,8 +89,9 @@ function mondoEntries(): MondoEntry[] {
       if (e) {
         e.note = n.path
         e.name = n.title
+        e.livello = n.fm.livello
       }
-    } else byPath.set(n.path, { path: n.path, name: n.title, children: [], kind: 'note', note: n.path })
+    } else byPath.set(n.path, { path: n.path, name: n.title, children: [], kind: 'note', note: n.path, livello: n.fm.livello })
   }
   for (const e of byPath.values()) byPath.get(dirName(e.path))?.children.push(e.name)
   return [...byPath.values()]
@@ -115,7 +119,53 @@ export async function openMondoNotes(g: MsNode): Promise<string> {
   if (e?.note) return e.note
   const dir = e?.kind === 'folder' ? e.path : await mondoFolderFor(g, tree)
   const name = baseName(dir)
-  return vault.createNote(dir, name, LIBRI, name !== g.name ? { fm: { titolo: g.name } } : undefined)
+  const fm: Record<string, unknown> = {}
+  if (g.level && g.level !== 'parte') fm.livello = g.level
+  if (name !== g.name) fm.titolo = g.name
+  return vault.createNote(dir, name, LIBRI, { fm })
+}
+
+/** La catena da un libro fino alla parte di Mondo › Libri indicata (scheda, nota cartella o cartella), coi livelli. */
+function mondoChain(mondoPath: string, entries = mondoEntries()): { chain: MondoEntry[]; levels: MondoLevel[] } | null {
+  const byPath = new Map(entries.map((e) => [e.path, e]))
+  const target = isFolderNote(mondoPath) ? dirName(mondoPath) : mondoPath
+  const chain: MondoEntry[] = []
+  for (let p = target; p && p.toLowerCase() !== libriRoot().toLowerCase(); p = dirName(p)) {
+    const e = byPath.get(p)
+    if (!e) return null
+    chain.unshift(e)
+  }
+  return { chain, levels: chainLevels(chain.map((e) => ({ livello: e.livello, hasChildren: e.children.length > 0 }))) }
+}
+
+/** Il livello di una parte di Mondo › Libri; null per la cartella Libri stessa, undefined fuori da Libri. */
+export function mondoLevelOf(mondoPath: string): MondoLevel | null | undefined {
+  const target = isFolderNote(mondoPath) ? dirName(mondoPath) : mondoPath
+  if (target.toLowerCase() === libriRoot().toLowerCase()) return null
+  if (!inLibri(target)) return undefined
+  const c = mondoChain(target)
+  return c?.levels[c.levels.length - 1]
+}
+
+/**
+ * Crea in Mondo › Libri un libro, atto o capitolo (cartella con la sua scheda, così può avere figli) o una scheda di appunti,
+ * dentro `parent` (la cartella Libri, una cartella o una scheda). Il livello resta scritto nella scheda (`livello`).
+ */
+export async function createInLibri(parent: string, level: MondoLevel, name: string): Promise<string> {
+  let dir = isFolderNote(parent) ? dirName(parent) : parent
+  if (vault.notes.has(parent) && !isFolderNote(parent)) dir = dirName(await vault.makeFolderNote(parent))
+  // il livello di chi sta sopra va scritto, così le schede vecchie non cambiano livello quando ricevono figli
+  const up = mondoLevelOf(dir)
+  const upNote = up ? (mondoEntries().find((e) => e.path === dir)?.note ?? null) : null
+  if (up && !upNote) await vault.createNote(dir, baseName(dir), LIBRI, { fm: { livello: up } })
+  else if (up && upNote && vault.notes.get(upNote)?.fm.livello !== up) {
+    const n = vault.notes.get(upNote)!
+    await vault.save(upNote, { ...n.fm, livello: up }, n.body)
+  }
+  const titolo = (n: string): Record<string, unknown> => (safeFileName(n) !== n ? { titolo: n } : {})
+  if (level === 'appunti') return vault.createNote(dir, name, LIBRI)
+  const sub = await vault.createFolder(dir, freeFolderName(dir, name))
+  return vault.createNote(sub, baseName(sub), LIBRI, { fm: { livello: level, ...titolo(name) } })
 }
 
 // ---- da Mondo al manoscritto ----
@@ -125,16 +175,12 @@ export async function openMondoNotes(g: MsNode): Promise<string> {
  * (Libri/<Libro>/…/<Capitolo>): usa quelli che ci sono già, crea i mancanti.
  */
 export async function generateInManuscript(mondoPath: string): Promise<{ path: string; created: boolean } | null> {
-  const entries = mondoEntries()
-  const byPath = new Map(entries.map((e) => [e.path, e]))
-  // la catena dal libro alla parte scelta
-  const target = isFolderNote(mondoPath) ? dirName(mondoPath) : mondoPath
-  const chain: MondoEntry[] = []
-  for (let p = target; p && p.toLowerCase() !== libriRoot().toLowerCase(); p = dirName(p)) {
-    const e = byPath.get(p)
-    if (!e) return null
-    chain.unshift(e)
-  }
+  const c = mondoChain(mondoPath)
+  if (!c) return null
+  // gli appunti sotto un capitolo non vanno nel manoscritto: ci si ferma al capitolo
+  const keep = manuscriptChainLength(c.levels)
+  const chain = c.chain.slice(0, keep)
+  const levels = c.levels.slice(0, keep)
   if (chain.length < 2) return null
 
   let parentPath = MANUSCRIPT_FOLDER
@@ -146,7 +192,8 @@ export async function generateInManuscript(mondoPath: string): Promise<{ path: s
     const found = findCounterpart(chain[i].name, chain[i].children, groups)
     if (found) parentPath = found.path
     else {
-      const level: Level = i === 0 ? 'libro' : i === chain.length - 1 ? 'capitolo' : 'atto'
+      const l = levels[i]
+      const level: Level = l === 'appunti' ? 'capitolo' : l
       parentPath = await createGroup(parentPath, chain[i].name, level, siblings.length + 1)
       created = true
     }
