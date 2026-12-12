@@ -1,6 +1,7 @@
 // Le lingue vere da cui il sistema automatico può prendere le parole, con la trascrizione proposta.
 // Ogni lingua inventata ne tiene una copia e può cambiarla.
 import { semplifica, type Passo } from './trascrivi'
+import type { Voce } from './lingua'
 
 export interface Sorgente {
   /** Codice breve: he, fi, is, eg, fr, it, en (o uno scelto a mano). */
@@ -13,6 +14,30 @@ export interface Sorgente {
   caratteri?: string[]
   /** Elenco di parole caricato a mano (italiano → parola), per le lingue che non sono nel vocabolario. */
   parole?: Record<string, string>
+  /** Una lingua inventata del mondo (id della sua scheda): le parole si prendono dal suo dizionario, sempre aggiornate. */
+  lingua?: string
+}
+
+/** Il dizionario di una lingua inventata come elenco «italiano → parola» (vale la prima voce per ogni forma). */
+export function paroleDaVoci(voci: Voce[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const v of voci) {
+    if (!v.parola) continue
+    for (const f of v.it.split('|')) {
+      const k = f.trim().toLowerCase()
+      if (k && !(k in out)) out[k] = v.parola
+    }
+  }
+  return out
+}
+
+/** Le lingue di partenza con le parole delle lingue inventate collegate (quelle non ancora lette restano senza parole). */
+export function risolviSorgenti(sorgenti: Sorgente[], cerca: (id: string) => { voci: Voce[] } | null | undefined): Sorgente[] {
+  return sorgenti.map((so) => {
+    if (!so.lingua) return so
+    const l = cerca(so.lingua)
+    return { ...so, parole: l ? paroleDaVoci(l.voci) : {} }
+  })
 }
 
 const s = (da: string, a = ''): Passo => ({ tipo: 'sostituisci', da, a })

@@ -5,7 +5,8 @@ import { creaMotore, type Motore } from '@shared/lingue/fusione'
 import { generaMancanti, type Vocabolario } from '@shared/lingue/generatore'
 import { fileLingua, leggiLingua, type Lingua } from '@shared/lingue/lingua'
 import { Traduttore, testoDi } from '@shared/lingue/traduttore'
-import { getLingua, salvaLingua } from '../lingueStore'
+import { caricaLingua, getLingua, salvaLingua } from '../lingueStore'
+import { risolviSorgenti } from '@shared/lingue/sorgenti'
 import { vault } from '../store'
 import vocabolarioUrl from './vocabolario.json?url'
 
@@ -55,12 +56,22 @@ export interface Strumenti {
   riservate: string[]
 }
 
-const cache = new WeakMap<Lingua, Strumenti>()
+const cache = new WeakMap<Lingua, { s: Strumenti; collegate: unknown[] }>()
+
+/** Le lingue inventate usate come lingue di partenza (ids). */
+export const lingueCollegate = (l: Lingua): string[] => (l.sorgenti ?? []).flatMap((so) => (so.lingua ? [so.lingua] : []))
+
+/** Legge le lingue inventate da cui questa prende le parole. */
+export const caricaCollegate = (l: Lingua): Promise<unknown> => Promise.all(lingueCollegate(l).map((id) => caricaLingua(id)))
 
 export function strumentiPer(l: Lingua): Strumenti {
-  let s = cache.get(l)
+  // si rifà anche quando cambia il dizionario di una lingua di partenza collegata
+  const collegate = lingueCollegate(l).map((id) => getLingua(id))
+  const c = cache.get(l)
+  let s = c && c.collegate.every((x, i) => x === collegate[i]) ? c.s : undefined
   if (!s) {
-    const motore = l.modo === 'automatica' && l.fusione && l.sorgenti ? creaMotore(l.fusione, l.sorgenti) : null
+    const sorgenti = l.sorgenti ? risolviSorgenti(l.sorgenti, (id) => getLingua(id)) : undefined
+    const motore = l.modo === 'automatica' && l.fusione && sorgenti ? creaMotore(l.fusione, sorgenti) : null
     let traduttore: Traduttore | null = null
     s = {
       motore,
@@ -71,7 +82,7 @@ export function strumentiPer(l: Lingua): Strumenti {
       },
       riservate: l.grammatica.speciali.map((p) => p.pezzo).filter(Boolean)
     }
-    cache.set(l, s)
+    cache.set(l, { s, collegate })
   }
   return s
 }
@@ -110,6 +121,7 @@ export async function traduciNellaLingua(
 ): Promise<{ testo: string; generate: string[]; mancanti: string[] } | null> {
   let l = await linguaPronta(id)
   if (!l) return null
+  await caricaCollegate(l)
   let generate: string[] = []
   const s = strumentiPer(l)
   const prima = s.traduttore.daItaliano(testo)

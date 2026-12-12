@@ -3829,6 +3829,102 @@ td.lingua-parola {
   gap: 0.15rem;
   font-size: 0.9em;
 }
+/* scelta fra pochi valori a pulsanti attaccati */
+.lingua-segmenti {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0;
+}
+.lingua-segmenti button {
+  border-radius: 0;
+  margin-left: -1px;
+  padding: 0.2rem 0.65rem;
+}
+.lingua-segmenti button:first-child {
+  border-radius: 4px 0 0 4px;
+  margin-left: 0;
+}
+.lingua-segmenti button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.lingua-segmenti button.on {
+  background: var(--gilt);
+  border-color: var(--gilt);
+  color: var(--leather);
+  position: relative;
+}
+/* impostazioni di «Come nasce una parola»: comando a sinistra, spiegazione ed esempio a destra */
+.lingua-impostazioni h4 {
+  margin: 1.1rem 0 0.3rem;
+}
+.lingua-imp {
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) 1fr;
+  gap: 0.3rem 1.2rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.lingua-imp-comando {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.lingua-imp-comando input:not([type='checkbox']) {
+  width: 100%;
+}
+.lingua-imp-comando .lingua-coppia input {
+  width: 4.2rem;
+}
+.lingua-imp-spiega p {
+  margin: 0;
+  color: var(--ink-soft, var(--ink));
+  font-size: 0.93rem;
+}
+.lingua-imp-spiega .lingua-imp-esempio {
+  margin-top: 0.25rem;
+  color: var(--ink);
+}
+.lingua-etichetta {
+  font-size: 0.85rem;
+  color: var(--ink-soft, var(--ink));
+}
+@media (max-width: 700px) {
+  .lingua-imp {
+    grid-template-columns: 1fr;
+  }
+}
+.lingua-pesi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.7rem;
+  margin-top: 0.35rem;
+  font-size: 0.88rem;
+}
+.lingua-pesi label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.lingua-pesi input {
+  width: 3.4rem;
+}
+.lingua-pesi small {
+  flex-basis: 100%;
+}
+.lingua-intervallo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+.lingua-intervallo input {
+  width: 3.6rem;
+}
+.lingua-nascita {
+  margin: 0.6rem 0 1rem;
+}
 .lingua-coppia {
   display: flex;
   gap: 0.4rem;

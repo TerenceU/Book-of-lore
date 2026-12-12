@@ -2,7 +2,9 @@
 // come si trascrivono (regole a righe semplici) e, per le lingue aggiunte a mano, il loro elenco di parole.
 import { useEffect, useRef, useState } from 'react'
 import { MultiPicker } from '../Picker'
-import { CON_VOCABOLARIO, SORGENTI, sorgentePredefinita, type Sorgente } from '@shared/lingue/sorgenti'
+import { CON_VOCABOLARIO, SORGENTI, paroleDaVoci, sorgentePredefinita, type Sorgente } from '@shared/lingue/sorgenti'
+import { getLingua } from '../../lingueStore'
+import { lingueDelMondo } from '../../lingue/strumenti'
 import { passiInTesto, testoInPassi } from '@shared/lingue/passiTesto'
 import { trascrivi, type Passo } from '@shared/lingue/trascrivi'
 import { indovinaMappa, leggiTabella, righeInVoci } from '@shared/lingue/importa'
@@ -24,9 +26,21 @@ function parolaNelVocabolario(voc: Vocabolario, codice: string, it: string): str
   return !v ? '' : Array.isArray(v) ? v[0] : (v as string)
 }
 
+/** Per una lingua inventata collegata: le parole del suo dizionario (sempre quelle di adesso). */
+const conParole = (so: Sorgente): Sorgente => {
+  if (!so.lingua) return so
+  const l = getLingua(so.lingua)
+  return { ...so, parole: l ? paroleDaVoci(l.voci) : {} }
+}
+
 /** Alcune parole della lingua: [italiano, parola originale]. */
 function esempi(so: Sorgente, voc: Vocabolario | null): [string, string][] {
-  if (!CON_VOCABOLARIO.has(so.codice)) return Object.entries(so.parole ?? {}).slice(0, 5)
+  if (so.lingua) {
+    const pa = so.parole ?? {}
+    const note = ESEMPI.filter((it) => pa[it]).map((it): [string, string] => [it, pa[it]])
+    return (note.length >= 3 ? note : [...note, ...Object.entries(pa).filter(([it]) => !ESEMPI.includes(it))]).slice(0, 5)
+  }
+  if (!CON_VOCABOLARIO.has(so.codice) || so.lingua) return Object.entries(so.parole ?? {}).slice(0, 5)
   if (!voc) return []
   return ESEMPI.map((it): [string, string] => [it, parolaNelVocabolario(voc, so.codice, it)]).filter(([, p]) => p)
 }
@@ -35,6 +49,7 @@ function esempi(so: Sorgente, voc: Vocabolario | null): [string, string][] {
 function usataIn(ctx: Contesto, codice: string): string[] {
   return (ctx.lingua.fusione?.gruppiCampi ?? []).flatMap((g) => [
     ...(g.radice.includes(codice) ? [`${g.nome} (inizio)`] : []),
+    ...((g.mezzo ?? []).includes(codice) ? [`${g.nome} (mezzo)`] : []),
     ...(g.mescola.includes(codice) ? [`${g.nome} (fine)`] : [])
   ])
 }
@@ -45,9 +60,9 @@ export function Sorgenti({ ctx }: { ctx: Contesto }): React.JSX.Element {
   const sorgenti = lingua.sorgenti ?? []
   const set = (s: Sorgente[]): void => ctx.salva({ ...lingua, sorgenti: s })
   const mancanti = SORGENTI.filter((x) => !sorgenti.some((s) => s.codice === x.codice))
-  const aggiungi = async (): Promise<void> => {
-    const nome = await dialogs.prompt('Che lingua vuoi aggiungere? (es. Latino)', '', 'Aggiungi')
-    if (!nome?.trim()) return
+  /** Le altre lingue inventate del mondo, non ancora usate come lingue di partenza. */
+  const tue = lingueDelMondo().filter((x) => x.id !== ctx.id && !sorgenti.some((s) => s.lingua === x.id))
+  const codiceNuovo = (nome: string): string => {
     let codice = nome
       .trim()
       .toLowerCase()
@@ -55,6 +70,16 @@ export function Sorgenti({ ctx }: { ctx: Contesto }): React.JSX.Element {
       .replace(/[^a-z]/g, '')
       .slice(0, 2)
     while (!codice || sorgenti.some((s) => s.codice === codice)) codice = (codice || 'x').slice(0, 1) + Math.floor(Math.random() * 90 + 10)
+    return codice
+  }
+  const aggiungiTua = (id: string, nome: string): void => {
+    set([...sorgenti, { codice: codiceNuovo(nome), nome, abbr: nome.slice(0, 3).toLowerCase() + '.', passi: [{ tipo: 'minuscole' }], lingua: id }])
+    ctx.toast(`${nome} aggiunta: le parole arrivano dal suo dizionario. Ora mettila in un gruppo di significato`)
+  }
+  const aggiungi = async (): Promise<void> => {
+    const nome = await dialogs.prompt('Che lingua vuoi aggiungere? (es. Latino)', '', 'Aggiungi')
+    if (!nome?.trim()) return
+    const codice = codiceNuovo(nome)
     set([
       ...sorgenti,
       {
@@ -86,6 +111,10 @@ export function Sorgenti({ ctx }: { ctx: Contesto }): React.JSX.Element {
           mano nella Forgia.
         </p>
         <p>
+          <strong>Le tue lingue</strong>: anche una lingua che hai già creato può fare da lingua di partenza (es. il metowir per l'elfico).
+          Le parole si prendono dal suo dizionario e restano aggiornate: se lì aggiungi o cambi una parola, qui la ritrovi.
+        </p>
+        <p>
           Una lingua viene usata solo se è in un <strong>gruppo di significato</strong> (più sotto): lì scegli quali lingue danno l'inizio e
           quali la fine delle parole.
         </p>
@@ -103,6 +132,11 @@ export function Sorgenti({ ctx }: { ctx: Contesto }): React.JSX.Element {
         />
       ))}
       <div className="lingua-riga">
+        {tue.map((t) => (
+          <button key={t.id} type="button" className="piccolo" title={`Prende le parole dal dizionario di ${t.nome}`} onClick={() => aggiungiTua(t.id, t.nome)}>
+            + {t.nome} (tua lingua)
+          </button>
+        ))}
         {mancanti.map((m) => (
           <button key={m.codice} type="button" className="piccolo" onClick={() => set([...sorgenti, structuredClone(m)])}>
             + {m.nome} (pronta)
@@ -123,8 +157,8 @@ export function Sorgenti({ ctx }: { ctx: Contesto }): React.JSX.Element {
 
 function SorgenteBox({
   ctx,
-  so,
-  onChange,
+  so: salvata,
+  onChange: salva,
   onTogli
 }: {
   ctx: Contesto
@@ -132,6 +166,14 @@ function SorgenteBox({
   onChange: (s: Sorgente) => void
   onTogli: () => void
 }): React.JSX.Element {
+  // per una lingua collegata le parole non si salvano qui: si leggono dal suo dizionario
+  const so = conParole(salvata)
+  const onChange = (n: Sorgente): void => {
+    if (!salvata.lingua) return salva(n)
+    const { parole: _p, ...resto } = n
+    salva(resto)
+  }
+  const collegata = salvata.lingua ? lingueDelMondo().find((x) => x.id === salvata.lingua) : undefined
   const [prova, setProva] = useState('')
   const [comeTesto, setComeTesto] = useState(false)
   const predef = sorgentePredefinita(so.codice)
@@ -143,7 +185,15 @@ function SorgenteBox({
     <details className="lingua-sorgente">
       <summary>
         <strong>{so.nome}</strong>{' '}
-        {pronta ? (
+        {salvata.lingua ? (
+          collegata ? (
+            <span className={'lingua-badge ' + (n ? 'ok' : 'no')}>
+              tua lingua: {n} parole dal dizionario di {collegata.nome}
+            </span>
+          ) : (
+            <span className="lingua-badge no">la lingua collegata non c'è più nel mondo</span>
+          )
+        ) : pronta ? (
           <span className="lingua-badge ok">parole già dentro l'app</span>
         ) : n ? (
           <span className="lingua-badge ok">{n} parole nel tuo elenco</span>
@@ -164,7 +214,14 @@ function SorgenteBox({
 
       <p className="muted">{uso.length ? `Usata in: ${uso.join(', ')}.` : 'Per usarla mettila in un gruppo di significato, più sotto.'}</p>
 
-      {!pronta && <ElencoParole so={so} onChange={onChange} toast={ctx.toast} />}
+      {salvata.lingua ? (
+        <p className="muted">
+          Le parole arrivano dal dizionario di «{collegata?.nome ?? '?'}»: se lì aggiungi o cambi una parola, qui la ritrovi. Le parole che
+          lì mancano, qui non ci sono: forgiale prima in {collegata?.nome ?? 'quella lingua'}.
+        </p>
+      ) : (
+        !pronta && <ElencoParole so={so} onChange={onChange} toast={ctx.toast} />
+      )}
 
       <h4>Come si riscrivono le sue parole</h4>
       <p className="muted">

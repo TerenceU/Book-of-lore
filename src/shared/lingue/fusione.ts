@@ -10,6 +10,96 @@ export interface GruppoCampi {
   campi: string[]
   radice: string[]
   mescola: string[]
+  /** Lingue di mezzo (facoltative): da loro una sillaba centrale, messa tra l'inizio e la fine. */
+  mezzo?: string[]
+  /**
+   * Quanto spesso esce ogni lingua, per ruolo (codice → peso, di solito in %). Senza pesi vale l'ordine dell'elenco.
+   * La scelta è a caso ma sempre uguale per la stessa parola (rifacendola esce la stessa lingua).
+   */
+  pesi?: Partial<Record<Ruolo, Record<string, number>>>
+}
+
+export type Ruolo = 'radice' | 'mezzo' | 'mescola'
+
+/** Numero fisso da un testo (FNV-1a): la stessa parola dà sempre lo stesso seme. */
+function seme(t: string): number {
+  let h = 2166136261
+  for (let i = 0; i < t.length; i++) {
+    h ^= t.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+/** Numeri a caso ripetibili (mulberry32). */
+function casuale(s: number): () => number {
+  return () => {
+    s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/**
+ * Le lingue di un ruolo nell'ordine in cui provarle. Con i pesi: fra quelle che hanno la parola si estrae (pesato)
+ * la prima, poi la seconda…; le lingue a peso zero o senza la parola vengono dopo, come riserva.
+ */
+export function ordinePesato(lista: string[], pesi: Record<string, number> | undefined, ha: (c: string) => boolean, chiave: string): string[] {
+  if (!pesi || !lista.some((c) => (pesi[c] ?? 0) > 0)) return lista
+  const rnd = casuale(seme(chiave))
+  let pool = lista.filter((c) => ha(c) && (pesi[c] ?? 0) > 0)
+  const out: string[] = []
+  while (pool.length) {
+    const tot = pool.reduce((t, c) => t + pesi[c], 0)
+    let r = rnd() * tot
+    const scelta = pool.find((c) => (r -= pesi[c]) < 0) ?? pool[pool.length - 1]
+    out.push(scelta)
+    pool = pool.filter((c) => c !== scelta)
+  }
+  return [...out, ...lista.filter((c) => !out.includes(c))]
+}
+
+/** Come si spezzano e si uniscono le parole vere. Assente = come prima: pezzi scelti da soli, nessuna inversione. */
+export interface Nascita {
+  /** Sillabe prese dall'inizio della radice (0 = scelte da sole). */
+  sillabeRadice: number
+  /** Sillabe prese dal centro della parola di mezzo. */
+  sillabeMezzo: number
+  /** Sillabe prese dalla fine della mescola (0 = scelte da sole). */
+  sillabeMescola: number
+  /**
+   * Inversione: l'inizio dalla mescola e la fine dalla radice.
+   * mai · seSimile (solo se la parola viene troppo simile a una di partenza) · anche (come alternativa) · sempre
+   */
+  inversione: 'mai' | 'seSimile' | 'anche' | 'sempre'
+  /** Oltre questa somiglianza (in %) a una parola di partenza, la parola è «troppo simile». */
+  somiglianza: number
+  /** Quante lettere può avere il pezzo preso da ogni parola (0 = nessun limite). Un suono scritto con più lettere (sh) conta uno. */
+  lettereRadice?: Lettere
+  lettereMezzo?: Lettere
+  lettereMescola?: Lettere
+}
+
+/** Un intervallo di lettere: almeno min, al massimo max (0 = nessun limite). */
+export interface Lettere {
+  min: number
+  max: number
+}
+
+export const NASCITA_BASE: Nascita = { sillabeRadice: 0, sillabeMezzo: 1, sillabeMescola: 0, inversione: 'mai', somiglianza: 75 }
+
+/** Quanto si somigliano due parole, da 0 a 1 (1 = uguali), con la distanza di Levenshtein. */
+export function somiglianza(a: string, b: string): number {
+  if (a === b) return 1
+  if (!a || !b) return 0
+  let prima = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const riga = [i]
+    for (let j = 1; j <= b.length; j++) riga[j] = Math.min(prima[j] + 1, riga[j - 1] + 1, prima[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    prima = riga
+  }
+  return 1 - prima[b.length] / Math.max(a.length, b.length)
 }
 
 export interface Fusione {
@@ -32,6 +122,8 @@ export interface Fusione {
   gruppiCampi: GruppoCampi[]
   /** Gruppo per i campi che non stanno in nessun gruppo. */
   gruppoPredefinito: string
+  /** Sillabe, lingua di mezzo, inversione (vedi Nascita). */
+  nascita?: Nascita
 }
 
 /** Parola di partenza: solo la parola, o con la glossa (il significato preciso). */
@@ -40,10 +132,17 @@ export type Fonti = Record<string, Fonte | null | undefined>
 
 export interface Candidato {
   w: string
+  /** La lingua (e la parola) che dà l'inizio. */
   r: string
+  /** La lingua (e la parola) che dà la fine. */
   m: string | null
   pr: string
   pm: string | null
+  /** La lingua di mezzo, se c'è. */
+  z?: string | null
+  pz?: string | null
+  /** Inizio e fine scambiati rispetto al gruppo (l'inizio viene da una lingua della mescola). */
+  inv?: boolean
 }
 
 export interface Generata {
@@ -52,6 +151,7 @@ export interface Generata {
   alt: { parola: string; origine: string }[]
   radice: string
   mescola: string | null
+  mezzo?: string | null
 }
 
 const escRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -140,6 +240,107 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     return L.slice(i).join('')
   }
 
+  /** Le prime n sillabe (con la consonante che chiude la sillaba se dopo ce ne sono due). */
+  function sillabeInizio(w: string, n: number): string {
+    const L = lettere(w)
+    let i = 0
+    for (let k = 0; k < n; k++) {
+      while (i < L.length && !vocale(L[i])) i++
+      while (i < L.length && vocale(L[i])) i++
+    }
+    let j = i
+    while (j < L.length && !vocale(L[j])) j++
+    if (j === L.length) i = L.length
+    else if (j - i >= 2) i++
+    return L.slice(0, i).join('')
+  }
+
+  /** Le ultime n sillabe (ognuna con una consonante d'attacco). */
+  function sillabeFine(w: string, n: number): string {
+    const L = lettere(w)
+    let i = L.length
+    for (let k = 0; k < n; k++) {
+      while (i > 0 && !vocale(L[i - 1])) i--
+      while (i > 0 && vocale(L[i - 1])) i--
+      if (i > 0 && !vocale(L[i - 1])) i--
+    }
+    return L.slice(i).join('')
+  }
+
+  /** Le sillabe di una parola: tra due vocali una consonante va con la sillaba dopo; di più, l'ultima va dopo. */
+  function sillabe(w: string): string[] {
+    const L = lettere(w)
+    const nuclei: [number, number][] = []
+    for (let i = 0; i < L.length; ) {
+      if (!vocale(L[i])) {
+        i++
+        continue
+      }
+      const a = i
+      while (i < L.length && vocale(L[i])) i++
+      nuclei.push([a, i])
+    }
+    if (nuclei.length <= 1) return [L.join('')]
+    const tagli: number[] = []
+    for (let k = 0; k < nuclei.length - 1; k++) {
+      const fineN = nuclei[k][1]
+      const inizioN = nuclei[k + 1][0]
+      tagli.push(inizioN - fineN === 0 ? fineN : inizioN - 1)
+    }
+    const out: string[] = []
+    let da = 0
+    for (const t of tagli) {
+      out.push(L.slice(da, t).join(''))
+      da = t
+    }
+    out.push(L.slice(da).join(''))
+    return out
+  }
+
+  /** n sillabe dal centro della parola. */
+  function centro(w: string, n: number): string {
+    const sl = sillabe(w)
+    if (sl.length <= n) return sl.join('')
+    const da = Math.floor((sl.length - n) / 2)
+    return sl.slice(da, da + n).join('')
+  }
+
+  /**
+   * Il pezzo dentro l'intervallo di lettere: troppo lungo si accorcia, troppo corto si allunga prendendo altre lettere
+   * dalla stessa parola. dove: inizio (si tiene il principio), fine (si tiene la coda), centro (attorno al pezzo).
+   */
+  function limita(pezzo: string, parola: string, dove: 'inizio' | 'fine' | 'centro', lim?: Lettere): string {
+    if (!lim || (!lim.min && !lim.max)) return pezzo
+    const P = lettere(pezzo)
+    const W = lettere(parola)
+    // dove sta il pezzo nella parola (in lettere)
+    const trova = (): number => {
+      for (let k = 0; k + P.length <= W.length; k++) if (W.slice(k, k + P.length).join('') === pezzo) return k
+      return 0
+    }
+    let da = dove === 'inizio' ? 0 : dove === 'fine' ? Math.max(0, W.length - P.length) : trova()
+    let a = da + P.length
+    const min = Math.min(lim.min || 0, W.length)
+    // troppo corto: l'inizio cresce verso destra, la fine verso sinistra, il centro da tutte e due le parti
+    while (a - da < min) {
+      const destra = dove === 'inizio' || (dove === 'centro' && (a - da) % 2 === 0)
+      if (destra && a < W.length) a++
+      else if (da > 0) da--
+      else if (a < W.length) a++
+      else break
+    }
+    if (lim.max && a - da > lim.max) {
+      if (dove === 'inizio') a = da + lim.max
+      else if (dove === 'fine') da = a - lim.max
+      else {
+        const via = a - da - lim.max
+        da += Math.floor(via / 2)
+        a = da + lim.max
+      }
+    }
+    return W.slice(da, a).join('')
+  }
+
   const reSep = sep ? new RegExp(`${escRe(sep)}+`, 'g') : null
   const reSepInizio = sep ? new RegExp(`^${escRe(sep)}`) : null
   const reSepFine = sep ? new RegExp(`${escRe(sep)}$`) : null
@@ -182,12 +383,74 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     )
   }
 
+  const nascita = fusione.nascita ?? NASCITA_BASE
+
   function candidati(fonti: Fonti, campo: string, corto = false): Candidato[] {
     const g = gruppoDi(campo)
-    const ordR = g?.radice ?? []
-    const ordM = g?.mescola ?? []
+    const ha = (c: string): boolean => !!fonteDi(fonti, c)
+    // la chiave della parola: l'italiano (o l'inglese), così rifacendola esce la stessa lingua
+    const chiave = parolaDi(fonti.it) || parolaDi(fonti.en) || Object.values(fonti).map(parolaDi).join('|')
+    const ordR = ordinePesato(g?.radice ?? [], g?.pesi?.radice, ha, chiave + '|radice')
+    const ordM = ordinePesato(g?.mescola ?? [], g?.pesi?.mescola, ha, chiave + '|mescola')
+    const ordZ = ordinePesato(g?.mezzo ?? [], g?.pesi?.mezzo, ha, chiave + '|mezzo')
     const out: Candidato[] = []
     const lim = corto ? fusione.corta : fusione.lunghezza
+    const { sillabeRadice: sR, sillabeMescola: sM, inversione } = nascita
+    // la lingua di mezzo: la prima che ha la parola
+    let mezzo: { z: string; pz: string; pezzo: string } | null = null
+    for (const z of ordZ) {
+      const pz = fonteDi(fonti, z)
+      const tz = pz ? trascriviIn(z, pz) : ''
+      if (tz) {
+        mezzo = { z, pz, pezzo: limita(centro(tz, Math.max(1, nascita.sillabeMezzo)), tz, 'centro', nascita.lettereMezzo) }
+        break
+      }
+    }
+    /** Le coppie [inizio, fine] da provare: come sempre, o con il numero di sillabe scelto. */
+    const coppie = (ta: string, tb: string): [string, string][] => {
+      const tutte = coppieGrezze(ta, tb).map(([x, y]): [string, string] => [
+        limita(x, ta, 'inizio', nascita.lettereRadice),
+        limita(y, tb, 'fine', nascita.lettereMescola)
+      ])
+      return tutte.filter(([x, y], i) => tutte.findIndex(([p, q]) => p === x && q === y) === i)
+    }
+    const coppieGrezze = (ta: string, tb: string): [string, string][] => {
+      if (!sR && !sM)
+        return corto
+          ? [
+              [inizioCorto(ta), fineCorta(tb)],
+              [inizioCorto(ta), fine(tb)],
+              [inizio(ta), fineCorta(tb)]
+            ]
+          : [
+              [inizio(ta), fine(tb)],
+              [inizioCorto(ta), fine(tb)],
+              [inizio(ta), fineCorta(tb)],
+              [inizio(ta, 1), fine(tb)],
+              [inizio(ta), fine(tb, 1)],
+              [inizioCorto(ta), fineCorta(tb)]
+            ]
+      const inizi = sR ? [sillabeInizio(ta, sR)] : corto ? [inizioCorto(ta), inizio(ta)] : [inizio(ta), inizioCorto(ta), inizio(ta, 1)]
+      const fini = sM ? [sillabeFine(tb, sM)] : corto ? [fineCorta(tb), fine(tb)] : [fine(tb), fineCorta(tb), fine(tb, 1)]
+      return inizi.flatMap((x) => fini.map((y): [string, string] => [x, y]))
+    }
+    /** Le parole da una lingua per l'inizio (a) e una per la fine (b). */
+    const parole = (a: string, pa: string, ta: string, b: string, pb: string, tb: string, inv: boolean): Candidato[] => {
+      const questa: Candidato[] = []
+      for (const [x, y] of coppie(ta, tb)) {
+        const w = mezzo ? fondi(fondi(x, mezzo.pezzo), y) : fondi(x, y)
+        if (w.length < 2 || w.length > lim.max) continue
+        if (w === ta || w === tb) continue // deve essere una parola nuova, non quella di partenza
+        if (!questa.some((q) => q.w === w))
+          questa.push({ w, r: a, m: b, pr: pa, pm: pb, ...(mezzo ? { z: mezzo.z, pz: mezzo.pz } : {}), ...(inv ? { inv } : {}) })
+      }
+      // a parità di lingue, prima le parole di lunghezza «giusta»
+      return questa.sort((p, q) => Math.abs(p.w.length - lim.ideale) - Math.abs(q.w.length - lim.ideale))
+    }
+    const troppoSimile = (c: Candidato, ta: string, tb: string): boolean => {
+      const soglia = nascita.somiglianza / 100
+      return somiglianza(c.w, ta) >= soglia || somiglianza(c.w, tb) >= soglia
+    }
     for (const r of ordR) {
       const pr = fonteDi(fonti, r)
       if (!pr) continue
@@ -198,30 +461,13 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
         if (!pm) continue
         const tm = trascriviIn(m, pm)
         if (!tm) continue
-        const varianti: [string, string][] = corto
-          ? [
-              [inizioCorto(tr), fineCorta(tm)],
-              [inizioCorto(tr), fine(tm)],
-              [inizio(tr), fineCorta(tm)]
-            ]
-          : [
-              [inizio(tr), fine(tm)],
-              [inizioCorto(tr), fine(tm)],
-              [inizio(tr), fineCorta(tm)],
-              [inizio(tr, 1), fine(tm)],
-              [inizio(tr), fine(tm, 1)],
-              [inizioCorto(tr), fineCorta(tm)]
-            ]
-        const questa: Candidato[] = []
-        for (const [a, b] of varianti) {
-          const w = fondi(a, b)
-          if (w.length < 2 || w.length > lim.max) continue
-          if (w === tr || w === tm) continue // deve essere una parola nuova, non quella di partenza
-          if (!questa.some((q) => q.w === w)) questa.push({ w, r, m, pr, pm })
-        }
-        // a parità di lingue, prima le parole di lunghezza «giusta»
-        questa.sort((p, q) => Math.abs(p.w.length - lim.ideale) - Math.abs(q.w.length - lim.ideale))
-        out.push(...questa)
+        const dritte = inversione === 'sempre' ? [] : parole(r, pr, tr, m, pm, tm, false)
+        const rovesce = inversione === 'mai' || tm.length < 2 ? [] : parole(m, pm, tm, r, pr, tr, true)
+        if (inversione === 'seSimile') {
+          // prima quelle abbastanza diverse dalle parole di partenza (dritte, poi invertite), le troppo simili in fondo
+          const ok = (c: Candidato): boolean => !troppoSimile(c, tr, tm)
+          out.push(...dritte.filter(ok), ...rovesce.filter(ok), ...dritte.filter((c) => !ok(c)), ...rovesce.filter((c) => !ok(c)))
+        } else out.push(...dritte, ...rovesce)
       }
     }
     if (!out.length) {
@@ -239,7 +485,9 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
   const abbr = (c: string): string => perCodice.get(c)?.abbr ?? c
   function descrivi(c: Candidato, fonti: Fonti, significato: string): string {
     let s = `radice ${abbr(c.r)} ${c.pr} «${glossaDi(fonti[c.r]) || significato}»`
+    if (c.z) s += ` + mezzo ${abbr(c.z)} ${c.pz}`
     if (c.m) s += ` + ${abbr(c.m)} ${c.pm} «${glossaDi(fonti[c.m]) || significato}»`
+    if (c.inv) s += ' (invertita)'
     return s
   }
 
@@ -269,7 +517,7 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
         }
       if (!scelta) return null
     }
-    return { parola: scelta.w, origine: descrivi(scelta, fonti, significato), alt, radice: scelta.r, mescola: scelta.m }
+    return { parola: scelta.w, origine: descrivi(scelta, fonti, significato), alt, radice: scelta.r, mescola: scelta.m, mezzo: scelta.z ?? null }
   }
 
   return {
@@ -281,6 +529,11 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     fine,
     inizioCorto,
     fineCorta,
+    sillabeInizio,
+    sillabeFine,
+    sillabe,
+    centro,
+    limita,
     fondi,
     candidati,
     genera,

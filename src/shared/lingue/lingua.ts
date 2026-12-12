@@ -1,6 +1,6 @@
 // File di una lingua inventata: .bookoflore/lingue/<id della scheda>.json.
 // Contiene come funziona la lingua e il suo dizionario. Le regole scritte a parole stanno invece nel testo della scheda.
-import { fusionePredefinita, type Fusione } from './fusione'
+import { fusionePredefinita, NASCITA_BASE, type Fusione, type GruppoCampi, type Lettere, type Nascita } from './fusione'
 import { TEMPI, type Coniugazione, type Tempo } from './coniugazioni'
 import { SORGENTI_INIZIALI, type Sorgente } from './sorgenti'
 import { semplifica, type Passo } from './trascrivi'
@@ -195,7 +195,8 @@ function pulisciSorgenti(v: unknown): Sorgente[] {
       passi: Array.isArray(s.passi) ? semplifica(s.passi.map(pulisciPasso).filter((p): p is Passo => !!p)) : []
     }
     if (Array.isArray(s.caratteri)) so.caratteri = strs(s.caratteri)
-    if (isObj(s.parole)) {
+    if (str(s.lingua).trim()) so.lingua = str(s.lingua).trim()
+    else if (isObj(s.parole)) {
       const pa: Record<string, string> = {}
       for (const [k, x] of Object.entries(s.parole)) if (str(x).trim() && k.trim()) pa[k.trim().toLowerCase()] = str(x).trim()
       so.parole = pa
@@ -225,10 +226,53 @@ function pulisciFusione(v: unknown): Fusione {
           nome: str(g.nome),
           campi: strs(g.campi),
           radice: strs(g.radice),
-          mescola: strs(g.mescola)
+          mescola: strs(g.mescola),
+          ...(Array.isArray(g.mezzo) && strs(g.mezzo).length ? { mezzo: strs(g.mezzo) } : {}),
+          ...pulisciPesi(g.pesi)
         }))
-      : d.gruppiCampi
+      : d.gruppiCampi,
+    ...(isObj(v.nascita) ? { nascita: pulisciNascita(v.nascita) } : {})
   }
+}
+
+/** I pesi delle lingue di un gruppo: solo numeri da 0 a 100, solo i ruoli con almeno un peso. */
+function pulisciPesi(v: unknown): { pesi?: GruppoCampi['pesi'] } {
+  if (!isObj(v)) return {}
+  const pesi: NonNullable<GruppoCampi['pesi']> = {}
+  for (const ruolo of ['radice', 'mezzo', 'mescola'] as const) {
+    const r = v[ruolo]
+    if (!isObj(r)) continue
+    const m: Record<string, number> = {}
+    for (const [k, x] of Object.entries(r)) if (typeof x === 'number' && isFinite(x) && k) m[k] = Math.max(0, Math.min(100, Math.round(x)))
+    if (Object.values(m).some((x) => x > 0)) pesi[ruolo] = m
+  }
+  return Object.keys(pesi).length ? { pesi } : {}
+}
+
+function pulisciNascita(v: Record<string, unknown>): Nascita {
+  const d = NASCITA_BASE
+  const sill = (x: unknown, def: number, min = 0): number => Math.max(min, Math.min(4, Math.round(num(x, def))))
+  const inv = ['mai', 'seSimile', 'anche', 'sempre'].includes(str(v.inversione)) ? (str(v.inversione) as Nascita['inversione']) : d.inversione
+  const lett = (x: unknown): Lettere | undefined => {
+    if (!isObj(x)) return undefined
+    const n = (y: unknown): number => Math.max(0, Math.min(20, Math.round(num(y, 0))))
+    let min = n(x.min)
+    let max = n(x.max)
+    if (max && min > max) [min, max] = [max, min]
+    return min || max ? { min, max } : undefined
+  }
+  const out: Nascita = {
+    sillabeRadice: sill(v.sillabeRadice, d.sillabeRadice),
+    sillabeMezzo: sill(v.sillabeMezzo, d.sillabeMezzo, 1),
+    sillabeMescola: sill(v.sillabeMescola, d.sillabeMescola),
+    inversione: inv,
+    somiglianza: Math.max(30, Math.min(100, Math.round(num(v.somiglianza, d.somiglianza))))
+  }
+  for (const k of ['lettereRadice', 'lettereMezzo', 'lettereMescola'] as const) {
+    const l = lett(v[k])
+    if (l) out[k] = l
+  }
+  return out
 }
 
 function pulisciGrammatica(v: unknown): Grammatica {

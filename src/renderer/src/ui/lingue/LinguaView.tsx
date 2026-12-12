@@ -6,8 +6,8 @@ import { fontiPerForgia, generaMancanti, type Vocabolario } from '@shared/lingue
 import type { Generata } from '@shared/lingue/fusione'
 import { testoDi, type Traduzione } from '@shared/lingue/traduttore'
 import { normIt } from '@shared/lingue/italiano'
-import { salvaLingua, useLingua } from '../../lingueStore'
-import { strumentiPer, useVocabolario, type Strumenti } from '../../lingue/strumenti'
+import { salvaLingua, useLingua, useLingueVersione } from '../../lingueStore'
+import { caricaCollegate, lingueCollegate, strumentiPer, useVocabolario, type Strumenti } from '../../lingue/strumenti'
 import { useDialogs } from '../dialogs'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith, type Shortcut } from '../../shortcuts'
 import { LinguaDizionario } from './LinguaDizionario'
@@ -33,6 +33,13 @@ export interface Contesto {
 export function LinguaView({ id, nome, scheda }: { id: string; nome: string; scheda: React.ReactNode }): React.JSX.Element {
   const dialogs = useDialogs()
   const lingua = useLingua(id)
+  // le lingue inventate usate come lingue di partenza: si leggono, e il motore si rifà quando cambiano
+  useLingueVersione()
+  const collegate = lingua ? lingueCollegate(lingua).join('|') : ''
+  useEffect(() => {
+    if (lingua) void caricaCollegate(lingua)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collegate])
   const [tab, setTabState] = useState<Tab>(ultimaTab.get(id) ?? 'scheda')
   const voc = useVocabolario(lingua?.modo === 'automatica')
   /** Voce da mostrare nel dizionario, o parola da aprire nella Forgia. */
@@ -462,12 +469,14 @@ function Forgia({ ctx, iniziale, onFatto }: { ctx: Contesto; iniziale: string | 
               onFocus={() => (ultimoCampo.current = so.codice)}
               onChange={(e) => cambiaFonte(so.codice, e.target.value)}
             />
-            <span className={'lingua-ruolo' + (ris?.radice === so.codice || ris?.mescola === so.codice ? ' on' : '')}>
+            <span className={'lingua-ruolo' + (ris?.radice === so.codice || ris?.mescola === so.codice || ris?.mezzo === so.codice ? ' on' : '')}>
               {ris?.radice === so.codice
                 ? 'radice'
                 : ris?.mescola === so.codice
                   ? 'mescola'
-                  : motore.trascrivi(so.codice, fonti[so.codice] ?? '')}
+                  : ris?.mezzo === so.codice
+                    ? 'mezzo'
+                    : motore.trascrivi(so.codice, fonti[so.codice] ?? '')}
             </span>
           </label>
         ))}
@@ -482,7 +491,7 @@ function Forgia({ ctx, iniziale, onFatto }: { ctx: Contesto; iniziale: string | 
           >
             {gruppi.map((g) => (
               <option key={g.nome} value={g.nome}>
-                {g.nome} → {g.radice[0] ?? '?'} + {g.mescola[0] ?? '?'}
+                {g.nome} → {g.radice[0] ?? '?'} + {g.mezzo?.length ? g.mezzo[0] + ' + ' : ''}{g.mescola[0] ?? '?'}
               </option>
             ))}
           </select>

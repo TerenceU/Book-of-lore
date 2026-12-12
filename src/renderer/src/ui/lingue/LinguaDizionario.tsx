@@ -16,6 +16,10 @@ import { generaVoce, paroleUsate, vocabolarioDiBase } from '@shared/lingue/gener
 import { togliAccenti } from '@shared/lingue/trascrivi'
 import { Modal, useDialogs } from '../dialogs'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../../shortcuts'
+import { vociInXlsx } from '@shared/lingue/excel'
+
+/** In Excel le voci in ordine alfabetico d'italiano. */
+const ordinaPerItaliano = (voci: Voce[]): Voce[] => [...voci].sort((a, b) => a.it.localeCompare(b.it, 'it', { sensitivity: 'base' }))
 import type { Contesto } from './LinguaView'
 
 const PAGINA = 200
@@ -235,16 +239,21 @@ export function LinguaDizionario({
 
   const esporta = (e: React.MouseEvent): void => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    const salva = async (nome: string, testo: string): Promise<void> => {
+    const salva = async (nome: string, testo: string | (() => Promise<ArrayBuffer>)): Promise<void> => {
       try {
-        const dove = await window.lore.saveExport(nome, new TextEncoder().encode(testo).buffer as ArrayBuffer)
+        const dati = typeof testo === 'string' ? (new TextEncoder().encode(testo).buffer as ArrayBuffer) : await testo()
+        const dove = await window.lore.saveExport(nome, dati)
         if (dove) ctx.toast(`Salvato: ${dove}`)
       } catch (err) {
         ctx.toast((err as Error).message)
       }
     }
     dialogs.menu(r.left, r.bottom, [
-      { label: 'Dizionario per Excel (.csv)', action: () => void salva(`${ctx.nome} - dizionario.csv`, vociInCsv(lingua.voci)) },
+      {
+        label: 'Dizionario in Excel (.xlsx)',
+        action: () => void salva(`${ctx.nome} - dizionario.xlsx`, () => vociInXlsx(ordinaPerItaliano(lingua.voci), ctx.nome))
+      },
+      { label: 'Dizionario come testo (.csv)', action: () => void salva(`${ctx.nome} - dizionario.csv`, vociInCsv(lingua.voci)) },
       { label: 'Tutta la lingua, regole comprese (.json)', action: () => void salva(`${ctx.nome}.json`, scriviLingua(lingua)) }
     ])
   }

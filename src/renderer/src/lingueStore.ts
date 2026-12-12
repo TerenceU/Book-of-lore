@@ -13,7 +13,11 @@ const attese = new Map<string, number>()
 const listeners = new Set<() => void>()
 let mondo: string | null = null
 
-const emit = (): void => listeners.forEach((fn) => fn())
+let versione = 0
+const emit = (): void => {
+  versione++
+  listeners.forEach((fn) => fn())
+}
 const chiave = (id: string): string => `${vault.root ?? ''}|${id}`
 
 function controllaMondo(): void {
@@ -37,6 +41,23 @@ async function leggi(id: string): Promise<void> {
     inLettura.delete(k)
   }
   emit()
+}
+
+/** Legge la lingua se non è già in memoria (null: non ha un file). */
+export async function caricaLingua(id: string): Promise<Lingua | null> {
+  if (getLingua(id) === undefined) await leggi(id)
+  return getLingua(id) ?? null
+}
+
+/** Cambia a ogni lingua letta o salvata: per chi dipende da altre lingue (lingue di partenza collegate). */
+export function useLingueVersione(): number {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+    () => versione
+  )
 }
 
 export function getLingua(id: string): Stato {
