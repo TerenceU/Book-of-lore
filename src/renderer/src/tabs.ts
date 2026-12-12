@@ -184,3 +184,37 @@ export function openSplit(t: Tabs, path: string, where: Pane): Tabs {
   const moved = cur && cur !== path ? placeIn(base, cur, 'side') : base
   return { ...placeIn(moved, path, 'main'), focus: 'main' }
 }
+
+/**
+ * Una linguetta trascinata: va nel riquadro indicato, prima della linguetta in posizione `index`
+ * (contata nella fila come si vede adesso; senza indice, in fondo). Serve anche a riordinare.
+ */
+export function moveTab(t: Tabs, path: string, pane: Pane, index?: number): Tabs {
+  const from = paneOf(t, path)
+  if (!from) return t
+  if (!t.split && pane === 'side') return splitWithTab(t, path, 'side')
+  let next = from !== pane ? removeFrom(t, from, path) : t
+  const before = listOf(t, pane)
+  const cur = listOf(next, pane).filter((x) => x !== path)
+  let i = index ?? before.length
+  if (from === pane && before.indexOf(path) < i) i--
+  cur.splice(Math.max(0, Math.min(i, cur.length)), 0, path)
+  next = setPane(next, pane, cur, path)
+  return tidy({ ...next, focus: pane }, t)
+}
+
+/**
+ * Una linguetta trascinata su un lato della pagina (vista singola): si divide, la linguetta va da quel lato
+ * e le altre dall'altro. Con la vista già divisa passa semplicemente nel riquadro di quel lato.
+ */
+export function splitWithTab(t: Tabs, path: string, where: Pane): Tabs {
+  if (t.split) return moveTab(t, path, where)
+  const i = t.list.indexOf(path)
+  if (i < 0) return t
+  const rest = t.list.filter((p) => p !== path)
+  if (!rest.length) return t
+  const restShown = t.active && t.active !== path ? t.active : neighbour(rest, i)
+  return where === 'side'
+    ? { ...t, list: rest, active: restShown, split: true, sideList: [path], side: path, focus: 'side' }
+    : { ...t, list: [path], active: path, split: true, sideList: rest, side: restShown, focus: 'main' }
+}

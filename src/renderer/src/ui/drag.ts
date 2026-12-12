@@ -26,3 +26,7 @@ export const isTreeDrag = (dt: DataTransfer | null): boolean => !!dt && [...dt.t
 
 /** La scheda di quello che si trascina (null: una cartella senza nota). */
 export const draggedNote = (item: DragItem): string | null => item.note ?? (item.kind === 'note' ? item.path : null)
+
+/** Una linguetta in alto trascinata (per spostarla tra i riquadri o riordinarla): porta il percorso della scheda. */
+export const TAB_DRAG = 'application/x-bookoflore-tab'
+export const isTabDrag = (dt: DataTransfer | null): boolean => !!dt && [...dt.types].includes(TAB_DRAG)

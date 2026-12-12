@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeOthers, closeTab, cycleTab, moveToOther, openSplit, EMPTY_TABS, normalizeTabs, openBeside, openTab, remapTabs, showIn, toggleSplit, type Tabs } from './tabs'
+import { closeOthers, closeTab, cycleTab, moveTab, moveToOther, splitWithTab, openSplit, EMPTY_TABS, normalizeTabs, openBeside, openTab, remapTabs, showIn, toggleSplit, type Tabs } from './tabs'
 
 const t0 = (over: Partial<Tabs> = {}): Tabs => ({ ...EMPTY_TABS, ...over })
 
@@ -111,5 +111,34 @@ describe('vista affiancata: ogni riquadro con le sue linguette', () => {
   it('trascinata sul lato sinistro: quella che c’era passa a destra', () => {
     const t = openSplit(t0({ list: ['a.md'], active: 'a.md' }), 'x.md', 'main')
     expect(t).toMatchObject({ split: true, list: ['x.md'], active: 'x.md', sideList: ['a.md'], side: 'a.md', focus: 'main' })
+  })
+})
+
+describe('linguette trascinate', () => {
+  const split = (): Tabs => ({ ...EMPTY_TABS, split: true, list: ['a', 'b', 'c'], active: 'b', sideList: ['x', 'y'], side: 'x', focus: 'main' })
+
+  it('riordina nella stessa fila', () => {
+    expect(moveTab(split(), 'a', 'main', 3)).toMatchObject({ list: ['b', 'c', 'a'], active: 'a' })
+    expect(moveTab(split(), 'c', 'main', 0)).toMatchObject({ list: ['c', 'a', 'b'], active: 'c' })
+    expect(moveTab(split(), 'a', 'main', 2).list).toEqual(['b', 'a', 'c'])
+  })
+
+  it("passa nell'altro riquadro, nel punto scelto", () => {
+    const t = moveTab(split(), 'b', 'side', 1)
+    expect(t).toMatchObject({ list: ['a', 'c'], active: 'c', sideList: ['x', 'b', 'y'], side: 'b', focus: 'side' })
+  })
+
+  it("l'ultima linguetta portata via chiude il riquadro", () => {
+    let t = moveTab(split(), 'x', 'main')
+    t = moveTab(t, 'y', 'main', 0)
+    expect(t).toMatchObject({ split: false, list: ['y', 'a', 'b', 'c', 'x'], active: 'y' })
+  })
+
+  it('sul lato della pagina: la linguetta da quel lato, le altre dall’altro', () => {
+    const one: Tabs = { ...EMPTY_TABS, list: ['a', 'b', 'c'], active: 'b' }
+    expect(splitWithTab(one, 'c', 'side')).toMatchObject({ split: true, list: ['a', 'b'], active: 'b', sideList: ['c'], side: 'c' })
+    expect(splitWithTab(one, 'b', 'main')).toMatchObject({ split: true, list: ['b'], active: 'b', sideList: ['a', 'c'], side: 'c' })
+    // una linguetta sola: niente da dividere
+    expect(splitWithTab({ ...EMPTY_TABS, list: ['a'], active: 'a' }, 'a', 'side')).toMatchObject({ split: false })
   })
 })

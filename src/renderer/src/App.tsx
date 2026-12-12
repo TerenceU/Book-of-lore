@@ -17,9 +17,9 @@ import { isScene } from '@shared/manuscript'
 import { libriRoot } from './libri'
 import { openMenuAtFocus } from './keyMenu'
 import { TicReportPanel } from './ui/TicReportPanel'
-import { draggedNote, droppedItem, isTreeDrag } from './ui/drag'
+import { draggedNote, droppedItem, isTabDrag, isTreeDrag, TAB_DRAG } from './ui/drag'
 import { StatusBar } from './ui/StatusBar'
-import { allTabs, closeOthers, closeTab, cycleTab, EMPTY_TABS, listOf, moveToOther, normalizeTabs, openBeside, openSplit, openTab, remapTabs, showIn, shownIn, toggleSplit, type Pane, type Tabs } from './tabs'
+import { allTabs, closeOthers, closeTab, cycleTab, EMPTY_TABS, listOf, moveTab, moveToOther, normalizeTabs, paneOf, openBeside, openSplit, openTab, remapTabs, showIn, shownIn, splitWithTab, toggleSplit, type Pane, type Tabs } from './tabs'
 import { KeyHints } from './ui/KeyHints'
 import { focusSideTabs } from './ui/arrowNav'
 import { APP_SHORTCUTS, BUTTON_SHORTCUTS as BS, SEARCH_ALT, type Combo, buttonAttrs, keyAttrs, matches, titleWith } from './shortcuts'
@@ -266,13 +266,19 @@ function Workspace(): React.JSX.Element {
   // ---- voci trascinate dagli elenchi verso i riquadri ----
   // Vista singola: ai lati della pagina si apre affiancata. Vista affiancata: sulle linguette di un riquadro.
   // Al centro della pagina decide il testo (menu «Inserisci nel testo», vedi Editor.tsx).
-  type Zone = 'left' | 'right' | 'tabs-main' | 'tabs-side'
+  // Anche le linguette si trascinano: tra i due riquadri, sui lati (per dividere) e nella fila (per riordinarle).
+  type Zone = 'left' | 'right' | 'tabs-main' | 'tabs-side' | 'pane-main' | 'pane-side'
   const [dragging, setDragging] = useState(false)
   const [zone, setZone] = useState<Zone | null>(null)
+  /** Dove cadrebbe la linguetta trascinata: riquadro e posizione nella fila. */
+  const [tabMark, setTabMark] = useState<{ pane: Pane; index: number } | null>(null)
+  const isPanelDrag = (dt: DataTransfer | null): boolean => isTreeDrag(dt) || isTabDrag(dt)
+  /** La linguetta che si sta trascinando (durante il trascinamento i dati non si leggono). */
+  const draggedTab = useRef<string | null>(null)
   const draggingRef = useRef(false)
   useEffect(() => {
     const over = (e: DragEvent): void => {
-      if (!draggingRef.current && isTreeDrag(e.dataTransfer)) {
+      if (!draggingRef.current && (isTreeDrag(e.dataTransfer) || isTabDrag(e.dataTransfer))) {
         draggingRef.current = true
         setDragging(true)
       }
@@ -283,6 +289,8 @@ function Workspace(): React.JSX.Element {
       draggingRef.current = false
       setDragging(false)
       setZone(null)
+      setTabMark(null)
+      if (e.type === 'dragend') draggedTab.current = null // dopo il rilascio (il drop arriva prima)
     }
     document.addEventListener('dragover', over, true)
     document.addEventListener('dragend', end, true)
@@ -303,7 +311,26 @@ function Workspace(): React.JSX.Element {
     const x = e.clientX - r.left
     return x < w ? 'left' : x > r.width - w ? 'right' : null
   }
+  /** Dove andrebbe una linguetta lasciata qui: un lato della pagina (vista singola) o un riquadro (vista divisa). */
+  const tabZoneAt = (e: React.DragEvent<HTMLElement>): Zone | null => {
+    if (!tabs.split) return edgeAt(e)
+    const col = (e.target as HTMLElement).closest('.pane-col')
+    const z: Zone | null = col?.classList.contains('pane-col-side') ? 'pane-side' : col ? 'pane-main' : null
+    // il riquadro dove la linguetta sta già non la riceve
+    return z && draggedTab.current && z === 'pane-' + paneOf(tabs, draggedTab.current) ? null : z
+  }
   const dropOpen = (e: React.DragEvent, z: Zone): void => {
+    const tab = e.dataTransfer.getData(TAB_DRAG)
+    if (tab) {
+      setZone(null)
+      setTabMark(null)
+      if (z === 'left' || z === 'right') {
+        if (tabs.list.length < 2) return dialogs.toast('Per affiancare servono almeno due schede aperte')
+        setTabs((t) => splitWithTab(t, tab, z === 'left' ? 'main' : 'side'))
+      }
+      else if (z === 'pane-main' || z === 'pane-side') setTabs((t) => moveTab(t, tab, z === 'pane-side' ? 'side' : 'main'))
+      return
+    }
     const item = droppedItem(e.dataTransfer)
     const note = item && draggedNote(item)
     setZone(null)
@@ -312,20 +339,41 @@ function Workspace(): React.JSX.Element {
     else setTabs((t) => openTab(t, note, z === 'tabs-side' ? 'side' : 'main'))
   }
   /** Le linguette come zona di rilascio: la voce si apre in quel riquadro. */
+  /** La posizione nella fila sotto il puntatore: prima della prima linguetta che ha il centro più a destra. */
+  const tabIndexAt = (strip: HTMLElement, x: number): number => {
+    const tabsEls = [...strip.querySelectorAll<HTMLElement>(':scope > .tab')]
+    const i = tabsEls.findIndex((el) => {
+      const r = el.getBoundingClientRect()
+      return x < r.left + r.width / 2
+    })
+    return i < 0 ? tabsEls.length : i
+  }
   const tabDropProps = (pane: Pane): React.HTMLAttributes<HTMLElement> => ({
     onDragOver: (e) => {
-      if (!isTreeDrag(e.dataTransfer)) return
+      if (!isPanelDrag(e.dataTransfer)) return
       e.preventDefault()
-      e.dataTransfer.dropEffect = 'link'
+      if (isTabDrag(e.dataTransfer)) {
+        e.dataTransfer.dropEffect = 'move'
+        const index = tabIndexAt(e.currentTarget, e.clientX)
+        if (tabMark?.pane !== pane || tabMark.index !== index) setTabMark({ pane, index })
+      } else e.dataTransfer.dropEffect = 'link'
       if (zone !== 'tabs-' + pane) setZone(('tabs-' + pane) as Zone)
     },
     onDragLeave: (e) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setZone((z) => (z === 'tabs-' + pane ? null : z))
+      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+      setZone((z) => (z === 'tabs-' + pane ? null : z))
+      setTabMark((m) => (m?.pane === pane ? null : m))
     },
     onDrop: (e) => {
-      if (!isTreeDrag(e.dataTransfer)) return
+      if (!isPanelDrag(e.dataTransfer)) return
       e.preventDefault()
-      dropOpen(e, ('tabs-' + pane) as Zone)
+      const tab = e.dataTransfer.getData(TAB_DRAG)
+      if (tab) {
+        const index = tabIndexAt(e.currentTarget, e.clientX)
+        setZone(null)
+        setTabMark(null)
+        setTabs((t) => moveTab(t, tab, pane, index))
+      } else dropOpen(e, ('tabs-' + pane) as Zone)
     }
   })
 
@@ -409,12 +457,21 @@ function Workspace(): React.JSX.Element {
           const n = vault.notes.get(p)
           const isShown = p === shownIn(tabs, pane)
           // la linguetta del riquadro attivo col filo dorato; quella mostrata nell'altro riquadro, chiara ma senza filo
-          const cls = 'tab' + (p === focusedPath ? ' active' : isShown ? ' shown' : '')
+          const i = list.indexOf(p)
+          const mark =
+            tabMark?.pane === pane ? (tabMark.index === i ? ' drop-before' : tabMark.index === list.length && i === list.length - 1 ? ' drop-after' : '') : ''
+          const cls = 'tab' + (p === focusedPath ? ' active' : isShown ? ' shown' : '') + mark
           return (
             <div
               key={p}
               className={cls}
               role="presentation"
+              draggable={window.lore.platform !== 'android'}
+              onDragStart={(e) => {
+                draggedTab.current = p
+                e.dataTransfer.setData(TAB_DRAG, p)
+                e.dataTransfer.effectAllowed = 'move'
+              }}
               // tasto centrale: chiude (senza preventDefault, con tante schede partirebbe lo scorrimento automatico)
               onMouseDown={(e) => e.button === 1 && e.preventDefault()}
               onAuxClick={(e) => e.button === 1 && close(p)}
@@ -536,6 +593,18 @@ function Workspace(): React.JSX.Element {
         <div
           className={'panes' + (tabs.split ? ' split' : '')}
           onDragOverCapture={(e) => {
+            if (isTabDrag(e.dataTransfer)) {
+              // una linguetta: sui lati divide (vista singola), sopra un riquadro ci va (vista divisa); il testo non la riceve mai
+              if ((e.target as HTMLElement).closest('.tabs')) return
+              e.stopPropagation()
+              const z = tabZoneAt(e)
+              if (z !== zone) setZone(z)
+              if (tabMark) setTabMark(null)
+              if (!z) return
+              e.preventDefault()
+              e.dataTransfer.dropEffect = 'move'
+              return
+            }
             if (!isTreeDrag(e.dataTransfer)) return
             const z = edgeAt(e)
             if (z !== zone && (z || zone === 'left' || zone === 'right')) setZone(z)
@@ -546,6 +615,16 @@ function Workspace(): React.JSX.Element {
             e.dataTransfer.dropEffect = 'link'
           }}
           onDropCapture={(e) => {
+            if (isTabDrag(e.dataTransfer)) {
+              if ((e.target as HTMLElement).closest('.tabs')) return
+              e.preventDefault()
+              e.stopPropagation()
+              // la zona si ricalcola dal punto di rilascio (lo stato potrebbe essere già stato azzerato)
+              const z = tabZoneAt(e)
+              if (z) dropOpen(e, z)
+              else setZone(null)
+              return
+            }
             const z = isTreeDrag(e.dataTransfer) ? edgeAt(e) : null
             if (!z) return
             e.preventDefault()
@@ -589,7 +668,11 @@ function Workspace(): React.JSX.Element {
             )
             if (!tabs.split) return content
             return (
-              <div key={pane} className={'pane-col pane-col-' + pane + (focused ? ' focused' : '')} onMouseDownCapture={takeFocus}>
+              <div
+                key={pane}
+                className={'pane-col pane-col-' + pane + (focused ? ' focused' : '') + (zone === 'pane-' + pane ? ' drop-pane' : '')}
+                onMouseDownCapture={takeFocus}
+              >
                 {tabStrip(pane)}
                 {content}
               </div>

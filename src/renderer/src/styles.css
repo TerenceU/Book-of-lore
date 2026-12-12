@@ -4614,3 +4614,24 @@ td.lingua-parola {
   border-radius: 3px;
   padding: 0 1px;
 }
+
+/* linguette trascinate: dove cadrebbero e il riquadro che le riceve */
+.tab.drop-before {
+  box-shadow: inset 3px 0 0 var(--gilt);
+}
+.tab.drop-after {
+  box-shadow: inset -3px 0 0 var(--gilt);
+}
+.pane-col.drop-pane {
+  position: relative;
+}
+.pane-col.drop-pane::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--gilt) 28%, transparent);
+  outline: 2px dashed var(--gilt);
+  outline-offset: -6px;
+  pointer-events: none;
+  z-index: 30;
+}
