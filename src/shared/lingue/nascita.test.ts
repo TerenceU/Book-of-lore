@@ -171,3 +171,107 @@ describe('percentuali delle lingue in un gruppo', () => {
     expect(l.fusione?.gruppiCampi[0].pesi).toEqual({ radice: { fi: 20, is: 100 } })
   })
 })
+
+describe('casi della «lingua del disegno»', () => {
+  it('parole troppo lunghe: si mescola tutto (mezzo compreso) e poi si taglia, non si scarta', () => {
+    const f = { ...fusionePredefinita(), corta: { ideale: 2, max: 6 } }
+    f.gruppiCampi = [{ nome: 'Tutto', campi: [], radice: ['fi'], mescola: ['fr'], mezzo: ['is'] }]
+    f.gruppoPredefinito = 'Tutto'
+    const r = creaMotore(f, SORGENTI).genera({ fi: 'who', is: 'kto', fr: 'kuka' }, 'grammatica', new Set(), 'chi', true)
+    expect(r).toMatchObject({ radice: 'fi', mezzo: 'is', mescola: 'fr' })
+    expect(r!.parola.length).toBeLessThanOrEqual(6)
+    expect(r!.origine).toMatch(/accorciata/)
+  })
+
+  it('taglio al centro, in fondo, o scarta', () => {
+    const m = (taglio?: 'centro' | 'fine' | 'scarta') => creaMotore({ ...fusionePredefinita(), taglio, finaleMorbido: false }, SORGENTI)
+    expect(m().taglia('whoktoka', 6)).toBe('whooka')
+    expect(m('fine').taglia('whoktoka', 6)).toBe('whokto')
+    expect(m().taglia('kelvar', 6)).toBe('kelvar')
+    // un suono di più lettere non si spezza
+    expect(m('fine').taglia('abcdesh', 6).endsWith('s')).toBe(false)
+    const f = { ...fusionePredefinita(), taglio: 'scarta' as const, corta: { ideale: 2, max: 3 } }
+    f.gruppiCampi = [{ nome: 'Tutto', campi: [], radice: ['fi'], mescola: ['fr'] }]
+    f.gruppoPredefinito = 'Tutto'
+    // con «scarta» le troppo lunghe non ci sono: resta la parola di una lingua sola
+    expect(creaMotore(f, SORGENTI).genera({ fi: 'talonen', fr: 'maisonette' }, 'x', new Set(), '', true)?.mescola).toBeNull()
+  })
+
+  it('la stessa lingua per inizio e fine solo se non c’è altro', () => {
+    const f = fusionePredefinita()
+    f.gruppiCampi = [{ nome: 'Tutto', campi: [], radice: ['fi', 'is'], mescola: ['fi', 'fr'] }]
+    f.gruppoPredefinito = 'Tutto'
+    const m = creaMotore(f, SORGENTI)
+    expect(m.genera({ fi: 'taalla', fr: 'ici' }, 'x', new Set())).toMatchObject({ radice: 'fi', mescola: 'fr' })
+    expect(m.genera({ fi: 'taalla', fr: 'ici', is: 'herna' }, 'x', new Set())?.mescola).not.toBe(undefined)
+    expect(m.genera({ fi: 'taallakin' }, 'x', new Set())).toMatchObject({ radice: 'fi', mescola: 'fi' })
+  })
+})
+
+describe('nessuna parola da una lingua sola se ce ne sono due', () => {
+  it('inizio di una lettera (inglese I → i) si usa lo stesso', () => {
+    const f = fusionePredefinita()
+    f.gruppiCampi = [{ nome: 'Tutto', campi: [], radice: ['fi'], mescola: ['fr'] }]
+    f.gruppoPredefinito = 'Tutto'
+    expect(creaMotore(f, SORGENTI).genera({ fi: 'i', fr: 'moi' }, 'grammatica', new Set(), 'io', true)?.mescola).toBe('fr')
+  })
+  it('se le lingue nei loro ruoli non bastano si mescolano due lingue qualsiasi del gruppo', () => {
+    const f = fusionePredefinita()
+    f.gruppiCampi = [{ nome: 'Tutto', campi: [], radice: ['fi'], mescola: ['fr', 'is'] }]
+    f.gruppoPredefinito = 'Tutto'
+    // finlandese assente: prima avrebbe dato la parola francese nuda
+    const r = creaMotore(f, SORGENTI).genera({ fr: 'maison', is: 'hus' }, 'x', new Set())
+    expect(r?.mescola).toBeTruthy()
+    // con ruoliRigidi (come il metowir originale) resta una lingua sola
+    expect(creaMotore({ ...f, ruoliRigidi: true }, SORGENTI).genera({ fr: 'maison', is: 'hus' }, 'x', new Set())?.mescola).toBeNull()
+  })
+})
+
+describe('come tagliare le parole: posizioni per lingua e mischia', () => {
+  const base = (pezzi: Fusione['pezzi']) => {
+    const f = { ...fusionePredefinita(), finaleMorbido: false, corta: { ideale: 4, max: 12 }, pezzi }
+    f.gruppiCampi = [{ nome: 'Tutto', campi: [], radice: ['fi'], mezzo: ['is'], mescola: ['fr'] }]
+    f.gruppoPredefinito = 'Tutto'
+    return creaMotore(f, SORGENTI)
+  }
+  const fonti = { fi: 'anixy', is: 'minae', fr: 'moi', it: 'io' }
+
+  it('dalla posizione alla posizione, per lingua', () => {
+    const m = base({ fi: { da: 2, a: 4 }, is: { da: 1, a: 2 }, fr: { da: 1, a: 1 } })
+    expect(m.pezzoDa('anixy', { da: 2, a: 4 })).toBe('nix')
+    const r = m.genera(fonti, 'grammatica', new Set(), 'io', true)!
+    expect(r.parola).toBe('nixmim')
+    // parola più corta delle posizioni: le ultime lettere che ci stanno
+    expect(m.pezzoDa('moi', { da: 3, a: 5 })).toBe('moi')
+    expect(m.pezzoDa('moi', { da: 5, a: 6 })).toBe('oi')
+  })
+
+  it('i suoni di più lettere contano una posizione', () => {
+    expect(base({}).pezzoDa('shalom', { da: 1, a: 2 })).toBe('sha')
+  })
+
+  it('mischia: stesse lettere, alternando consonanti e vocali, sempre uguale per la stessa parola', () => {
+    const m = base({ fi: { da: 1, a: 5, mischia: true } })
+    const [x] = m.mischiaPezzi(['anixy', 'mi', 'oi'], [true, false, false], 'io')
+    expect([...x].sort().join('')).toBe([...'anixy'].sort().join(''))
+    expect(m.mischiaPezzi(['anixy', 'mi', 'oi'], [true, false, false], 'io')[0]).toBe(x)
+    const r1 = m.genera(fonti, 'grammatica', new Set(), 'io', true)!.parola
+    expect(m.genera(fonti, 'grammatica', new Set(), 'io', true)!.parola).toBe(r1)
+  })
+
+  it('più lingue mischiate si mescolano fra loro, ogni pezzo tiene la sua lunghezza', () => {
+    const m = base({})
+    const out = m.mischiaPezzi(['ka', 'mi', 'tor'], [true, false, true], 'parola')
+    expect(out[1]).toBe('mi')
+    expect(out[0].length + out[2].length).toBe(5)
+    expect([...(out[0] + out[2])].sort().join('')).toBe([...'kator'].sort().join(''))
+  })
+
+  it('si salva e si rilegge', () => {
+    const letta = leggiLingua(
+      JSON.stringify({ nome: 'X', modo: 'automatica', voci: [], fusione: { pezzi: { he: { da: 4, a: 2, mischia: true }, fi: { da: 0, a: 99 } } } })
+    )!
+    expect(JSON.parse(scriviLingua(letta)).fusione.pezzi.he).toEqual({ da: 2, a: 4, mischia: true })
+    expect(letta.fusione!.pezzi).toEqual({ he: { da: 2, a: 4, mischia: true }, fi: { da: 1, a: 30 } })
+  })
+})

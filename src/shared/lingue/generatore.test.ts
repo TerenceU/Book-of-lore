@@ -12,7 +12,8 @@ const atteso = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'fusi
   iniziali: string[]
   casi: { mg: string | null; en: string }[]
 }
-const motore = creaMotore(fusionePredefinita(), SORGENTI)
+// il metowir originale scartava le parole troppo lunghe e usava le lingue solo nei loro ruoli: per confrontarlo si fa uguale
+const motore = creaMotore({ ...fusionePredefinita(), taglio: 'scarta', ruoliRigidi: true }, SORGENTI)
 
 describe('generatore', () => {
   it("vocabolario di base: le stesse parole dell'originale", () => {

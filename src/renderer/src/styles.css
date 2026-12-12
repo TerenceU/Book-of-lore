@@ -4593,3 +4593,24 @@ td.lingua-parola {
   gap: 0.3rem;
   margin-top: 0.6rem;
 }
+
+.lingua-tagliare {
+  margin: 0.6rem 0 1rem;
+}
+.lingua-tagliare .lingua-prova {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.2rem 0 0.4rem;
+}
+.lingua-pezzi td {
+  vertical-align: middle;
+}
+.lingua-pezzi .lingua-num {
+  width: 3.4rem;
+}
+.lingua-preso {
+  background: color-mix(in srgb, var(--gilt) 35%, transparent);
+  border-radius: 3px;
+  padding: 0 1px;
+}

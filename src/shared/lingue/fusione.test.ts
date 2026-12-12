@@ -21,7 +21,8 @@ const atteso = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'fusi
   trascr: Record<string, Record<string, string>>
 }
 
-const motore = creaMotore(fusionePredefinita(), SORGENTI)
+// il metowir originale scartava le parole troppo lunghe e usava le lingue solo nei loro ruoli: per confrontarlo si fa uguale
+const motore = creaMotore({ ...fusionePredefinita(), taglio: 'scarta', ruoliRigidi: true }, SORGENTI)
 const fontiDa = (f: Caso['fonti']): Fonti =>
   Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Array.isArray(v) ? { parola: v[0], glossa: v[2] } : v]))
 

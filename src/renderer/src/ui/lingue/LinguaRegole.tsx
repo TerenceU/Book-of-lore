@@ -2,7 +2,7 @@
 // e le lingue vere di partenza con la loro trascrizione.
 import { useEffect, useState } from 'react'
 import type { Grammatica } from '@shared/lingue/lingua'
-import { NASCITA_BASE, type Fusione, type GruppoCampi, type Lettere, type Nascita, type Ruolo } from '@shared/lingue/fusione'
+import { NASCITA_BASE, type Fusione, type GruppoCampi, type Lettere, type Nascita, type Pezzo, type Ruolo } from '@shared/lingue/fusione'
 import { CAMPI_WN, etichettaCampo, fontiPerForgia, suggerimentoCampo } from '@shared/lingue/generatore'
 import { ScegliVoci, Sorgenti } from './LinguaSorgenti'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../../shortcuts'
@@ -355,6 +355,122 @@ function ComeSiSpezza({ ctx, f, setF }: { ctx: Contesto; f: Fusione; setF: (p: P
   )
 }
 
+/** Le lettere da prendere dalla parola di ogni lingua (dalla posizione … alla …), con mischia e un esempio dal vivo. */
+function ComeTagliare({ ctx, f, setF }: { ctx: Contesto; f: Fusione; setF: (p: Partial<Fusione>) => void }): React.JSX.Element {
+  const [prova, setProva] = useState('io')
+  const motore = ctx.s.motore
+  const nomi = new Map((ctx.lingua.sorgenti ?? []).map((so) => [so.codice, so.nome]))
+  const usate = [...new Set(f.gruppiCampi.flatMap((g) => [...g.radice, ...(g.mezzo ?? []), ...g.mescola]))].filter((c) => nomi.has(c))
+  const pezzi = f.pezzi ?? {}
+  const setPezzo = (c: string, p: Pezzo | null): void => {
+    const n = { ...pezzi }
+    if (p) n[c] = p
+    else delete n[c]
+    setF({ pezzi: Object.keys(n).length ? n : undefined })
+  }
+  const p = motore && ctx.voc ? fontiPerForgia(ctx.voc, prova) : null
+  const corto = p?.lex === 'grammatica'
+  const r = p && motore ? motore.genera(p.fonti, p.lex, new Set(), prova, corto) : null
+  /** La parola della lingua con evidenziate le lettere prese. */
+  const anteprima = (c: string): React.ReactNode => {
+    const w = p?.fonti[c]
+    if (!w || !motore) return <span className="muted">—</span>
+    const t = motore.trascrivi(c, w)
+    const sc = pezzi[c]
+    if (!sc) return <span className="muted">{t}</span>
+    const L = motore.lettere(t)
+    const n = Math.max(1, sc.a - sc.da + 1)
+    let i = Math.max(0, sc.da - 1)
+    if (i + n > L.length) i = Math.max(0, L.length - n)
+    return (
+      <span>
+        <span className="muted">{L.slice(0, i).join('')}</span>
+        <strong className="lingua-preso">{L.slice(i, i + n).join('')}</strong>
+        <span className="muted">{L.slice(i + n).join('')}</span>
+      </span>
+    )
+  }
+  const num = (c: string, k: 'da' | 'a', sc: Pezzo): React.JSX.Element => (
+    <input
+      type="number"
+      className="lingua-num"
+      min={1}
+      max={30}
+      value={sc[k]}
+      aria-label={`${nomi.get(c)}: ${k === 'da' ? 'dalla posizione' : 'alla posizione'}`}
+      onChange={(e) => {
+        const v = Math.round(Number(e.target.value))
+        if (!isFinite(v) || v < 1 || v > 30) return
+        const n = { ...sc, [k]: v }
+        if (n.da > n.a) {
+          if (k === 'da') n.a = n.da
+          else n.da = n.a
+        }
+        setPezzo(c, n)
+      }}
+    />
+  )
+  return (
+    <div className="lingua-tagliare">
+      <h4>Come tagliare le parole</h4>
+      <p className="muted">
+        Per ogni lingua puoi scegliere quali lettere prendere dalla sua parola: «dalla posizione 2 alla 4» prende la seconda, la terza e la
+        quarta (un suono scritto con più lettere, come sh, conta uno). Le lingue senza scelta usano le sillabe impostate più sopra. Con
+        «mischia» le lettere prese si rimescolano alternando consonanti e vocali; se più lingue della stessa parola sono mischiate, le loro
+        lettere si mescolano anche fra loro. La stessa parola esce sempre uguale.
+      </p>
+      <label className="lingua-prova">
+        <span className="lingua-etichetta">Parola di prova</span>
+        <input value={prova} aria-label="Parola di prova" onChange={(e) => setProva(e.target.value)} />
+      </label>
+      <table className="lingua-anteprima lingua-pezzi" aria-label="Lettere da prendere per lingua">
+        <tbody>
+          {usate.map((c) => {
+            const sc = pezzi[c]
+            return (
+              <tr key={c}>
+                <td>{nomi.get(c)}</td>
+                <td>
+                  <label className="lingua-check">
+                    <input type="checkbox" checked={!!sc} onChange={(e) => setPezzo(c, e.target.checked ? { da: 1, a: 3 } : null)} />
+                    scegli le lettere
+                  </label>
+                </td>
+                <td>
+                  {sc ? (
+                    <span className="lingua-coppia">
+                      <span className="lingua-etichetta">dalla posizione</span>
+                      {num(c, 'da', sc)}
+                      <span className="lingua-etichetta">alla</span>
+                      {num(c, 'a', sc)}
+                      <label className="lingua-check">
+                        <input type="checkbox" checked={!!sc.mischia} onChange={(e) => setPezzo(c, { ...sc, mischia: e.target.checked || undefined })} />
+                        mischia
+                      </label>
+                    </span>
+                  ) : (
+                    <span className="muted">automatico (sillabe)</span>
+                  )}
+                </td>
+                <td className="lingua-parola">{anteprima(c)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <p className="lingua-imp-esempio">
+        {!p ? (
+          <>«{prova}» non è nel vocabolario.</>
+        ) : r ? (
+          <>
+            {prova} → <strong>{r.parola}</strong> <span className="muted">({r.origine})</span>
+          </>
+        ) : null}
+      </p>
+    </div>
+  )
+}
+
 /** Una impostazione: a sinistra il nome e il comando, a destra a cosa serve e un esempio con le regole di adesso. */
 function Imp({ titolo, spiega, esempio, children }: { titolo: string; spiega: React.ReactNode; esempio?: React.ReactNode; children: React.ReactNode }): React.JSX.Element {
   return (
@@ -434,7 +550,7 @@ function Impostazioni({ ctx, f, setF }: { ctx: Contesto; f: Fusione; setF: (p: P
       <h4>Quanto sono lunghe le parole</h4>
       <Imp
         titolo="Parole normali (lettere)"
-        spiega="Fra le parole possibili si preferisce quella più vicina alla lunghezza giusta; quelle oltre la massima si scartano."
+        spiega="Fra le parole possibili si preferisce quella più vicina alla lunghezza giusta. Se una parola finita supera la massima, si accorcia togliendo lettere dal centro: per decidere tu cosa tenere, usa «Come tagliare le parole» qui sotto."
         esempio={<>Adesso: meglio {f.lunghezza.ideale} lettere, mai più di {f.lunghezza.max}.</>}
       >
         <span className="lingua-coppia">
@@ -456,6 +572,8 @@ function Impostazioni({ ctx, f, setF }: { ctx: Contesto; f: Fusione; setF: (p: P
           <Numero valore={f.corta.max} aria="Lunghezza massima delle parole corte" onChange={(n) => setF({ corta: { ...f.corta, max: n } })} />
         </span>
       </Imp>
+
+      <ComeTagliare ctx={ctx} f={f} setF={setF} />
 
       <h4>Parole da evitare</h4>
       <Imp

@@ -124,6 +124,29 @@ export interface Fusione {
   gruppoPredefinito: string
   /** Sillabe, lingua di mezzo, inversione (vedi Nascita). */
   nascita?: Nascita
+  /**
+   * La parola finita più lunga della massima: si taglia al centro (restano inizio e fine), si taglia in fondo,
+   * oppure si scarta (com'era prima). Di base si taglia al centro.
+   */
+  taglio?: 'centro' | 'fine' | 'scarta'
+  /**
+   * Solo le lingue nei loro ruoli, come il metowir originale: se nessuna coppia inizio+fine funziona si prende
+   * la parola di una lingua sola (senza questa opzione si mescolano prima due lingue qualsiasi del gruppo).
+   */
+  ruoliRigidi?: boolean
+  /**
+   * Quali lettere prendere dalla parola di ogni lingua (per codice): dalla posizione `da` alla `a` (contando da 1,
+   * i suoni di più lettere contano uno). Con `mischia` le lettere prese si rimescolano (consonante-vocale);
+   * se più lingue della stessa parola le hanno mischiate, si mescolano anche fra loro.
+   */
+  pezzi?: Record<string, Pezzo>
+}
+
+/** Le lettere da prendere dalla parola di una lingua. */
+export interface Pezzo {
+  da: number
+  a: number
+  mischia?: boolean
 }
 
 /** Parola di partenza: solo la parola, o con la glossa (il significato preciso). */
@@ -143,6 +166,8 @@ export interface Candidato {
   pz?: string | null
   /** Inizio e fine scambiati rispetto al gruppo (l'inizio viene da una lingua della mescola). */
   inv?: boolean
+  /** Era più lunga della massima ed è stata tagliata. */
+  tagliata?: boolean
 }
 
 export interface Generata {
@@ -367,11 +392,70 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
       if (ultima.slice(-1) === prima[0]) y[0] = y[0].slice(1) || ''
       else if (sep) x.push(sep)
     }
-    let w = x.join('') + y.join('')
+    return rifinisci(x.join('') + y.join(''))
+  }
+
+  /** Le proprietà della lingua sulla parola unita: segni doppi o ai bordi, tre lettere uguali di fila, finale morbido. */
+  function rifinisci(w: string, max = Infinity): string {
     if (reSep && reSepInizio && reSepFine) w = w.replace(reSep, sep).replace(reSepInizio, '').replace(reSepFine, '')
     w = w.replace(reTreVocali, '$1$1').replace(reTreConsonanti, '$1$1')
-    if (fusione.finaleMorbido) w = w.replace(reMorbido, `$1$2${fusione.appoggio}`)
+    if (fusione.finaleMorbido) {
+      const m = w.replace(reMorbido, `$1$2${fusione.appoggio}`)
+      if (m.length <= max) w = m
+    }
     return w
+  }
+
+  /**
+   * La parola finita più lunga di `max` si taglia (senza spezzare i suoni di più lettere):
+   * al centro (si tolgono le lettere di mezzo, restano l'inizio e la fine) o in fondo. Poi si rifinisce.
+   */
+  function taglia(w: string, max: number): string {
+    if (w.length <= max) return w
+    const L = lettere(w)
+    if (fusione.taglio === 'fine') while (L.join('').length > max && L.length > 1) L.pop()
+    else while (L.join('').length > max && L.length > 2) L.splice(Math.floor((L.length - 1) / 2), 1)
+    let out = rifinisci(L.join(''), max)
+    while (out.length > max && out.length > 1) out = out.slice(0, -1)
+    return out
+  }
+
+  /** Le lettere dalla posizione da alla a (se la parola è più corta, le ultime che ci stanno). */
+  function pezzoDa(t: string, p: Pezzo): string {
+    const L = lettere(t)
+    const n = Math.max(1, p.a - p.da + 1)
+    let i = Math.max(0, p.da - 1)
+    if (i + n > L.length) i = Math.max(0, L.length - n)
+    return L.slice(i, i + n).join('')
+  }
+
+  /**
+   * Le lettere dei pezzi da mischiare si rimescolano insieme, alternando consonanti e vocali, e tornano
+   * nei loro posti (ogni pezzo con lo stesso numero di lettere). Sempre uguale per la stessa parola.
+   */
+  function mischiaPezzi(pezzi: string[], quali: boolean[], chiave: string): string[] {
+    if (!quali.some(Boolean)) return pezzi
+    const rnd = casuale(seme(chiave + '|mischia'))
+    const mescola = (a: string[]): string[] => {
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1))
+        ;[a[i], a[j]] = [a[j], a[i]]
+      }
+      return a
+    }
+    const parti = pezzi.map((p, i) => (quali[i] ? lettere(p) : []))
+    const tutte = parti.flat()
+    const cons = mescola(tutte.filter((l) => !vocale(l)))
+    const voc = mescola(tutte.filter((l) => vocale(l)))
+    const seq: string[] = []
+    let vTurno = voc.length > cons.length
+    while (cons.length || voc.length) {
+      const da = (vTurno && voc.length) || !cons.length ? voc : cons
+      seq.push(da.shift()!)
+      vTurno = da === cons
+    }
+    let k = 0
+    return pezzi.map((p, i) => (quali[i] ? seq.slice(k, (k += parti[i].length)).join('') : p))
   }
 
   function gruppoDi(campo: string): GruppoCampi | undefined {
@@ -402,15 +486,22 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
       const pz = fonteDi(fonti, z)
       const tz = pz ? trascriviIn(z, pz) : ''
       if (tz) {
-        mezzo = { z, pz, pezzo: limita(centro(tz, Math.max(1, nascita.sillabeMezzo)), tz, 'centro', nascita.lettereMezzo) }
+        const scelto = fusione.pezzi?.[z]
+        mezzo = {
+          z,
+          pz,
+          pezzo: scelto ? pezzoDa(tz, scelto) : limita(centro(tz, Math.max(1, nascita.sillabeMezzo)), tz, 'centro', nascita.lettereMezzo)
+        }
         break
       }
     }
     /** Le coppie [inizio, fine] da provare: come sempre, o con il numero di sillabe scelto. */
-    const coppie = (ta: string, tb: string): [string, string][] => {
+    const coppie = (a: string, ta: string, b: string, tb: string): [string, string][] => {
+      const pa = fusione.pezzi?.[a]
+      const pb = fusione.pezzi?.[b]
       const tutte = coppieGrezze(ta, tb).map(([x, y]): [string, string] => [
-        limita(x, ta, 'inizio', nascita.lettereRadice),
-        limita(y, tb, 'fine', nascita.lettereMescola)
+        pa ? pezzoDa(ta, pa) : limita(x, ta, 'inizio', nascita.lettereRadice),
+        pb ? pezzoDa(tb, pb) : limita(y, tb, 'fine', nascita.lettereMescola)
       ])
       return tutte.filter(([x, y], i) => tutte.findIndex(([p, q]) => p === x && q === y) === i)
     }
@@ -437,26 +528,49 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     /** Le parole da una lingua per l'inizio (a) e una per la fine (b). */
     const parole = (a: string, pa: string, ta: string, b: string, pb: string, tb: string, inv: boolean): Candidato[] => {
       const questa: Candidato[] = []
-      for (const [x, y] of coppie(ta, tb)) {
-        const w = mezzo ? fondi(fondi(x, mezzo.pezzo), y) : fondi(x, y)
-        if (w.length < 2 || w.length > lim.max) continue
+      const mz = mezzo
+      for (const [x0, y0] of coppie(a, ta, b, tb)) {
+        // le lettere delle lingue «mischiate» si rimescolano (insieme, se sono più d'una)
+        const mis = (c: string | undefined): boolean => !!(c && fusione.pezzi?.[c]?.mischia)
+        const [x, z, y] = mischiaPezzi([x0, mz?.pezzo ?? '', y0], [mis(a), mis(mz?.z), mis(b)], chiave)
+        // prima si mescola (inizio + mezzo + fine, con le proprietà della lingua), poi se serve si taglia
+        const piena = mz ? fondi(fondi(x, z), y) : fondi(x, y)
+        if (fusione.taglio === 'scarta' && piena.length > lim.max) continue
+        const w = taglia(piena, lim.max)
+        if (w.length < 2) continue
         if (w === ta || w === tb) continue // deve essere una parola nuova, non quella di partenza
         if (!questa.some((q) => q.w === w))
-          questa.push({ w, r: a, m: b, pr: pa, pm: pb, ...(mezzo ? { z: mezzo.z, pz: mezzo.pz } : {}), ...(inv ? { inv } : {}) })
+          questa.push({
+            w,
+            r: a,
+            m: b,
+            pr: pa,
+            pm: pb,
+            ...(mz ? { z: mz.z, pz: mz.pz } : {}),
+            ...(inv ? { inv } : {}),
+            ...(w !== piena ? { tagliata: true } : {})
+          })
       }
+      // si taglia solo se serve: se con queste lingue qualche parola sta già nella lunghezza, le tagliate non servono
+      const intere = questa.filter((c) => !c.tagliata)
+      const scelte = intere.length ? intere : questa
       // a parità di lingue, prima le parole di lunghezza «giusta»
-      return questa.sort((p, q) => Math.abs(p.w.length - lim.ideale) - Math.abs(q.w.length - lim.ideale))
+      return scelte.sort((p, q) => Math.abs(p.w.length - lim.ideale) - Math.abs(q.w.length - lim.ideale))
     }
     const troppoSimile = (c: Candidato, ta: string, tb: string): boolean => {
       const soglia = nascita.somiglianza / 100
       return somiglianza(c.w, ta) >= soglia || somiglianza(c.w, tb) >= soglia
     }
-    for (const r of ordR) {
+    // le coppie di lingue nell'ordine scelto; la stessa lingua per inizio e fine solo come ultima riserva
+    const coppieLingue = ordR.flatMap((r) => ordM.map((m): [string, string] => [r, m]))
+    const ordinate = [...coppieLingue.filter(([r, m]) => r !== m), ...coppieLingue.filter(([r, m]) => r === m)]
+    for (const [r, m] of ordinate) {
       const pr = fonteDi(fonti, r)
       if (!pr) continue
       const tr = trascriviIn(r, pr)
-      if (!tr || tr.length < 2) continue
-      for (const m of ordM) {
+      // anche una lettera sola va bene come inizio (inglese I → i); il metowir originale ne voleva almeno due
+      if (!tr || (fusione.ruoliRigidi && tr.length < 2)) continue
+      {
         const pm = fonteDi(fonti, m)
         if (!pm) continue
         const tm = trascriviIn(m, pm)
@@ -469,6 +583,20 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
           out.push(...dritte.filter(ok), ...rovesce.filter(ok), ...dritte.filter((c) => !ok(c)), ...rovesce.filter((c) => !ok(c)))
         } else out.push(...dritte, ...rovesce)
       }
+    }
+    if (!out.length && !fusione.ruoliRigidi) {
+      // con le lingue del gruppo nei loro ruoli non viene niente (es. nessuna lingua dell'inizio ha la parola):
+      // si mescolano comunque due lingue diverse del gruppo, prima di arrendersi a una lingua sola
+      const tutte = [...new Set([...ordR, ...ordM, ...ordZ])].filter(ha)
+      for (const a of tutte)
+        for (const b of tutte) {
+          if (a === b) continue
+          const pa = fonteDi(fonti, a)
+          const pb = fonteDi(fonti, b)
+          const ta = trascriviIn(a, pa)
+          const tb = trascriviIn(b, pb)
+          if (ta && tb) out.push(...parole(a, pa, ta, b, pb, tb, false))
+        }
     }
     if (!out.length) {
       // una sola lingua disponibile: la parola trascritta, accorciata
@@ -488,6 +616,7 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     if (c.z) s += ` + mezzo ${abbr(c.z)} ${c.pz}`
     if (c.m) s += ` + ${abbr(c.m)} ${c.pm} «${glossaDi(fonti[c.m]) || significato}»`
     if (c.inv) s += ' (invertita)'
+    if (c.tagliata) s += ' (accorciata)'
     return s
   }
 
@@ -535,6 +664,9 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     centro,
     limita,
     fondi,
+    taglia,
+    pezzoDa,
+    mischiaPezzi,
     candidati,
     genera,
     gruppoDi

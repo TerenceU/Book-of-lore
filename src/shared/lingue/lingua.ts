@@ -1,6 +1,6 @@
 // File di una lingua inventata: .bookoflore/lingue/<id della scheda>.json.
 // Contiene come funziona la lingua e il suo dizionario. Le regole scritte a parole stanno invece nel testo della scheda.
-import { fusionePredefinita, NASCITA_BASE, type Fusione, type GruppoCampi, type Lettere, type Nascita } from './fusione'
+import { fusionePredefinita, NASCITA_BASE, type Fusione, type GruppoCampi, type Lettere, type Nascita, type Pezzo } from './fusione'
 import { TEMPI, type Coniugazione, type Tempo } from './coniugazioni'
 import { SORGENTI_INIZIALI, type Sorgente } from './sorgenti'
 import { semplifica, type Passo } from './trascrivi'
@@ -231,7 +231,9 @@ function pulisciFusione(v: unknown): Fusione {
           ...pulisciPesi(g.pesi)
         }))
       : d.gruppiCampi,
-    ...(isObj(v.nascita) ? { nascita: pulisciNascita(v.nascita) } : {})
+    ...(isObj(v.nascita) ? { nascita: pulisciNascita(v.nascita) } : {}),
+    ...(v.taglio === 'fine' || v.taglio === 'centro' || v.taglio === 'scarta' ? { taglio: v.taglio } : {}),
+    ...(isObj(v.pezzi) ? { pezzi: pulisciPezzi(v.pezzi) } : {})
   }
 }
 
@@ -247,6 +249,20 @@ function pulisciPesi(v: unknown): { pesi?: GruppoCampi['pesi'] } {
     if (Object.values(m).some((x) => x > 0)) pesi[ruolo] = m
   }
   return Object.keys(pesi).length ? { pesi } : {}
+}
+
+/** Le posizioni per lingua: da 1 a 30, «da» non dopo «a». */
+function pulisciPezzi(v: Record<string, unknown>): Record<string, Pezzo> {
+  const out: Record<string, Pezzo> = {}
+  for (const [c, p] of Object.entries(v)) {
+    if (!isObj(p)) continue
+    const n = (x: unknown): number => Math.min(30, Math.max(1, Math.round(Number(x)) || 1))
+    let da = n(p.da)
+    let a = n(p.a)
+    if (da > a) [da, a] = [a, da]
+    out[c] = { da, a, ...(p.mischia === true ? { mischia: true } : {}) }
+  }
+  return out
 }
 
 function pulisciNascita(v: Record<string, unknown>): Nascita {
