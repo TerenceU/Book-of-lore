@@ -20,6 +20,10 @@ export const EDITOR_ACTIONS: Record<EditorShortcutId, (ed: Editor) => boolean> =
   orderedList: (ed) => ed.chain().focus().toggleOrderedList().run(),
   blockquote: (ed) => ed.chain().focus().toggleBlockquote().run(),
   rule: (ed) => ed.chain().focus().setHorizontalRule().run(),
+  alignLeft: (ed) => ed.chain().focus().toggleTextAlign('left').run(),
+  alignCenter: (ed) => ed.chain().focus().toggleTextAlign('center').run(),
+  alignRight: (ed) => ed.chain().focus().toggleTextAlign('right').run(),
+  alignJustify: (ed) => ed.chain().focus().toggleTextAlign('justify').run(),
   undo: (ed) => ed.chain().focus().undo().run(),
   redo: (ed) => ed.chain().focus().redo().run()
 }

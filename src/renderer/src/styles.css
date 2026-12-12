@@ -926,6 +926,10 @@ input[type='radio'] {
   z-index: 2;
   background: var(--page);
 }
+.toolbar .align-icon {
+  display: block;
+  margin: 0 auto;
+}
 .toolbar button {
   border: 1px solid transparent;
   background: none;
@@ -2069,6 +2073,11 @@ input[type='radio'] {
 .writing .editor .ProseMirror h3 + p,
 .writing .editor .ProseMirror hr + p {
   text-indent: 0;
+}
+/* centrato o a destra: niente rientro della prima riga, starebbe storto */
+.editor .ProseMirror [data-align='center'],
+.editor .ProseMirror [data-align='right'] {
+  text-indent: 0 !important;
 }
 .writing.font-macchina .editor .ProseMirror {
   font-family: 'Courier Prime', 'Courier New', Courier, monospace;

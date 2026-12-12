@@ -1,8 +1,9 @@
 // Esportazione del manoscritto in PDF, impaginato come il documento Word: libro → atti → capitoli → scene.
 // Qui si prepara solo la descrizione del documento per pdfmake; il PDF lo fanno pdfRender (app) o i test (Node).
 
-import { marked, type Token, type Tokens } from 'marked'
+import type { Token, Tokens } from 'marked'
 import { togliSegni } from './lingue/segno'
+import { lexAligned, tokenAlign } from './align'
 import type { Content, ContentText, Style, TDocumentDefinitions } from 'pdfmake/interfaces'
 import {
   type ExportLayout,
@@ -102,17 +103,24 @@ export function markdownToPdf(md: string, g: Geometry, headingBase = 2): Content
   const blocks = (tokens: Token[], quote = false): void => {
     for (const t of tokens) {
       switch (t.type) {
-        case 'paragraph':
+        case 'paragraph': {
+          const a = tokenAlign(t)
+          // centrato o a destra: niente rientro della prima riga
+          const centred = a === 'center' || a === 'right'
           out.push({
             text: runs((t as Tokens.Paragraph).tokens, quote ? { italics: true } : {}) as Inline,
-            leadingIndent: indent && !quote ? indentPt : 0,
-            margin: quote ? [PT_PER_CM, 0, PT_PER_CM, after] : after ? [0, 0, 0, after] : undefined
+            leadingIndent: indent && !quote && !centred ? indentPt : 0,
+            margin: quote ? [PT_PER_CM, 0, PT_PER_CM, after] : after ? [0, 0, 0, after] : undefined,
+            ...(a ? { alignment: a } : {})
           })
           indent = true
           break
+        }
         case 'heading': {
           const h = t as Tokens.Heading
-          out.push(heading(runs(h.tokens) as Inline, headingBase + h.depth - 1))
+          const hd = heading(runs(h.tokens) as Inline, headingBase + h.depth - 1)
+          const a = tokenAlign(t)
+          out.push(a ? { ...hd, alignment: a } : hd)
           indent = false
           break
         }
@@ -158,7 +166,7 @@ export function markdownToPdf(md: string, g: Geometry, headingBase = 2): Content
     }
   }
   // il testo nelle lingue inventate esce in corsivo
-  blocks(marked.lexer(togliSegni(stripWikiLinks(md), true), { gfm: true }))
+  blocks(lexAligned(togliSegni(stripWikiLinks(md), true)))
   return out
 }
 

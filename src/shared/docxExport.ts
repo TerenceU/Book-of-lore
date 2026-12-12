@@ -17,8 +17,9 @@ import {
   Paragraph,
   TextRun
 } from 'docx'
-import { marked, type Token, type Tokens } from 'marked'
+import type { Token, Tokens } from 'marked'
 import { togliSegni } from './lingue/segno'
+import { type Align, lexAligned, tokenAlign } from './align'
 import {
   type ExportLayout,
   type ExportNode,
@@ -115,6 +116,13 @@ const separatorLine = (): Paragraph =>
     children: []
   })
 
+const DOCX_ALIGN: Record<Align, (typeof AlignmentType)[keyof typeof AlignmentType]> = {
+  left: AlignmentType.LEFT,
+  center: AlignmentType.CENTER,
+  right: AlignmentType.RIGHT,
+  justify: AlignmentType.JUSTIFIED
+}
+
 /** Paragrafi Word dal Markdown di una scena. `headingBase` è il livello di titolo da usare per i # dentro la scena. */
 export function markdownToParagraphs(md: string, headingBase = 2, ctx?: Ctx): Paragraph[] {
   const out: Paragraph[] = []
@@ -128,13 +136,26 @@ export function markdownToParagraphs(md: string, headingBase = 2, ctx?: Ctx): Pa
   const blocks = (tokens: Token[], quote = false): void => {
     for (const t of tokens) {
       switch (t.type) {
-        case 'paragraph':
-          para(runs((t as Tokens.Paragraph).tokens, quote ? { italics: true } : {}), quote ? { indent: { left: CM, right: CM } } : {})
+        case 'paragraph': {
+          const a = tokenAlign(t)
+          const al = a ? { alignment: DOCX_ALIGN[a] } : {}
+          // centrato o a destra: niente rientro della prima riga
+          const noIndent = a === 'center' || a === 'right' ? { indent: { firstLine: 0 } } : {}
+          para(runs((t as Tokens.Paragraph).tokens, quote ? { italics: true } : {}), {
+            ...(quote ? { indent: { left: CM, right: CM } } : noIndent),
+            ...al
+          })
           break
+        }
         case 'heading': {
           const h = t as Tokens.Heading
           out.push(
-            new Paragraph({ heading: HEADINGS[Math.min(3, headingBase + h.depth - 1)], children: runs(h.tokens), ...takeBreak(ctx) })
+            new Paragraph({
+              heading: HEADINGS[Math.min(3, headingBase + h.depth - 1)],
+              children: runs(h.tokens),
+              ...(tokenAlign(t) ? { alignment: DOCX_ALIGN[tokenAlign(t)!] } : {}),
+              ...takeBreak(ctx)
+            })
           )
           indent = false
           break
@@ -184,7 +205,7 @@ export function markdownToParagraphs(md: string, headingBase = 2, ctx?: Ctx): Pa
     }
   }
   // il testo nelle lingue inventate esce in corsivo
-  blocks(marked.lexer(togliSegni(stripWikiLinks(md), true), { gfm: true }))
+  blocks(lexAligned(togliSegni(stripWikiLinks(md), true)))
   return out
 }
 

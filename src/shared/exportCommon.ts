@@ -1,6 +1,7 @@
 // Parti comuni alle esportazioni del manoscritto (Word e PDF).
 
 import type { Level } from './manuscript'
+import { stripAlign } from './align'
 
 export interface ExportNode {
   kind: 'group' | 'scene'
@@ -154,7 +155,7 @@ export function normalizeLayout(l: Partial<ExportLayout> | undefined): ExportLay
 
 /** Il testo semplice di un pezzo di Markdown (per contare parole e battute). */
 function plainText(md: string): string {
-  return stripWikiLinks(md)
+  return stripAlign(stripWikiLinks(md))
     .replace(/^\s*(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
     .replace(/[*_~`]/g, '')
     .replace(/^\s*-{3,}\s*$/gm, '')

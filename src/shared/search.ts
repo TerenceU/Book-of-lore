@@ -2,6 +2,7 @@
 
 import MiniSearch from 'minisearch'
 import { togliSegni } from './lingue/segno'
+import { stripAlign } from './align'
 import { Frontmatter } from './note'
 import { WIKILINK_RE, parseWikiLink } from './links'
 
@@ -35,7 +36,7 @@ export function fold(s: string): string {
 
 /** Testo leggibile da Markdown: niente simboli di formattazione, i collegamenti diventano il loro testo. */
 export function markdownToText(md: string): string {
-  return togliSegni(md)
+  return stripAlign(togliSegni(md))
     .replace(WIKILINK_RE, (raw) => {
       const l = parseWikiLink(raw)
       return l ? (l.alias ?? l.target.split('/').pop()!) : raw

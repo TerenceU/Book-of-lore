@@ -9,6 +9,7 @@ import { LinguaMark } from './linguaMark'
 import { vociLingue } from './linguaAzioni'
 import { Autocorrect } from './autocorrect'
 import { Shortcuts, EDITOR_ACTIONS } from './shortcuts'
+import { AlignedHeading, AlignedParagraph, TextAlign } from './textAlign'
 import { BUTTON_SHORTCUTS, EDITOR_SHORTCUTS, type EditorShortcutId, buttonAttrs, keyAttrs, titleWith } from '../shortcuts'
 import { Proofing, blockText, proofAt, refreshMeta } from './proofing'
 import { DictionaryPanel, type DictionaryTarget } from '../ui/DictionaryPanel'
@@ -62,8 +63,13 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     extensions: [
       StarterKit.configure({
         link: { openOnClick: false, autolink: true, HTMLAttributes: { target: '_blank', rel: 'noopener' } },
-        heading: { levels: [1, 2, 3, 4] }
+        // paragrafi e titoli arrivano sotto, con l'allineamento nel Markdown
+        paragraph: false,
+        heading: false
       }),
+      AlignedParagraph,
+      AlignedHeading.configure({ levels: [1, 2, 3, 4] }),
+      TextAlign,
       Markdown.configure({ markedOptions: { gfm: true } }),
       Placeholder.configure({ placeholder: placeholder ?? "Scrivi qui… usa [[Nome]] per collegare un'altra scheda." }),
       WikiLink.configure({
@@ -446,11 +452,15 @@ const Toolbar = memo(function Toolbar({ editor, worldNames, path }: { editor: Ed
       bulletList: e.isActive('bulletList'),
       orderedList: e.isActive('orderedList'),
       blockquote: e.isActive('blockquote'),
+      alignLeft: e.isActive({ textAlign: 'left' }),
+      alignCenter: e.isActive({ textAlign: 'center' }),
+      alignRight: e.isActive({ textAlign: 'right' }),
+      alignJustify: e.isActive({ textAlign: 'justify' }),
       lingua: e.isActive('lingua')
     })
   })
   /** Un pulsante legato a una scorciatoia: stesso comando, e il tasto si vede tenendo premuto Ctrl. */
-  const b = (label: string, id: EditorShortcutId, active: boolean): React.JSX.Element => (
+  const b = (label: React.ReactNode, id: EditorShortcutId, active: boolean): React.JSX.Element => (
     <button
       type="button"
       title={titleWith(EDITOR_SHORTCUTS[id])}
@@ -479,6 +489,11 @@ const Toolbar = memo(function Toolbar({ editor, worldNames, path }: { editor: Ed
       {b('❝', 'blockquote', on.blockquote)}
       {b('—', 'rule', false)}
       <span className="sep" />
+      {b(<AlignIcon kind="left" />, 'alignLeft', on.alignLeft)}
+      {b(<AlignIcon kind="center" />, 'alignCenter', on.alignCenter)}
+      {b(<AlignIcon kind="right" />, 'alignRight', on.alignRight)}
+      {b(<AlignIcon kind="justify" />, 'alignJustify', on.alignJustify)}
+      <span className="sep" />
       {b('↶', 'undo', false)}
       {b('↷', 'redo', false)}
       <span className="sep" />
@@ -499,3 +514,17 @@ const Toolbar = memo(function Toolbar({ editor, worldNames, path }: { editor: Ed
     </div>
   )
 })
+
+/** Quattro righe come nei programmi di scrittura: dove stanno dice l'allineamento. */
+function AlignIcon({ kind }: { kind: 'left' | 'center' | 'right' | 'justify' }): React.JSX.Element {
+  const lines = [14, 9, 14, 9]
+  return (
+    <svg className="align-icon" viewBox="0 0 14 12" width="14" height="12" aria-hidden="true">
+      {lines.map((w, i) => {
+        const len = kind === 'justify' ? 14 : w
+        const x = kind === 'center' ? (14 - len) / 2 : kind === 'right' ? 14 - len : 0
+        return <rect key={i} x={x} y={i * 3 + 0.5} width={len} height="1.5" rx="0.5" fill="currentColor" />
+      })}
+    </svg>
+  )
+}

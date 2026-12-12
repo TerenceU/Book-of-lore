@@ -48,6 +48,11 @@ export const EDITOR_SHORTCUTS = {
   orderedList: { id: 'orderedList', combo: c('Digit7', '7', { shift: true }), label: 'Elenco numerato', group: 'testo' },
   blockquote: { id: 'blockquote', combo: k('B', { shift: true }), label: 'Citazione', group: 'testo' },
   rule: { id: 'rule', combo: k('H', { shift: true }), label: 'Linea divisoria', group: 'testo' },
+  // con Alt e un numero: i numeri contano per posizione, quindi vanno con ogni tastiera
+  alignLeft: { id: 'alignLeft', combo: c('Digit1', '1', { alt: true }), label: 'Allinea a sinistra', group: 'testo' },
+  alignCenter: { id: 'alignCenter', combo: c('Digit2', '2', { alt: true }), label: 'Centra', group: 'testo' },
+  alignRight: { id: 'alignRight', combo: c('Digit3', '3', { alt: true }), label: 'Allinea a destra', group: 'testo' },
+  alignJustify: { id: 'alignJustify', combo: c('Digit4', '4', { alt: true }), label: 'Giustifica', group: 'testo' },
   undo: { id: 'undo', combo: k('Z'), label: 'Annulla', group: 'testo' },
   redo: { id: 'redo', combo: k('Y'), label: 'Ripeti', group: 'testo' }
 } satisfies Record<string, Shortcut>
