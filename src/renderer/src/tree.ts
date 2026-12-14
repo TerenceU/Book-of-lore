@@ -87,17 +87,22 @@ export function buildTree(): TreeNode[] {
   return [...typed, ...other, ...sortNodes(rootNotes)]
 }
 
-/** Voce di menu per scegliere una cartella dentro `node`: senza sottocartelle è una voce semplice,
- *  altrimenti un sottomenu con «Qui» in cima e poi le sottocartelle (anche quelle delle note cartella). */
-export function folderMenu(node: TreeNode, label: string, onPick: (folder: string) => void): MenuItem {
-  const subs = node.children.filter((c) => c.kind === 'folder')
-  if (!subs.length) return { label, action: () => onPick(node.path) }
+/**
+ * Voce di menu per scegliere dove creare dentro `node`: senza figli è una voce semplice, altrimenti un sottomenu
+ * con «Qui» in cima e poi tutti i figli, cartelle e schede. Una scheda semplice scelta come contenitore arriva con
+ * `isNote`: chi crea la trasforma in nota cartella (vault.makeFolderNote), così diventa la madre della nuova scheda.
+ * `busy`: la scheda aperta nell'editor, che non si può spostare mentre la si scrive (resta visibile ma spenta).
+ */
+export function folderMenu(node: TreeNode, label: string, onPick: (path: string, isNote: boolean) => void, busy?: string): MenuItem {
+  if (node.kind === 'note')
+    return node.path === busy ? { label: `${label} (è questa scheda)`, disabled: true } : { label, action: () => onPick(node.path, true) }
+  if (!node.children.length) return { label, action: () => onPick(node.path, false) }
   return {
     label,
     children: [
-      { label: `📂 Qui, in «${node.name}»`, action: () => onPick(node.path) },
+      { label: `📂 Qui, in «${node.name}»`, action: () => onPick(node.path, false) },
       { label: '', separator: true },
-      ...subs.map((s) => folderMenu(s, `📁 ${s.name}`, onPick))
+      ...node.children.map((c) => folderMenu(c, `${c.kind === 'folder' ? '📁' : '📄'} ${c.name}`, onPick, busy))
     ]
   }
 }

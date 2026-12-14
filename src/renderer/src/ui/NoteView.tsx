@@ -127,6 +127,8 @@ export function NoteView({ note, onOpenLink, onOpenPath, onRenamed }: Props): Re
             schedule(fm, md)
           }}
           onOpenLink={onOpenLink}
+          onRenamed={onRenamed}
+          notePath={note.path}
         />
       </section>
       <aside className="note-side">

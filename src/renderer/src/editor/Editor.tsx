@@ -46,9 +46,22 @@ interface Props {
   worldNames?: boolean
   /** Il file della scena: per i tic del suo libro e per mostrare un tic scelto nel rapporto. */
   path?: string
+  /** Una scheda ha cambiato percorso (es. diventata nota cartella per fare da contenitore): per le linguette aperte. */
+  onRenamed?: (oldPath: string, newPath: string) => void
+  /** La scheda del Mondo aperta qui: non si può scegliere come contenitore mentre la si scrive. */
+  notePath?: string
 }
 
-export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = false, path }: Props): React.JSX.Element {
+export function Editor({
+  value,
+  onChange,
+  onOpenLink,
+  placeholder,
+  worldNames = false,
+  path,
+  onRenamed,
+  notePath
+}: Props): React.JSX.Element {
   const dialogs = useDialogs()
   const last = useRef(value)
   /** Pannello Dizionario aperto: cosa si cerca e dove sta il testo da sostituire. */
@@ -279,15 +292,15 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
     }
     if (dictWord) items.push({ label: '', separator: true })
     if (selected && selected.length <= 120) {
-      // per ogni tipo si può scegliere la sottocartella (se ce ne sono)
+      // per ogni tipo si può scegliere dove crearla: una cartella o qualsiasi scheda, che diventa contenitore
       const tree = buildTree()
       items.push({
         label: 'Crea nel Mondo',
         children: TYPES.filter((t) => t.id !== 'capitoli').map((t) => {
           const label = `${t.icon} ${t.singular}`
-          const pick = (folder: string): void => void createFromSelection(t, folder, from, to, selected)
+          const pick = (where: string, isNote = false): void => void createFromSelection(t, where, from, to, selected, isNote)
           const root = findFolder(tree, typeFolder(t))
-          return root ? folderMenu(root, label, pick) : { label, action: () => pick(typeFolder(t)) }
+          return root ? folderMenu(root, label, pick, notePath) : { label, action: () => pick(typeFolder(t)) }
         })
       })
       items.push({ label: '', separator: true })
@@ -366,12 +379,26 @@ export function Editor({ value, onChange, onOpenLink, placeholder, worldNames = 
   }
 
   /** Crea una scheda del Mondo col testo selezionato come nome, e al suo posto mette il collegamento. */
-  const createFromSelection = async (type: TypeDef, folder: string, from: number, to: number, text: string): Promise<void> => {
+  /** `where`: la cartella, o la scheda (`isNote`) che diventa nota cartella e fa da contenitore. */
+  const createFromSelection = async (
+    type: TypeDef,
+    where: string,
+    from: number,
+    to: number,
+    text: string,
+    isNote = false
+  ): Promise<void> => {
     if (!editor) return
     const name = text.replace(/[[\]|#]/g, '').trim()
     if (!name) return
     try {
       const existing = vault.resolve(name)
+      let folder = where
+      if (!existing && isNote) {
+        const np = await vault.makeFolderNote(where)
+        if (np !== where) onRenamed?.(where, np)
+        folder = dirName(np)
+      }
       const path = existing ? existing.path : await vault.createNote(folder, name, type)
       const target = vault.linkTextFor(path)
       editor

@@ -244,7 +244,7 @@ export function WritingView({ note, onOpenLink, onOpenPath, onRenamed, active = 
         )}
       </header>
       <section className="writing-page" style={{ fontSize: `${stats.zoom * 100}%` }} aria-label="Testo della scena">
-        <Editor key={note.path} value={body} onChange={onText} onOpenLink={onOpenLink} placeholder="C'era una volta…" worldNames path={note.path} />
+        <Editor key={note.path} value={body} onChange={onText} onOpenLink={onOpenLink} placeholder="C'era una volta…" worldNames path={note.path} onRenamed={onRenamed} />
       </section>
       {active && slot
         ? createPortal(
