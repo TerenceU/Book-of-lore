@@ -1,6 +1,6 @@
 // Diario di scrittura: serie, ultimi 12 mesi, parole per libro, e le preferenze che decidono la serie.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { WritingPrefs, dayKey, streakInfo, wordsByBook, wordsInLast } from '@shared/manuscript'
 import { setWritingPrefs, useWriting, useWritingPrefs } from '../writingStore'
 import { Modal } from './dialogs'
@@ -100,10 +100,6 @@ export function WritingDiary({ onClose }: { onClose: () => void }): React.JSX.El
 }
 
 function Heatmap({ days, prefs, today }: { days: Record<string, number>; prefs: WritingPrefs; today: Date }): React.JSX.Element {
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (box.current) box.current.scrollLeft = box.current.scrollWidth
-  }, [])
   // 53 settimane, da lunedì; l'ultima colonna contiene oggi
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 52 * 7)
@@ -140,21 +136,19 @@ function Heatmap({ days, prefs, today }: { days: Record<string, number>; prefs: 
           Meno {[0, 1, 2, 3, 4].map((l) => <i key={l} className={'l' + l} />)} Più
         </span>
       </div>
-      <div className="heat-scroll" ref={box}>
-        <div className="heat-grid">
-          {weeks.map((w, i) => (
-            <div key={i} className="heat-col">
-              <span className="heat-month">{w.month ?? ''}</span>
-              {w.cells.map((c) => (
-                <i
-                  key={c.key}
-                  className={c.future ? 'future' : 'l' + level(c.n) + (c.key === todayKey ? ' today' : '')}
-                  title={c.future ? undefined : `${c.key.split('-').reverse().join('/')}: ${fmt(c.n)} parole`}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
+      <div className="heat-grid">
+        {weeks.map((w, i) => (
+          <div key={i} className="heat-col">
+            <span className="heat-month">{w.month ?? ''}</span>
+            {w.cells.map((c) => (
+              <i
+                key={c.key}
+                className={c.future ? 'future' : 'l' + level(c.n) + (c.key === todayKey ? ' today' : '')}
+                title={c.future ? undefined : `${c.key.split('-').reverse().join('/')}: ${fmt(c.n)} parole`}
+              />
+            ))}
+          </div>
+        ))}
       </div>
     </section>
   )
