@@ -175,4 +175,61 @@ describe('scheda di una lingua', () => {
     expect(ebraico).toContain('ch')
     expect(host.querySelector('.lingua-prove')!.textContent).toContain('bayith')
   })
+
+  it('lingua nuova automatica: anteprima della proposta, poi si crea', async () => {
+    render('l3')
+    await aspetta()
+    clic('Automatica')
+    await aspetta(300)
+    expect(host.textContent).toContain('Lingue di partenza')
+    expect(host.textContent).toContain('Suoni')
+    expect(host.querySelectorAll('.lingua-nuova-esempi li').length).toBeGreaterThan(5)
+    const prima = host.querySelector('.lingua-nuova-spiega')!.textContent
+    clic('Altra proposta')
+    await aspetta(100)
+    expect(host.querySelector('.lingua-nuova-spiega')!.textContent).not.toBe(prima)
+    // finché non si crea, nessun file
+    expect(files['.bookoflore/lingue/l3.json']).toBeUndefined()
+    clic('Crea la lingua')
+    await aspetta(500)
+    const l = leggiLingua(files['.bookoflore/lingue/l3.json'])!
+    expect(l.modo).toBe('automatica')
+    expect(l.fusione!.nascita).toBeTruthy()
+    expect(host.textContent).toContain('Forgia')
+  })
+
+  it('lingua figlia: la madre dal campo «Lingue da cui deriva», le parole nascono prima nella madre', async () => {
+    const madre = nuovaLingua('automatica')
+    madre.voci.push({ it: 'cuore', parola: 'lebsen' })
+    files['.bookoflore/lingue/m1.json'] = scriviLingua(madre)
+    vault.load({
+      root: `C:/mondo${++mondo}`,
+      folders: ['Lingue'],
+      files: [
+        { path: 'Lingue/Antico.md', text: '---\nid: m1\ntipo: lingue\n---\n', mtime: 1 },
+        { path: 'Lingue/Nuovo.md', text: '---\nid: f1\ntipo: lingue\npredecessori:\n  - "[[Antico]]"\n---\n', mtime: 1 }
+      ]
+    } as unknown as Parameters<typeof vault.load>[0])
+    render('f1')
+    await aspetta()
+    clic('Automatica')
+    await aspetta(300)
+    expect(host.querySelector<HTMLSelectElement>('.lingua-nuova select')!.value).toBe('m1')
+    expect(host.textContent).toContain('Cambi di suono')
+    expect(host.textContent).toContain('Madre + cambi di suono')
+    clic('Crea la lingua')
+    await aspetta(500)
+    const f = leggiLingua(files['.bookoflore/lingue/f1.json'])!
+    expect(f.fusione!.derivata?.modo).toBe('suono')
+    expect(f.sorgenti!.find((x) => x.codice === f.fusione!.derivata!.codice)?.lingua).toBe('m1')
+    // tradurre «acqua»: la parola nasce prima nella madre, poi nella figlia
+    clic('Traduci')
+    scrivi(host.querySelector('textarea')!, 'cuore acqua')
+    clic('Genera tutte')
+    await aspetta(600)
+    expect(host.querySelector('.lingua-uscita')!.textContent).not.toContain('[')
+    expect(leggiLingua(files['.bookoflore/lingue/m1.json'])!.voci.some((v) => v.it.split('|').includes('acqua'))).toBe(true)
+    const figlia = leggiLingua(files['.bookoflore/lingue/f1.json'])!
+    expect(figlia.voci.find((v) => v.it === 'cuore')?.origine).toMatch(/lebsen con i cambi di suono/)
+  })
 })

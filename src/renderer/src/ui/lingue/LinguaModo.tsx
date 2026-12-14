@@ -5,6 +5,7 @@ import { aggiungiAutomatica, nuovaLingua, type ModoLingua } from '@shared/lingue
 import { salvaLingua, useLingua } from '../../lingueStore'
 import { Modal, useDialogs } from '../dialogs'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../../shortcuts'
+import { PropostaLingua } from './PropostaLingua'
 
 export const DESCRIZIONE: Record<ModoLingua, string> = {
   automatica: 'Le parole nascono da sole fondendo parole vere con lo stesso significato (puoi sempre cambiarle a mano).',
@@ -19,11 +20,24 @@ const rimandate = new Set<string>()
 export function SceltaLingua({ id }: { id: string }): React.JSX.Element | null {
   const dialogs = useDialogs()
   const [chiusa, setChiusa] = useState(rimandate.has(id))
+  const [proposta, setProposta] = useState(false)
   if (chiusa) return null
   const chiudi = (): void => {
     rimandate.add(id)
     setChiusa(true)
   }
+  if (proposta)
+    return (
+      <Modal title="La tua lingua automatica" onClose={chiudi} wide>
+        <PropostaLingua
+          id={id}
+          conferma="Crea la lingua"
+          indietro="Indietro"
+          onIndietro={() => setProposta(false)}
+          onUsa={(l) => salvaLingua(id, l, dialogs.toast)}
+        />
+      </Modal>
+    )
   return (
     <Modal title="Come vuoi costruire questa lingua?" onClose={chiudi}>
       <div className="lingua-scelta">
@@ -36,7 +50,7 @@ export function SceltaLingua({ id }: { id: string }): React.JSX.Element | null {
               className="lingua-modo"
               title={titleWith(s)}
               {...buttonAttrs(s)}
-              onClick={() => salvaLingua(id, nuovaLingua(m), dialogs.toast)}
+              onClick={() => (m === 'automatica' ? setProposta(true) : salvaLingua(id, nuovaLingua(m), dialogs.toast))}
             >
               <strong>{NOME[m]}</strong>
               <span>{DESCRIZIONE[m]}</span>
@@ -58,6 +72,7 @@ export function SceltaLingua({ id }: { id: string }): React.JSX.Element | null {
 export function LinguaModo({ id }: { id: string }): React.JSX.Element | null {
   const dialogs = useDialogs()
   const lingua = useLingua(id)
+  const [proposta, setProposta] = useState(false)
   if (lingua === undefined) return null
   const cambia = async (m: ModoLingua): Promise<void> => {
     if (!lingua) return salvaLingua(id, nuovaLingua(m), dialogs.toast)
@@ -77,13 +92,45 @@ export function LinguaModo({ id }: { id: string }): React.JSX.Element | null {
     if (ok) salvaLingua(id, m === 'automatica' ? aggiungiAutomatica(lingua) : { ...lingua, modo: 'manuale' }, dialogs.toast)
   }
   return (
-    <label className="lingua-tipo" title={lingua ? DESCRIZIONE[lingua.modo] : 'Scegli come costruire questa lingua'}>
-      <span>Lingua</span>
-      <select value={lingua?.modo ?? ''} aria-label="Tipo di lingua" onChange={(e) => void cambia(e.target.value as ModoLingua)}>
-        {!lingua && <option value="">scegli…</option>}
-        <option value="automatica">automatica</option>
-        <option value="manuale">manuale</option>
-      </select>
-    </label>
+    <>
+      {lingua?.modo === 'automatica' && (
+        <button
+          type="button"
+          className="piccolo"
+          title={titleWith(BS.langPropose, 'Una nuova proposta di impostazioni (anche per farla figlia di un’altra lingua)')}
+          {...buttonAttrs(BS.langPropose)}
+          onClick={() => setProposta(true)}
+        >
+          🎲 Proposta
+        </button>
+      )}
+      {proposta && lingua && (
+        <Modal title="Nuova proposta per questa lingua" onClose={() => setProposta(false)} wide>
+          <p className="muted">
+            Cambiano le impostazioni (lingue di partenza, suoni, grammatica). Le {lingua.voci.length} parole del dizionario restano: per
+            rifarle con le regole nuove, selezionale nel Dizionario e premi «Rigenera».
+          </p>
+          <PropostaLingua
+            id={id}
+            conferma="Usa questa proposta"
+            indietro="Annulla"
+            onIndietro={() => setProposta(false)}
+            onUsa={(l) => {
+              salvaLingua(id, { ...l, voci: lingua.voci }, dialogs.toast)
+              setProposta(false)
+              dialogs.toast('Impostazioni nuove salvate')
+            }}
+          />
+        </Modal>
+      )}
+      <label className="lingua-tipo" title={lingua ? DESCRIZIONE[lingua.modo] : 'Scegli come costruire questa lingua'}>
+        <span>Lingua</span>
+        <select value={lingua?.modo ?? ''} aria-label="Tipo di lingua" onChange={(e) => void cambia(e.target.value as ModoLingua)}>
+          {!lingua && <option value="">scegli…</option>}
+          <option value="automatica">automatica</option>
+          <option value="manuale">manuale</option>
+        </select>
+      </label>
+    </>
   )
 }

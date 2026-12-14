@@ -7,7 +7,7 @@ import type { Generata } from '@shared/lingue/fusione'
 import { testoDi, type Traduzione } from '@shared/lingue/traduttore'
 import { normIt } from '@shared/lingue/italiano'
 import { salvaLingua, useLingua, useLingueVersione } from '../../lingueStore'
-import { caricaCollegate, lingueCollegate, strumentiPer, useVocabolario, type Strumenti } from '../../lingue/strumenti'
+import { caricaCollegate, lingueCollegate, preparaMadre, strumentiPer, useVocabolario, type Strumenti } from '../../lingue/strumenti'
 import { useDialogs } from '../dialogs'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith, type Shortcut } from '../../shortcuts'
 import { LinguaDizionario } from './LinguaDizionario'
@@ -175,13 +175,17 @@ function Traduci({
   const piano = testoDi(r, versoIt)
   const puoGenerare = !versoIt && !!s.motore && !!voc
 
-  const genera = (parole: string[]): void => {
+  const genera = async (parole: string[]): Promise<void> => {
     if (!s.motore || !voc) return
-    const g = generaMancanti(voc, s.motore, lingua.voci, parole, (f) => s.traduttore.voceDi(f) !== undefined, s.riservate)
+    // lingua figlia: le parole nascono prima nella madre, poi qui
+    const sf = (await preparaMadre(lingua, parole, ctx.toast)) ? strumentiPer(lingua) : s
+    if (!sf.motore) return
+    const g = generaMancanti(voc, sf.motore, lingua.voci, parole, (f) => sf.traduttore.voceDi(f) !== undefined, sf.riservate)
     if (g.fatte.length) ctx.salva({ ...lingua, voci: g.voci })
     // mai aprire la Forgia da sola: le parole non trovate restano qui sotto con ⚒
     if (g.fallite.length) setFallite((old) => [...new Set([...old, ...g.fallite])])
-    if (g.fallite.length === 1 && parole.length === 1) ctx.toast(`Non trovo «${g.fallite[0]}» nel vocabolario: puoi forgiarla a mano (⚒ qui sotto)`)
+    if (g.fallite.length === 1 && parole.length === 1)
+      ctx.toast(`Non trovo «${g.fallite[0]}» nel vocabolario: puoi forgiarla a mano (⚒ qui sotto)`)
     else
       ctx.toast(
         [g.fatte.length ? `Nuove parole: ${g.fatte.join(', ')}` : '', g.fallite.length ? `Da forgiare a mano: ${g.fallite.join(', ')}` : '']
@@ -197,7 +201,7 @@ function Traduci({
     if (!pronte.length) return
     const t = window.setTimeout(() => {
       pronte.forEach((w) => tentate.current.add(w))
-      genera(pronte)
+      void genera(pronte)
     }, 700)
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -265,7 +269,7 @@ function Traduci({
               className="primary"
               title={titleWith(BS.langGenerate)}
               {...buttonAttrs(BS.langGenerate)}
-              onClick={() => genera(r.mancanti)}
+              onClick={() => void genera(r.mancanti)}
             >
               ✦ Genera tutte ({r.mancanti.length})
             </button>
@@ -274,11 +278,17 @@ function Traduci({
           )}
           {r.mancanti.map((w) =>
             puoGenerare && fallite.includes(w) ? (
-              <button key={w} type="button" className="piccolo" title="Non trovata nel vocabolario: apri nella Forgia" onClick={() => onForgia(w)}>
+              <button
+                key={w}
+                type="button"
+                className="piccolo"
+                title="Non trovata nel vocabolario: apri nella Forgia"
+                onClick={() => onForgia(w)}
+              >
                 ⚒ {w}
               </button>
             ) : (
-              <button key={w} type="button" className="piccolo" onClick={() => (puoGenerare ? genera([w]) : onForgia(w))}>
+              <button key={w} type="button" className="piccolo" onClick={() => (puoGenerare ? void genera([w]) : onForgia(w))}>
                 + {w}
               </button>
             )
@@ -469,7 +479,11 @@ function Forgia({ ctx, iniziale, onFatto }: { ctx: Contesto; iniziale: string | 
               onFocus={() => (ultimoCampo.current = so.codice)}
               onChange={(e) => cambiaFonte(so.codice, e.target.value)}
             />
-            <span className={'lingua-ruolo' + (ris?.radice === so.codice || ris?.mescola === so.codice || ris?.mezzo === so.codice ? ' on' : '')}>
+            <span
+              className={
+                'lingua-ruolo' + (ris?.radice === so.codice || ris?.mescola === so.codice || ris?.mezzo === so.codice ? ' on' : '')
+              }
+            >
               {ris?.radice === so.codice
                 ? 'radice'
                 : ris?.mescola === so.codice
@@ -491,7 +505,8 @@ function Forgia({ ctx, iniziale, onFatto }: { ctx: Contesto; iniziale: string | 
           >
             {gruppi.map((g) => (
               <option key={g.nome} value={g.nome}>
-                {g.nome} → {g.radice[0] ?? '?'} + {g.mezzo?.length ? g.mezzo[0] + ' + ' : ''}{g.mescola[0] ?? '?'}
+                {g.nome} → {g.radice[0] ?? '?'} + {g.mezzo?.length ? g.mezzo[0] + ' + ' : ''}
+                {g.mescola[0] ?? '?'}
               </option>
             ))}
           </select>

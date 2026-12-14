@@ -112,7 +112,10 @@ export const BUTTON_SHORTCUTS = {
   langRegen: { id: 'langRegen', combo: k('L', { shift: true }), label: 'Rigenera le parole selezionate', group: 'pulsante' },
   langAlt: { id: 'langAlt', combo: k('I', { shift: true }), label: 'Altra fusione per le selezionate', group: 'pulsante' },
   langDelete: { id: 'langDelete', combo: k('M', { shift: true }), label: 'Elimina le parole selezionate', group: 'pulsante' },
-  langMenu: { id: 'langMenu', combo: k('R', { shift: true }), label: 'Lingue: traduci o segna il testo', group: 'pulsante' }
+  langMenu: { id: 'langMenu', combo: k('R', { shift: true }), label: 'Lingue: traduci o segna il testo', group: 'pulsante' },
+  langReroll: { id: 'langReroll', combo: k('A', { alt: true }), label: 'Lingua: altra proposta', group: 'pulsante' },
+  langCreate: { id: 'langCreate', combo: k('C', { alt: true }), label: 'Lingua: usa la proposta', group: 'pulsante' },
+  langPropose: { id: 'langPropose', combo: k('P', { alt: true }), label: 'Lingua: nuova proposta di impostazioni', group: 'pulsante' }
 } satisfies Record<string, Shortcut>
 
 /** Ctrl+Maiusc+F: l'altro modo di aprire la ricerca. */

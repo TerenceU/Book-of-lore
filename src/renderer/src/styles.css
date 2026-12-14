@@ -4115,6 +4115,54 @@ td.lingua-parola {
   width: auto;
 }
 
+/* proposta per una lingua automatica (ui/lingue/PropostaLingua.tsx) */
+.lingua-nuova {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lingua-nuova p {
+  margin: 0;
+}
+.lingua-nuova-campo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.lingua-nuova-campo > span:first-child {
+  min-width: 9rem;
+  font-weight: 600;
+}
+.lingua-nuova-campo select {
+  width: auto;
+}
+.lingua-nuova-modi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+.lingua-nuova-spiega {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lingua-nuova-spiega dt {
+  font-weight: 600;
+}
+.lingua-nuova-spiega dd {
+  margin: 0 0 0 1rem;
+}
+.lingua-nuova-esempi ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 2px 1rem;
+}
+
 /* ---- scheda al passaggio del mouse (ui/PreviewCard.tsx: nel testo e accanto all'elenco, solo PC) ---- */
 .hover-card {
   position: fixed;

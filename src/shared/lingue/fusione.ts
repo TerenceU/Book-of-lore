@@ -45,7 +45,12 @@ function casuale(s: number): () => number {
  * Le lingue di un ruolo nell'ordine in cui provarle. Con i pesi: fra quelle che hanno la parola si estrae (pesato)
  * la prima, poi la seconda…; le lingue a peso zero o senza la parola vengono dopo, come riserva.
  */
-export function ordinePesato(lista: string[], pesi: Record<string, number> | undefined, ha: (c: string) => boolean, chiave: string): string[] {
+export function ordinePesato(
+  lista: string[],
+  pesi: Record<string, number> | undefined,
+  ha: (c: string) => boolean,
+  chiave: string
+): string[] {
   if (!pesi || !lista.some((c) => (pesi[c] ?? 0) > 0)) return lista
   const rnd = casuale(seme(chiave))
   let pool = lista.filter((c) => ha(c) && (pesi[c] ?? 0) > 0)
@@ -140,7 +145,26 @@ export interface Fusione {
    * se più lingue della stessa parola le hanno mischiate, si mescolano anche fra loro.
    */
   pezzi?: Record<string, Pezzo>
+  /** Lingua figlia: le parole vengono dalla lingua madre (una lingua di partenza collegata) e da come la si usa. */
+  derivata?: Derivata
 }
+
+/**
+ * Come una lingua figlia usa la madre (`codice`: la sua lingua di partenza).
+ * - suono: la parola della madre, cambiata dalle regole di trascrizione della madre (i cambi di suono)
+ * - fusa: inizio dalla madre, fine da un'altra lingua (le fusioni di sempre, con la madre fra le lingue dell'inizio)
+ * - misto: di solito come «suono», una parola su `fuse` (di base 3) fusa
+ */
+export interface Derivata {
+  codice: string
+  modo: 'suono' | 'fusa' | 'misto'
+}
+
+export const MODI_DERIVATA: { id: Derivata['modo']; nome: string; spiega: string }[] = [
+  { id: 'suono', nome: 'Madre + cambi di suono', spiega: 'la parola della madre, cambiata da regole fisse: sembra un dialetto' },
+  { id: 'fusa', nome: 'Madre fusa con un’altra', spiega: "l'inizio dalla parola della madre, la fine da un'altra lingua" },
+  { id: 'misto', nome: 'Tutte e due', spiega: "di solito la madre con i cambi di suono, circa una parola su tre fusa con un'altra lingua" }
+]
 
 /** Le lettere da prendere dalla parola di una lingua. */
 export interface Pezzo {
@@ -168,6 +192,8 @@ export interface Candidato {
   inv?: boolean
   /** Era più lunga della massima ed è stata tagliata. */
   tagliata?: boolean
+  /** Parola della lingua madre con i cambi di suono. */
+  der?: boolean
 }
 
 export interface Generata {
@@ -296,7 +322,7 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
   function sillabe(w: string): string[] {
     const L = lettere(w)
     const nuclei: [number, number][] = []
-    for (let i = 0; i < L.length; ) {
+    for (let i = 0; i < L.length;) {
       if (!vocale(L[i])) {
         i++
         continue
@@ -479,6 +505,16 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     const ordZ = ordinePesato(g?.mezzo ?? [], g?.pesi?.mezzo, ha, chiave + '|mezzo')
     const out: Candidato[] = []
     const lim = corto ? fusione.corta : fusione.lunghezza
+    // lingua figlia: prima la parola della madre con i cambi di suono (con «misto», due parole su tre)
+    const der = fusione.derivata
+    if (der && (der.modo === 'suono' || (der.modo === 'misto' && casuale(seme(chiave + '|figlia'))() < 2 / 3))) {
+      const p = fonteDi(fonti, der.codice)
+      const t = p ? trascriviIn(der.codice, p) : ''
+      if (t) {
+        const w = taglia(t, lim.max)
+        out.push({ w, r: der.codice, m: null, pr: p, pm: null, der: true, ...(w !== t ? { tagliata: true } : {}) })
+      }
+    }
     const { sillabeRadice: sR, sillabeMescola: sM, inversione } = nascita
     // la lingua di mezzo: la prima che ha la parola
     let mezzo: { z: string; pz: string; pezzo: string } | null = null
@@ -584,7 +620,7 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
         } else out.push(...dritte, ...rovesce)
       }
     }
-    if (!out.length && !fusione.ruoliRigidi) {
+    if (!out.some((c) => !c.der) && !fusione.ruoliRigidi) {
       // con le lingue del gruppo nei loro ruoli non viene niente (es. nessuna lingua dell'inizio ha la parola):
       // si mescolano comunque due lingue diverse del gruppo, prima di arrendersi a una lingua sola
       const tutte = [...new Set([...ordR, ...ordM, ...ordZ])].filter(ha)
@@ -598,7 +634,7 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
           if (ta && tb) out.push(...parole(a, pa, ta, b, pb, tb, false))
         }
     }
-    if (!out.length) {
+    if (!out.some((c) => !c.der)) {
       // una sola lingua disponibile: la parola trascritta, accorciata
       for (const l of [...ordR, ...ordM]) {
         const p = fonteDi(fonti, l)
@@ -612,6 +648,7 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
 
   const abbr = (c: string): string => perCodice.get(c)?.abbr ?? c
   function descrivi(c: Candidato, fonti: Fonti, significato: string): string {
+    if (c.der) return `da ${abbr(c.r)} ${c.pr} con i cambi di suono${c.tagliata ? ' (accorciata)' : ''}`
     let s = `radice ${abbr(c.r)} ${c.pr} «${glossaDi(fonti[c.r]) || significato}»`
     if (c.z) s += ` + mezzo ${abbr(c.z)} ${c.pz}`
     if (c.m) s += ` + ${abbr(c.m)} ${c.pm} «${glossaDi(fonti[c.m]) || significato}»`
@@ -646,7 +683,14 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
         }
       if (!scelta) return null
     }
-    return { parola: scelta.w, origine: descrivi(scelta, fonti, significato), alt, radice: scelta.r, mescola: scelta.m, mezzo: scelta.z ?? null }
+    return {
+      parola: scelta.w,
+      origine: descrivi(scelta, fonti, significato),
+      alt,
+      radice: scelta.r,
+      mescola: scelta.m,
+      mezzo: scelta.z ?? null
+    }
   }
 
   return {

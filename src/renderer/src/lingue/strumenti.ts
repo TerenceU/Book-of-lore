@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import { creaMotore, type Motore } from '@shared/lingue/fusione'
-import { generaMancanti, type Vocabolario } from '@shared/lingue/generatore'
+import { generaMancanti, vocabolarioDiBase, type Vocabolario } from '@shared/lingue/generatore'
 import { fileLingua, leggiLingua, type Lingua } from '@shared/lingue/lingua'
 import { Traduttore, testoDi } from '@shared/lingue/traduttore'
 import { caricaLingua, getLingua, salvaLingua } from '../lingueStore'
 import { risolviSorgenti } from '@shared/lingue/sorgenti'
 import { vault } from '../store'
+import { parseWikiLink } from '@shared/links'
+import type { AltraLingua } from '@shared/lingue/proposta'
 import vocabolarioUrl from './vocabolario.json?url'
 
 // ---------- vocabolario delle lingue vere (5 MB: si carica solo quando serve) ----------
@@ -123,8 +125,10 @@ export async function traduciNellaLingua(
   if (!l) return null
   await caricaCollegate(l)
   let generate: string[] = []
-  const s = strumentiPer(l)
+  let s = strumentiPer(l)
   const prima = s.traduttore.daItaliano(testo)
+  // lingua figlia: le parole che mancano nascono prima nella madre
+  if (s.motore && prima.mancanti.length && (await preparaMadre(l, prima.mancanti, onErrore))) s = strumentiPer(l)
   if (s.motore && prima.mancanti.length) {
     const voc = await caricaVocabolario()
     const r = generaMancanti(voc, s.motore, l.voci, prima.mancanti, (f) => s.traduttore.voceDi(f) !== undefined, s.riservate)
@@ -136,4 +140,61 @@ export async function traduciNellaLingua(
   }
   const t = strumentiPer(l).traduttore.daItaliano(testo)
   return { testo: testoDi(t), generate, mancanti: t.mancanti }
+}
+
+// ---------- lingue madri e figlie ----------
+
+/** La prima lingua del campo «Lingue da cui deriva» della scheda (la madre), se è una lingua con id. */
+export function madreDaScheda(id: string): { id: string; nome: string } | null {
+  const v = vault.byId(id)?.fm.predecessori
+  for (const x of Array.isArray(v) ? v : [v]) {
+    if (typeof x !== 'string' || !x.trim()) continue
+    const n = vault.resolve(parseWikiLink(x.trim())?.target ?? x.trim())
+    if (n && n.type?.id === 'lingue' && typeof n.fm.id === 'string' && n.fm.id && n.fm.id !== id) return { id: n.fm.id, nome: n.title }
+  }
+  return null
+}
+
+/** Le altre lingue del Mondo che hanno già un file (per proporre impostazioni diverse dalle loro). */
+export async function altreLingue(id: string): Promise<AltraLingua[]> {
+  const out: AltraLingua[] = []
+  for (const x of lingueDelMondo()) {
+    if (x.id === id) continue
+    const l = await caricaLingua(x.id).catch(() => null)
+    if (l) out.push({ id: x.id, nome: x.nome, lingua: l })
+  }
+  return out
+}
+
+/** La madre di una lingua figlia (id della sua scheda), dalle impostazioni della lingua. */
+export function idMadre(l: Lingua): string | undefined {
+  const der = l.fusione?.derivata
+  return der ? l.sorgenti?.find((x) => x.codice === der.codice)?.lingua : undefined
+}
+
+/**
+ * Lingua figlia: prima di generare `parole` (o il vocabolario di base), le crea nella madre se è automatica e non le ha,
+ * e le salva nel suo dizionario (prima ancora nella nonna, e così via). true se la madre è cambiata.
+ */
+export async function preparaMadre(l: Lingua, parole: string[] | 'base', onErrore?: (msg: string) => void, giro = 0): Promise<boolean> {
+  const id = idMadre(l)
+  if (!id || giro > 4) return false
+  let madre = await linguaPronta(id)
+  if (!madre || madre.modo !== 'automatica') return false
+  if (await preparaMadre(madre, parole, onErrore, giro + 1)) madre = getLingua(id) ?? madre
+  await caricaCollegate(madre)
+  const sm = strumentiPer(madre)
+  if (!sm.motore) return false
+  const voc = await caricaVocabolario()
+  const prima = madre.voci
+  let voci = prima
+  if (parole === 'base') voci = [...voci, ...vocabolarioDiBase(voc, sm.motore, voci, sm.riservate)]
+  else {
+    const mancanti = parole.filter((p) => sm.traduttore.voceDi(p) === undefined)
+    if (mancanti.length)
+      voci = generaMancanti(voc, sm.motore, voci, mancanti, (f) => sm.traduttore.voceDi(f) !== undefined, sm.riservate).voci
+  }
+  if (voci.length === prima.length && voci.every((v, i) => JSON.stringify(v) === JSON.stringify(prima[i]))) return false
+  salvaLingua(id, { ...madre, voci }, onErrore)
+  return true
 }

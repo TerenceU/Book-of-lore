@@ -13,6 +13,7 @@ import {
   type Tabella
 } from '@shared/lingue/importa'
 import { generaVoce, paroleUsate, vocabolarioDiBase } from '@shared/lingue/generatore'
+import { idMadre, preparaMadre, strumentiPer } from '../../lingue/strumenti'
 import { togliAccenti } from '@shared/lingue/trascrivi'
 import { Modal, useDialogs } from '../dialogs'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../../shortcuts'
@@ -232,7 +233,10 @@ export function LinguaDizionario({
       'Crea'
     )
     if (!ok) return
-    const nuove = vocabolarioDiBase(voc, s.motore, lingua.voci, s.riservate)
+    // lingua figlia: il vocabolario di base nasce prima nella madre
+    const sf = idMadre(lingua) && (await preparaMadre(lingua, 'base', ctx.toast)) ? strumentiPer(lingua) : s
+    if (!sf.motore) return
+    const nuove = vocabolarioDiBase(voc, sf.motore, lingua.voci, sf.riservate)
     ctx.salva({ ...lingua, voci: [...lingua.voci, ...nuove] })
     ctx.toast(`Aggiunte ${nuove.length} parole`)
   }

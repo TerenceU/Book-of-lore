@@ -233,7 +233,15 @@ function pulisciFusione(v: unknown): Fusione {
       : d.gruppiCampi,
     ...(isObj(v.nascita) ? { nascita: pulisciNascita(v.nascita) } : {}),
     ...(v.taglio === 'fine' || v.taglio === 'centro' || v.taglio === 'scarta' ? { taglio: v.taglio } : {}),
-    ...(isObj(v.pezzi) ? { pezzi: pulisciPezzi(v.pezzi) } : {})
+    ...(isObj(v.pezzi) ? { pezzi: pulisciPezzi(v.pezzi) } : {}),
+    ...(isObj(v.derivata) && str(v.derivata.codice)
+      ? {
+          derivata: {
+            codice: str(v.derivata.codice),
+            modo: v.derivata.modo === 'fusa' || v.derivata.modo === 'misto' ? v.derivata.modo : ('suono' as const)
+          }
+        }
+      : {})
   }
 }
 
@@ -268,7 +276,9 @@ function pulisciPezzi(v: Record<string, unknown>): Record<string, Pezzo> {
 function pulisciNascita(v: Record<string, unknown>): Nascita {
   const d = NASCITA_BASE
   const sill = (x: unknown, def: number, min = 0): number => Math.max(min, Math.min(4, Math.round(num(x, def))))
-  const inv = ['mai', 'seSimile', 'anche', 'sempre'].includes(str(v.inversione)) ? (str(v.inversione) as Nascita['inversione']) : d.inversione
+  const inv = ['mai', 'seSimile', 'anche', 'sempre'].includes(str(v.inversione))
+    ? (str(v.inversione) as Nascita['inversione'])
+    : d.inversione
   const lett = (x: unknown): Lettere | undefined => {
     if (!isObj(x)) return undefined
     const n = (y: unknown): number => Math.max(0, Math.min(20, Math.round(num(y, 0))))
@@ -302,7 +312,9 @@ function pulisciGrammatica(v: unknown): Grammatica {
       ...(Array.isArray(v.speciali) ? v.speciali.filter(isObj).map(pulisciSpeciale) : []),
       // i file di prima avevano solo i prefissi
       ...(Array.isArray(v.prefissi) && !Array.isArray(v.speciali)
-        ? v.prefissi.filter(isObj).map((p) => pulisciSpeciale({ tipo: 'prefisso', pezzo: p.prefisso, parole: p.parole, cedeAlDizionario: true }))
+        ? v.prefissi
+            .filter(isObj)
+            .map((p) => pulisciSpeciale({ tipo: 'prefisso', pezzo: p.prefisso, parole: p.parole, cedeAlDizionario: true }))
         : [])
     ].filter((p) => p.pezzo || p.tipo === 'articolo'),
     ...(Array.isArray(v.coniugazioni) && v.coniugazioni.length ? { coniugazioni: pulisciConiugazioni(v.coniugazioni) } : {})
