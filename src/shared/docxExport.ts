@@ -19,6 +19,8 @@ import {
 } from 'docx'
 import type { Token, Tokens } from 'marked'
 import { togliSegni } from './lingue/segno'
+import { ORNAMENTS } from './ornaments'
+import { SEPARATOR_STYLE } from './manuscript'
 import { type Align, lexAligned, tokenAlign } from './align'
 import {
   type ExportLayout,
@@ -108,13 +110,33 @@ const sceneBreak = (ctx?: Ctx): Paragraph =>
     ...takeBreak(ctx)
   })
 
-/** La riga dentro la scena («---», nell'editor ⁂): come la fa Word, un paragrafo vuoto col bordo sotto. */
-const separatorLine = (): Paragraph =>
-  new Paragraph({
-    spacing: { before: 120, after: 240, line: 240 },
-    border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'auto', space: 1 } },
-    children: []
+/** Carattere per gli ornamenti che Garamond e Times non hanno (Word lo sostituisce da sé se manca). */
+const SYMBOL_FONT = 'Segoe UI Symbol'
+
+/**
+ * La riga dentro la scena («---», nell'editor ⁂). Linea: come la fa Word, un paragrafo vuoto col bordo sotto.
+ * Simbolo: centrato, con lo stile del separatore.
+ */
+const separatorLine = (l: ExportLayout): Paragraph => {
+  if (!l.separator)
+    return new Paragraph({
+      spacing: { before: 120, after: 240, line: 240 },
+      border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'auto', space: 1 } },
+      children: []
+    })
+  // gli ornamenti in Segoe UI Symbol, il resto nel carattere del testo
+  const pieces: { sym: boolean; text: string }[] = []
+  for (const ch of l.separator) {
+    const sym = ch in ORNAMENTS
+    const last = pieces.at(-1)
+    if (last && (last.sym === sym || ch === ' ')) last.text += ch
+    else pieces.push({ sym, text: ch })
+  }
+  return new Paragraph({
+    style: SEPARATOR_STYLE,
+    children: pieces.map((p) => new TextRun({ text: p.text, ...(p.sym ? { font: SYMBOL_FONT } : {}) }))
   })
+}
 
 const DOCX_ALIGN: Record<Align, (typeof AlignmentType)[keyof typeof AlignmentType]> = {
   left: AlignmentType.LEFT,
@@ -161,7 +183,7 @@ export function markdownToParagraphs(md: string, headingBase = 2, ctx?: Ctx): Pa
           break
         }
         case 'hr':
-          out.push(separatorLine())
+          out.push(separatorLine(ctx?.layout ?? normalizeLayout(undefined)))
           indent = false
           break
         case 'blockquote':
@@ -356,7 +378,20 @@ export async function buildDocx(root: ExportNode, opts: ExportOptions): Promise<
         heading('Heading1', 'Heading 1', 20, { before: 1440 }),
         heading('Heading2', 'Heading 2', 16, { before: 960 }),
         heading('Heading3', 'Heading 3', 13),
-        heading('Heading4', 'Heading 4', 12)
+        heading('Heading4', 'Heading 4', 12),
+        {
+          id: SEPARATOR_STYLE,
+          name: 'Separatore di scena',
+          basedOn: 'Normal',
+          next: 'Normal',
+          quickFormat: true,
+          paragraph: {
+            alignment: AlignmentType.CENTER,
+            spacing: { before: Math.round(240 * k), after: Math.round(240 * k), line: 240 },
+            indent: { firstLine: 0 },
+            keepNext: true
+          }
+        }
       ]
     },
     numbering: {

@@ -4,6 +4,7 @@
 import type { Token, Tokens } from 'marked'
 import { togliSegni } from './lingue/segno'
 import { lexAligned, tokenAlign } from './align'
+import { ORNAMENTS } from './ornaments'
 import type { Content, ContentText, Style, TDocumentDefinitions } from 'pdfmake/interfaces'
 import {
   type ExportLayout,
@@ -92,6 +93,49 @@ function geometry(layout: ExportLayout): Geometry {
   return { layout, margin, width: page.width * PT_PER_MM - 2 * margin, height: page.height * PT_PER_MM - 2 * margin }
 }
 
+/**
+ * Gli ornamenti di un separatore come figura SVG (i caratteri del PDF non li hanno), alta circa quanto il testo;
+ * null se il separatore contiene anche altro (allora si scrive come testo).
+ */
+export function ornamentSvg(text: string, fontSize: number): { svg: string; width: number } | null {
+  const chars = [...text]
+  if (!chars.some((c) => c in ORNAMENTS) || chars.some((c) => !(c in ORNAMENTS) && c.trim())) return null
+  const SPACE = 350
+  const GAP = 80
+  const glyphs = chars.filter((c) => c in ORNAMENTS).map((c) => ORNAMENTS[c])
+  const top = Math.max(...glyphs.map((o) => o.top))
+  const bottom = Math.min(...glyphs.map((o) => o.bottom))
+  let x = 0
+  const paths: string[] = []
+  for (const c of chars) {
+    const o = ORNAMENTS[c]
+    if (!o) {
+      x += SPACE
+      continue
+    }
+    if (paths.length) x += GAP
+    paths.push(`<path transform="translate(${x} ${top})" d="${o.d}"/>`)
+    x += o.width
+  }
+  const h = top - bottom
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x} ${h}" width="${x}" height="${h}">${paths.join('')}</svg>`
+  return { svg, width: (x * fontSize * 1.1) / 1000 }
+}
+
+/** La riga dentro la scena («---»): una linea sottile larga quanto il testo, o il simbolo scelto al centro. */
+function separatorPdf(g: Geometry): Content {
+  const l = g.layout
+  if (!l.separator)
+    return {
+      canvas: [{ type: 'line', x1: 0, y1: 0, x2: g.width, y2: 0, lineWidth: 0.5 }],
+      margin: [0, l.fontSize * 0.5, 0, l.fontSize * 1.1]
+    }
+  const margin: [number, number, number, number] = [0, l.fontSize, 0, l.fontSize]
+  const art = ornamentSvg(l.separator, l.fontSize)
+  if (art) return { svg: art.svg, width: art.width, alignment: 'center', margin, unbreakable: true }
+  return { text: l.separator, alignment: 'center', margin, leadingIndent: 0 }
+}
+
 /** Blocchi PDF dal Markdown di una scena. `headingBase` è il livello di titolo da usare per i # dentro la scena. */
 export function markdownToPdf(md: string, g: Geometry, headingBase = 2): Content[] {
   const l = g.layout
@@ -125,11 +169,7 @@ export function markdownToPdf(md: string, g: Geometry, headingBase = 2): Content
           break
         }
         case 'hr':
-          // come in Word: una riga sottile larga quanto il testo
-          out.push({
-            canvas: [{ type: 'line', x1: 0, y1: 0, x2: g.width, y2: 0, lineWidth: 0.5 }],
-            margin: [0, l.fontSize * 0.5, 0, l.fontSize * 1.1]
-          })
+          out.push(separatorPdf(g))
           indent = false
           break
         case 'blockquote':

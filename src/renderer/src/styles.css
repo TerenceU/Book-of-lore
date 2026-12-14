@@ -4648,3 +4648,12 @@ td.lingua-parola {
   pointer-events: none;
   z-index: 30;
 }
+.export-sep {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+.export-sep input {
+  width: 7rem;
+}

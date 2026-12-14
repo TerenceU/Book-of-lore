@@ -59,6 +59,26 @@ describe('esportazione in Word', () => {
     expect(chapters[0].scenes.map((s) => s.body)).toEqual(['Prima.\n\n---\n\nDopo.', 'Altra scena.'])
   })
 
+  it('il separatore scelto (linea, ornamento, «#», «* * *»…) torna «---» senza dividere la scena', async () => {
+    for (const separator of ['', '⁂', '❦', '#', '* * *', '§', 'fine ❦ fine']) {
+      const book: ExportNode = {
+        kind: 'group',
+        level: 'libro',
+        name: 'L',
+        children: [
+          { kind: 'group', level: 'capitolo', name: 'Capitolo 1', children: [scene('A', 'Prima.\n\n---\n\nDopo.'), scene('B', 'Altra.')] },
+          { kind: 'group', level: 'capitolo', name: 'Capitolo 2', children: [scene('C', 'Fine.')] }
+        ]
+      }
+      const data = await buildDocx(book, { titlePage: false, sceneTitles: false, layout: { ...PRESETS.libro.layout, separator } })
+      const docXml = await (await JSZip.loadAsync(data)).file('word/document.xml')!.async('string')
+      if (separator) expect(docXml).toContain(separator.split(' ')[0])
+      if (separator.includes('❦')) expect(docXml).toContain('Segoe UI Symbol')
+      const chapters = splitManuscript(await docxToMarkdown(data), 'md', 'x')
+      expect(chapters[0].scenes.map((s) => s.body), separator).toEqual(['Prima.\n\n---\n\nDopo.', 'Altra.'])
+    }
+  })
+
   it('riga di Word (bordo sotto al paragrafo) → segnaposto dopo il paragrafo', () => {
     const p = (t: string, bdr = ''): string =>
       `<w:p><w:pPr>${bdr ? `<w:pBdr><w:bottom w:val="${bdr}" w:sz="6" w:space="1" w:color="auto"/></w:pBdr>` : ''}</w:pPr><w:r><w:t>${t}</w:t></w:r></w:p>`

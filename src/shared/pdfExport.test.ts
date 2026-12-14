@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Content, ContentText, TDocumentDefinitions } from 'pdfmake/interfaces'
 import { type ExportLayout, type ExportNode, type ExportOptions, PRESETS, measure, wordCountLine } from './exportCommon'
-import { PDF_FONTS, buildPdfDefinition } from './pdfExport'
+import { PDF_FONTS, buildPdfDefinition, ornamentSvg } from './pdfExport'
 
 const scene = (name: string, body: string): ExportNode => ({ kind: 'scene', name, body, children: [] })
 const a5: ExportLayout = { ...PRESETS.libro.layout, pageSize: 'A5', marginMm: 18 }
@@ -100,6 +100,25 @@ describe('esportazione in PDF', () => {
     expect(pages(pdf)).toBe(3)
     save(pdf, 'libro.pdf')
   }, 30000)
+
+  it('separatore nella scena: linea, ornamenti disegnati o testo', async () => {
+    expect(ornamentSvg('⁂', 12)).not.toBeNull()
+    expect(ornamentSvg('❦ ❦ ❦', 12)!.svg.match(/<path/g)).toHaveLength(3)
+    expect(ornamentSvg('* * *', 12)).toBeNull()
+    expect(ornamentSvg('fine ❦', 12)).toBeNull()
+    const blocks = (separator: string): Content[] =>
+      (buildPdfDefinition(book, { ...opts, layout: { ...a5, separator } }).content as Content[]).filter(
+        (c) => typeof c === 'object' && c !== null && ('svg' in c || 'canvas' in c || ('text' in c && c.text === separator))
+      )
+    expect(blocks('')).toHaveLength(1)
+    expect(blocks('❦')).toHaveLength(1)
+    expect(blocks('* * *').length).toBeGreaterThanOrEqual(1)
+    for (const [separator, name] of [['⁂', 'asterismo'], ['❦', 'fiore'], ['❧', 'fiore-girato'], ['☙', 'fiore-sinistra'], ['✻', 'stella'], ['❖', 'rombo'], ['#', 'cancelletto']]) {
+      const pdf = await renderPdf(buildPdfDefinition(book, { ...opts, layout: { ...a5, separator } }))
+      expect(pages(pdf)).toBe(3)
+      save(pdf, `separatore-${name}.pdf`)
+    }
+  }, 60000)
 
   it('senza frontespizio il primo capitolo sta sulla prima pagina', async () => {
     const pdf = await renderPdf(buildPdfDefinition(book, { ...opts, titlePage: false, layout: { ...a5, pageSize: 'A4' } }))

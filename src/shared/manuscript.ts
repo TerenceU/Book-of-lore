@@ -513,6 +513,8 @@ export function splitManuscript(text: string, kind: 'md' | 'txt', fallbackTitle:
 
 /** Segnaposto per la riga: sopravvive alla conversione e poi diventa «---» (la riga dentro la scena). */
 export const LINE_MARKER = 'BOLRIGADISEPARAZIONE'
+/** Stile Word del separatore dentro la scena scritto dall'esportazione (un simbolo come ⁂ o una scritta). */
+export const SEPARATOR_STYLE = 'BolSeparatore'
 const BREAK_PARAGRAPH = `<w:p><w:r><w:t>${LINE_MARKER}</w:t></w:r></w:p>`
 
 /** Il bordo di un paragrafo (dal suo w:pPr), se disegna una riga. */
@@ -528,6 +530,7 @@ function border(p: string, side: 'top' | 'bottom'): string | null {
  * - Scrivendo «---» e Invio Word mette un bordo sotto il paragrafo precedente: la riga va dopo quel paragrafo.
  * - Bordo sopra: la riga va prima. Paragrafi vicini con lo stesso bordo formano un riquadro: conta solo l'ultimo.
  * - «Linea orizzontale» inserita da menu (o:hr): diventa la riga stessa.
+ * - Paragrafo con lo stile del separatore (esportato da qui, es. «⁂»): diventa la riga stessa.
  */
 export function wordLinesToMarkers(documentXml: string): string {
   const paras: { start: number; end: number; xml: string }[] = []
@@ -542,7 +545,7 @@ export function wordLinesToMarkers(documentXml: string): string {
   paras.forEach((p, i) => {
     out += documentXml.slice(last, p.start)
     last = p.end
-    if (/o:hr="t"/.test(p.xml)) {
+    if (/o:hr="t"/.test(p.xml) || p.xml.includes(`<w:pStyle w:val="${SEPARATOR_STYLE}"`)) {
       out += BREAK_PARAGRAPH
       return
     }

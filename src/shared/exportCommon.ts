@@ -62,7 +62,24 @@ export interface ExportLayout {
   /** Margini in millimetri, uguali sui quattro lati. */
   marginMm: number
   pageNumbers: PageNumbers
+  /** La riga dentro la scena («---»): '' = una linea sottile, altrimenti il testo o simbolo da mettere al centro. */
+  separator: string
 }
+
+/** Le scelte pronte per la riga dentro la scena (nella finestra Esporta c'è anche «Altro…»). */
+export const SEPARATOR_CHOICES: { value: string; label: string }[] = [
+  { value: '', label: 'Linea' },
+  { value: '⁂', label: '⁂  asterismo' },
+  { value: '❦', label: '❦  fiore (fleuron)' },
+  { value: '❧', label: '❧  fiore girato' },
+  { value: '☙', label: '☙  fiore a sinistra' },
+  { value: '✻', label: '✻  stella' },
+  { value: '❖', label: '❖  rombo' },
+  { value: '* * *', label: '* * *  asterischi' },
+  { value: '~', label: '~  tilde' },
+  { value: '§', label: '§  paragrafo' },
+  { value: '#', label: '#  (formato editor)' }
+]
 
 export interface ExportOptions {
   /** Frontespizio con il titolo del libro (e l'autore). */
@@ -97,7 +114,8 @@ export const PRESETS: Record<PresetId, { label: string; layout: ExportLayout; au
       chapterStart: 'newPage',
       pageSize: 'A4',
       marginMm: 25,
-      pageNumbers: 'footer'
+      pageNumbers: 'footer',
+      separator: '⁂'
     }
   },
   /**
@@ -120,7 +138,8 @@ export const PRESETS: Record<PresetId, { label: string; layout: ExportLayout; au
       chapterStart: 'third',
       pageSize: 'A4',
       marginMm: 25,
-      pageNumbers: 'header'
+      pageNumbers: 'header',
+      separator: '#'
     }
   }
 }
@@ -149,7 +168,8 @@ export function normalizeLayout(l: Partial<ExportLayout> | undefined): ExportLay
     lineSpacing: clamp(v.lineSpacing, 0.8, 3, DEFAULT_LAYOUT.lineSpacing),
     indentCm: clamp(v.indentCm, 0, 5, DEFAULT_LAYOUT.indentCm),
     paragraphSpacing: clamp(v.paragraphSpacing, 0, 48, 0),
-    marginMm: clamp(v.marginMm, 5, 60, DEFAULT_MARGIN[v.pageSize] ?? 25)
+    marginMm: clamp(v.marginMm, 5, 60, DEFAULT_MARGIN[v.pageSize] ?? 25),
+    separator: typeof v.separator === 'string' ? v.separator.trim().slice(0, 20) : DEFAULT_LAYOUT.separator
   }
 }
 

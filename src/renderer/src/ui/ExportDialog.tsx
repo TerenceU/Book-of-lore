@@ -2,7 +2,15 @@
 // con l'impaginazione scelta (preimpostazioni «Libro» e «Per editor», o a mano).
 
 import { useMemo, useState } from 'react'
-import { DEFAULT_MARGIN, type ExportLayout, PRESETS, type PresetId, normalizeLayout, wordCountLine } from '@shared/exportCommon'
+import {
+  DEFAULT_MARGIN,
+  type ExportLayout,
+  PRESETS,
+  type PresetId,
+  SEPARATOR_CHOICES,
+  normalizeLayout,
+  wordCountLine
+} from '@shared/exportCommon'
 import { LEVEL_LABEL, MsNode } from '@shared/manuscript'
 import { versionWhen } from '@shared/versions'
 import { type ExportPick, NO_PICK, pickedWords, toExport } from '../exportTree'
@@ -92,13 +100,17 @@ export function ExportDialog({ node, onClose }: { node: MsNode; onClose: () => v
   const [pick, setPick] = useState<ExportPick>(NO_PICK)
   const exportRoot = useMemo(() => toExport(node, pick), [node, pick])
   const words = pickedWords(node, pick)
+  /** «Altro…» scelto per la riga nella scena: si scrive il simbolo a mano. */
+  const [customSep, setCustomSep] = useState(() => !SEPARATOR_CHOICES.some((c) => c.value === prefs.layout.separator))
   const setLayout = (p: Partial<ExportLayout>): void => setPrefs((old) => ({ ...old, layout: { ...old.layout, ...p } }))
-  const usePreset = (id: PresetId): void =>
+  const usePreset = (id: PresetId): void => {
+    setCustomSep(false)
     setPrefs((old) => ({
       ...old,
       layout: { ...PRESETS[id].layout },
       wordCount: PRESETS[id].wordCount
     }))
+  }
   const num = (v: string): number => (v.trim() === '' ? NaN : Number(v.replace(',', '.')))
 
   const go = async (): Promise<void> => {
@@ -444,6 +456,38 @@ export function ExportDialog({ node, onClose }: { node: MsNode; onClose: () => v
             <option value="footer">In basso al centro</option>
             <option value="header">In alto: Cognome / Titolo / pagina</option>
           </select>
+
+          <label htmlFor="exp-sep" title="Dove nel testo c'è la riga «---» (nell'editor ⁂)">
+            Separatore nella scena
+          </label>
+          <span className="export-sep">
+            <select
+              id="exp-sep"
+              value={customSep ? 'altro' : l.separator}
+              onChange={(e) => {
+                const v = e.target.value
+                setCustomSep(v === 'altro')
+                if (v !== 'altro') setLayout({ separator: v })
+              }}
+            >
+              {SEPARATOR_CHOICES.map((c) => (
+                <option key={c.value || 'linea'} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+              <option value="altro">Altro…</option>
+            </select>
+            {customSep && (
+              <input
+                aria-label="Separatore scritto a mano"
+                type="text"
+                maxLength={20}
+                placeholder="es. ◆ ◆ ◆"
+                value={l.separator}
+                onChange={(e) => setLayout({ separator: e.target.value })}
+              />
+            )}
+          </span>
         </div>
       </details>
 
