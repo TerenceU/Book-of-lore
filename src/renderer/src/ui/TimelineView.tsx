@@ -11,12 +11,12 @@ import { DRAG_TYPE, type DragItem, droppedItem } from './drag'
 import { baseName } from '@shared/links'
 import { inLibri } from '../libri'
 import { DatesDialog } from './DatesDialog'
+import { getPref, setPref } from '../worldPrefs'
 
 const toNum = (s: string): number | undefined => (s.trim() === '' || !Number.isFinite(Number(s)) ? undefined : Number(s))
 
 export const TIMELINE_TAB = '::linea-del-tempo'
 
-const HIDDEN_KEY = 'bol-timeline-hidden'
 
 // ---- portare in vista un'era (dalla sua pagina in Eventi) ----
 
@@ -34,11 +34,8 @@ export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolea
   const cal = useCalendar()
   // tipi nascosti (così un tipo che compare per la prima volta si vede subito)
   const [hidden, setHidden] = useState<Set<string>>(() => {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]') as string[])
-    } catch {
-      return new Set()
-    }
+    const saved = getPref('lineaTempoNascosti')
+    return new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : [])
   })
   const [filter, setFilter] = useState('')
   /** Voce appena corretta: dopo il riordino la si porta in vista e la si evidenzia. */
@@ -68,7 +65,7 @@ export function TimelineView({ onOpen }: { onOpen: (path: string, newTab: boolea
       const n = new Set(s)
       if (n.has(t)) n.delete(t)
       else n.add(t)
-      localStorage.setItem(HIDDEN_KEY, JSON.stringify([...n]))
+      setPref('lineaTempoNascosti', [...n])
       return n
     })
 

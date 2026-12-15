@@ -1,20 +1,14 @@
-// Preferenze dell'editor di testo (correzione automatica, virgolette, ortografia): su questo dispositivo, per tutti i mondi.
+// Preferenze dell'editor di testo (correzione automatica, virgolette, ortografia, colori): del mondo aperto,
+// in .bookoflore/preferenze.json (voce «editor»). La scrittura su disco aspetta un attimo (vedi worldPrefs).
 
 import { useSyncExternalStore } from 'react'
 import { type EditorPrefs, cleanEditorPrefs } from '@shared/autocorrect'
 import { marksCss } from '@shared/marks'
+import { getPref, onWorldPrefsChange, setPref } from './worldPrefs'
 
-const KEY = 'bol-editor-preferenze'
-/** Attesa prima di scrivere su disco: un selettore di colore trascinato cambia il valore decine di volte al secondo. */
-const WRITE_DELAY = 400
-
-let prefs: EditorPrefs = (() => {
-  try {
-    return cleanEditorPrefs(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
-  } catch {
-    return cleanEditorPrefs(null)
-  }
-})()
+/** Il valore del file da cui vengono le preferenze in memoria: se non cambia, non si ricalcola niente. */
+let source: unknown = getPref('editor')
+let prefs: EditorPrefs = cleanEditorPrefs(source ?? null)
 const listeners = new Set<() => void>()
 
 /** Colori dei nomi del Mondo per tipo (classi wc-<tipo> messe dal controllo del testo). */
@@ -39,25 +33,22 @@ function applyCss(): void {
 }
 applyCss()
 
-let writeTimer: ReturnType<typeof setTimeout> | undefined
-
-function writeNow(): void {
-  clearTimeout(writeTimer)
-  writeTimer = undefined
-  try {
-    localStorage.setItem(KEY, JSON.stringify(prefs))
-  } catch {
-    /* resta valido finché l'app è aperta */
-  }
-}
-if (typeof window !== 'undefined') window.addEventListener('beforeunload', () => writeTimer !== undefined && writeNow())
+// un altro mondo aperto (o le preferenze appena lette dal file): si riparte da quelle
+onWorldPrefsChange(() => {
+  const raw = getPref('editor')
+  if (raw === source) return
+  source = raw
+  prefs = cleanEditorPrefs(raw ?? null)
+  applyCss()
+  listeners.forEach((fn) => fn())
+})
 
 export const getEditorPrefs = (): EditorPrefs => prefs
 
 export function setEditorPrefs(p: Partial<EditorPrefs>): void {
   prefs = cleanEditorPrefs({ ...prefs, ...p })
-  clearTimeout(writeTimer)
-  writeTimer = setTimeout(writeNow, WRITE_DELAY)
+  source = prefs
+  setPref('editor', prefs)
   applyCss()
   listeners.forEach((fn) => fn())
 }

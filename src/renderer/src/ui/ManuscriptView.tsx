@@ -28,6 +28,7 @@ import { openTicReport } from '../ticReport'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../shortcuts'
 import { focusSideTabs } from './arrowNav'
 import { DRAG_TYPE, type DragItem } from './drag'
+import { getPref, setPref } from '../worldPrefs'
 
 export const MANUSCRIPT_TAB = '::manoscritto'
 
@@ -37,21 +38,25 @@ export const manuscriptTree = msTree
 
 // ---- rami chiusi (condivisi tra panoramica ed elenco) ----
 
-const COLLAPSED_KEY = (): string => `bol-ms-chiusi:${vault.root}`
+// stanno in .bookoflore/preferenze.json (voce «manoscrittoChiusi»)
 let collapsed: Set<string> | null = null
-let collapsedFor: string | null = null
+let collapsedFrom: unknown = undefined
 const collapseListeners = new Set<() => void>()
 
 function getCollapsed(): Set<string> {
-  if (!collapsed || collapsedFor !== vault.root) {
-    collapsedFor = vault.root
-    try {
-      collapsed = new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY()) ?? '[]') as string[])
-    } catch {
-      collapsed = new Set()
-    }
+  // si rilegge se il valore salvato è cambiato (un altro mondo, le preferenze appena lette)
+  const saved = getPref('manoscrittoChiusi')
+  if (!collapsed || collapsedFrom !== saved) {
+    collapsedFrom = saved
+    collapsed = new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : [])
   }
   return collapsed
+}
+
+function saveCollapsed(): void {
+  const list = [...collapsed!]
+  collapsedFrom = list
+  setPref('manoscrittoChiusi', list)
 }
 
 function toggleCollapsed(p: string, close?: boolean): void {
@@ -59,11 +64,7 @@ function toggleCollapsed(p: string, close?: boolean): void {
   if (close ?? !s.has(p)) s.add(p)
   else s.delete(p)
   collapsed = s
-  try {
-    localStorage.setItem(COLLAPSED_KEY(), JSON.stringify([...s]))
-  } catch {
-    /* solo comodità */
-  }
+  saveCollapsed()
   collapseListeners.forEach((fn) => fn())
 }
 
@@ -91,11 +92,7 @@ export function useAnyMsOpen(): boolean {
 export function setAllCollapsed(close: boolean): void {
   const groups = allGroups()
   collapsed = close ? new Set(groups) : new Set()
-  try {
-    localStorage.setItem(COLLAPSED_KEY(), JSON.stringify([...collapsed]))
-  } catch {
-    /* solo comodità */
-  }
+  saveCollapsed()
   collapseListeners.forEach((fn) => fn())
 }
 

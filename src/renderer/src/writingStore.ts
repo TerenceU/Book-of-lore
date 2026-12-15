@@ -1,6 +1,7 @@
 // Statistiche e preferenze di scrittura del mondo aperto (.bookoflore/scrittura.json) e timer.
 
 import { useSyncExternalStore } from 'react'
+import { getPref, onWorldPrefsChange, setPref } from './worldPrefs'
 import { DEFAULT_STATS, WritingPrefs, WritingStats, addWords, cleanPrefs, cleanStats, dayKey } from '@shared/manuscript'
 
 let stats: WritingStats = DEFAULT_STATS
@@ -58,25 +59,24 @@ export function useWriting(): WritingStats {
   return useSyncExternalStore(subscribe, () => stats)
 }
 
-// ---- preferenze (per tutti i mondi, su questo dispositivo) ----
+// ---- preferenze (del mondo aperto, in .bookoflore/preferenze.json, voce «scrittura») ----
 
-const PREFS_KEY = 'bol-scrittura-preferenze'
-let prefs: WritingPrefs = (() => {
-  try {
-    return cleanPrefs(JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null'))
-  } catch {
-    return cleanPrefs(null)
-  }
-})()
+let prefSource: unknown = getPref('scrittura')
+let prefs: WritingPrefs = cleanPrefs(prefSource ?? null)
 const prefListeners = new Set<() => void>()
+// un altro mondo aperto (o le preferenze appena lette dal file): si riparte da quelle
+onWorldPrefsChange(() => {
+  const raw = getPref('scrittura')
+  if (raw === prefSource) return
+  prefSource = raw
+  prefs = cleanPrefs(raw ?? null)
+  prefListeners.forEach((fn) => fn())
+})
 
 export function setWritingPrefs(p: Partial<WritingPrefs>): void {
   prefs = cleanPrefs({ ...prefs, ...p })
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
-  } catch {
-    /* resta valido finché l'app è aperta */
-  }
+  prefSource = prefs
+  setPref('scrittura', prefs)
   prefListeners.forEach((fn) => fn())
 }
 

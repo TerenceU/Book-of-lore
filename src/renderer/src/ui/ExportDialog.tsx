@@ -17,10 +17,7 @@ import { type ExportPick, NO_PICK, pickedWords, toExport } from '../exportTree'
 import { ExportPicker } from './ExportPicker'
 import { type AutoFormat, autoExportAvailable, autoStatus, getAutoBook, setAutoBook, useAutoExport } from '../autoExport'
 import { Modal, useDialogs } from './dialogs'
-
-const AUTHOR_KEY = 'bol-autore'
-const CONTACTS_KEY = 'bol-recapiti'
-const PREFS_KEY = 'bol-esporta'
+import { getPref, setPref } from '../worldPrefs'
 
 type Format = 'docx' | 'pdf'
 interface Prefs {
@@ -31,7 +28,7 @@ interface Prefs {
 
 function loadPrefs(): Prefs {
   try {
-    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>
+    const p = (getPref('esporta') ?? {}) as Partial<Prefs>
     return {
       format: p.format === 'pdf' ? 'pdf' : 'docx',
       layout: normalizeLayout(p.layout),
@@ -42,12 +39,9 @@ function loadPrefs(): Prefs {
   }
 }
 
-const stored = (key: string): string => {
-  try {
-    return localStorage.getItem(key) ?? ''
-  } catch {
-    return ''
-  }
+const stored = (key: 'autore' | 'recapiti'): string => {
+  const v = getPref(key)
+  return typeof v === 'string' ? v : ''
 }
 
 /** La preimpostazione che corrisponde alle scelte attuali, se c'è. */
@@ -90,8 +84,8 @@ export function ExportDialog({ node, onClose }: { node: MsNode; onClose: () => v
   const [autoFormats, setAutoFormats] = useState<AutoFormat[]>(autoCfg?.formati ?? ['docx'])
   const [autoDir, setAutoDir] = useState<string | undefined>(autoCfg?.cartella)
   const autoSt = canAuto ? autoStatus(node.name) : undefined
-  const [author, setAuthor] = useState(() => stored(AUTHOR_KEY))
-  const [contacts, setContacts] = useState(() => stored(CONTACTS_KEY))
+  const [author, setAuthor] = useState(() => stored('autore'))
+  const [contacts, setContacts] = useState(() => stored('recapiti'))
   const [busy, setBusy] = useState(false)
   const what = node.kind === 'scene' ? 'la scena' : `${node.level === 'atto' ? "l'" : 'il '}${LEVEL_LABEL[node.level!].toLowerCase()}`
   const pdf = prefs.format === 'pdf'
@@ -116,13 +110,9 @@ export function ExportDialog({ node, onClose }: { node: MsNode; onClose: () => v
   const go = async (): Promise<void> => {
     setBusy(true)
     try {
-      try {
-        localStorage.setItem(AUTHOR_KEY, author.trim())
-        localStorage.setItem(CONTACTS_KEY, contacts.trim())
-        localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs, layout: normalizeLayout(prefs.layout) }))
-      } catch {
-        /* solo comodità */
-      }
+      setPref('autore', author.trim())
+      setPref('recapiti', contacts.trim())
+      setPref('esporta', { ...prefs, layout: normalizeLayout(prefs.layout) })
       const withTitle = isBook && titlePage
       const opts = {
         titlePage: withTitle,

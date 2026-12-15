@@ -15,6 +15,7 @@ import { DRAG_TYPE, type DragItem, droppedItem } from './drag'
 import { insertItems } from './insertMenu'
 import { focusSideTabs, sideTabsKeys } from './arrowNav'
 import { useCalendar } from '../calendarStore'
+import { getPref, setPref } from '../worldPrefs'
 
 interface Props {
   activePath: string | null
@@ -23,9 +24,6 @@ interface Props {
 }
 
 
-const EXPANDED_KEY = 'bol-expanded'
-const SIDE_KEY = 'bol-elenco'
-const LINK_KEY = 'bol-elenco-segue'
 
 type Side = 'mondo' | 'manoscritto'
 const sideFor = (p: string | null): Side | null =>
@@ -48,38 +46,18 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
   // il calendario serve ai campi con le date nel menu «Inserisci nel testo»: si tiene caricato
   useCalendar()
   const [query, setQuery] = useState('')
-  const [side, setSide] = useState<Side>(() => {
-    try {
-      return localStorage.getItem(SIDE_KEY) === 'manoscritto' ? 'manoscritto' : 'mondo'
-    } catch {
-      return 'mondo'
-    }
-  })
+  const [side, setSide] = useState<Side>(() => (getPref('elenco') === 'manoscritto' ? 'manoscritto' : 'mondo'))
   const choose = (s: Side): void => {
     setSide(s)
-    try {
-      localStorage.setItem(SIDE_KEY, s)
-    } catch {
-      /* solo comodità */
-    }
+    setPref('elenco', s)
   }
   // come «Collega all'editor» di VS Code: se acceso, l'elenco segue quello che si apre
   // (una scena porta al Manoscritto, una scheda al Mondo); spento, l'elenco resta dov'è
-  const [linked, setLinked] = useState(() => {
-    try {
-      return localStorage.getItem(LINK_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
+  const [linked, setLinked] = useState(() => getPref('elencoSegue') === true)
   const toggleLinked = (): void => {
     const on = !linked
     setLinked(on)
-    try {
-      localStorage.setItem(LINK_KEY, on ? '1' : '0')
-    } catch {
-      /* solo comodità */
-    }
+    setPref('elencoSegue', on)
     const s = on ? sideFor(activePath) : null
     if (s) choose(s)
   }
@@ -90,15 +68,10 @@ export function Sidebar({ activePath, onOpen, onRenamed }: Props): React.JSX.Ele
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePath])
   const [expanded, setExpanded] = useState<Set<string>>(() => {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(`${EXPANDED_KEY}:${vault.root}`) ?? '[]'))
-    } catch {
-      return new Set()
-    }
+    const saved = getPref('elencoAperti')
+    return new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : [])
   })
-  useEffect(() => {
-    localStorage.setItem(`${EXPANDED_KEY}:${vault.root}`, JSON.stringify([...expanded]))
-  }, [expanded])
+  useEffect(() => setPref('elencoAperti', [...expanded]), [expanded])
 
   // apre i rami fino alla scheda attiva
   useEffect(() => {

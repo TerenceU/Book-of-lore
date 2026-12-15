@@ -12,6 +12,7 @@ import { UpdateChecker } from './ui/UpdateChecker'
 import { ManuscriptView, MANUSCRIPT_TAB } from './ui/ManuscriptView'
 import { WritingView } from './ui/WritingView'
 import { loadWriting, onTimerDone } from './writingStore'
+import { flushWorldPrefs, getPref, loadWorldPrefs, setPref, worldPrefsRoot } from './worldPrefs'
 import { startAutoExport, stopAutoExport } from './autoExport'
 import { isScene } from '@shared/manuscript'
 import { libriRoot } from './libri'
@@ -28,11 +29,21 @@ import { APP_SHORTCUTS, BUTTON_SHORTCUTS as BS, SEARCH_ALT, type Combo, buttonAt
 const isVirtual = (p: string): boolean => p.startsWith("::")
 import type { ImportReport } from '@shared/api'
 
-const tabsKey = (): string => `bol-tabs:${vault.root}`
 
 export function App(): React.JSX.Element {
   useVault()
   const [loading, setLoading] = useState(true)
+  // le preferenze del mondo (.bookoflore/preferenze.json) si leggono prima di mostrarlo
+  const [prefsFor, setPrefsFor] = useState<string | null>(() => worldPrefsRoot())
+  const root = vault.root
+  useEffect(() => {
+    if (!root || prefsFor === root) return
+    let live = true
+    void loadWorldPrefs(root).finally(() => live && setPrefsFor(root))
+    return () => {
+      live = false
+    }
+  }, [root, prefsFor])
 
   useEffect(() => {
     const off = window.lore.onEvent((e) => vault.apply(e))
@@ -49,7 +60,7 @@ export function App(): React.JSX.Element {
   return (
     <>
       <UpdateChecker />
-      {loading ? (
+      {loading || (root && prefsFor !== root) ? (
         <div className="splash">
           Book Of Lore
           <VersionTag />
@@ -179,7 +190,8 @@ function Workspace(): React.JSX.Element {
   const dialogs = useDialogs()
   const [tabs, setTabs] = useState<Tabs>(() => {
     try {
-      return normalizeTabs(JSON.parse(localStorage.getItem(tabsKey()) ?? '') as Tabs, (p) => isVirtual(p) || vault.notes.has(p))
+      const saved = getPref('schede')
+      return saved ? normalizeTabs(saved as Tabs, (p) => isVirtual(p) || vault.notes.has(p)) : EMPTY_TABS
     } catch {
       return EMPTY_TABS
     }
@@ -195,7 +207,7 @@ function Workspace(): React.JSX.Element {
   useEffect(() => onTimerDone(() => dialogs.toast('⏰ Tempo! Il timer di scrittura è finito.')), [dialogs])
   useVault()
 
-  useEffect(() => localStorage.setItem(tabsKey(), JSON.stringify(tabs)), [tabs])
+  useEffect(() => setPref('schede', tabs), [tabs])
 
   // schede spostate seguono il file; quelle eliminate si chiudono
   const missing = allTabs(tabs).filter((p) => !isVirtual(p) && !vault.notes.has(p))
@@ -238,13 +250,8 @@ function Workspace(): React.JSX.Element {
   useEffect(() => {
     const old = libriRoot()
     if (old.toLowerCase() === 'libri') return
-    const key = `bol-libri-chiesto:${vault.root}`
-    try {
-      if (localStorage.getItem(key)) return
-      localStorage.setItem(key, '1')
-    } catch {
-      return
-    }
+    if (getPref('libriChiesto')) return
+    setPref('libriChiesto', true)
     void (async () => {
       const ok = await dialogs.confirm(
         'Capitoli → Libri',
@@ -581,7 +588,11 @@ function Workspace(): React.JSX.Element {
           title={titleWith(BS.closeWorld)}
           {...buttonAttrs(BS.closeWorld)}
           aria-label="Chiudi il mondo"
-          onClick={() => vault.close()}
+          onClick={() => {
+            // le preferenze in attesa vanno scritte ora, finché il mondo aperto è ancora questo
+            void flushWorldPrefs()
+            vault.close()
+          }}
         >
           ⏏
         </button>
