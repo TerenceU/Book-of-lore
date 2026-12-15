@@ -14,6 +14,7 @@ import { vault } from '../../store'
 import { creaMotore } from '@shared/lingue/fusione'
 import { SORGENTI } from '@shared/lingue/sorgenti'
 import { vocabolarioDiBase, type Vocabolario } from '@shared/lingue/generatore'
+import { provaFrase } from './ComeSiTraduce'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -230,7 +231,21 @@ describe('scheda di una lingua', () => {
     expect(host.querySelector('.lingua-viaggio-frase')).toBeNull()
     // tutta la frase, parola per parola
     clic('Viaggio di tutta la frase')
-    expect(host.querySelectorAll('.lingua-viaggio-parola').length).toBe(2)
+    // un solo riquadro: una colonna per parola, anche l'articolo che sparisce e «di» attaccato a «spada»
+    const frase = host.querySelector('.vf-frase')!
+    const colonne = [...frase.querySelectorAll('.vf-colonna')]
+    expect(colonne.length).toBe(3)
+    expect(colonne[0].classList.contains('vf-tolta')).toBe(true)
+    expect(colonne[0].textContent).toContain('il')
+    expect(colonne[0].textContent).toContain('la lingua non ha articoli')
+    expect(colonne[1].querySelector('.vf-it')!.textContent).toBe('cuore')
+    expect(colonne[1].querySelector('.vf-finale .vf-parola')!.textContent).toBe('lebsen')
+    expect([...colonne[2].querySelectorAll('.vf-it > span')].map((x) => x.textContent)).toEqual(['di', 'spada'])
+    expect(colonne[2].querySelector('.vf-attaccata')!.textContent).toBe('di')
+    expect([...colonne[2].querySelectorAll('.vf-parola')].map((x) => x.textContent)).toEqual(['kar', 'dekar'])
+    // clic su una colonna: il suo viaggio per intero, nello stesso riquadro
+    act(() => (colonne[2] as HTMLButtonElement).click())
+    expect(host.querySelector('.lingua-viaggio-frase .lingua-viaggio-parola')!.textContent).toContain('«spada» → «dekar»')
     clic('Nascondi il viaggio della frase')
     expect(host.querySelector('.lingua-viaggio-frase')).toBeNull()
     // cambiando il testo la scelta si azzera
@@ -242,6 +257,67 @@ describe('scheda di una lingua', () => {
     act(() => host.querySelector<HTMLButtonElement>('.lingua-viaggio-frase .vg-f-voce')!.click())
     clic('Apri nel dizionario')
     expect(host.querySelector('.lingua-tabella')).not.toBeNull()
+  })
+
+  it('come si traduce: le prove non salvano; le parole nate dal generatore si rifanno', async () => {
+    const l = nuovaLingua('automatica')
+    const motore = creaMotore(l.fusione!, SORGENTI)
+    const voc = JSON.parse(vocabolario) as Vocabolario
+    const [casa] = vocabolarioDiBase(voc, motore, []).filter((v) => v.it === 'casa')
+    l.voci.push(casa, { it: 'cuore', parola: 'lebsen' }, { it: 'mare', parola: 'olu' })
+    // la parola massima più corta: la casa si rifà, il cuore (fatto a mano) no
+    const bozza = { ...l, fusione: { ...l.fusione!, lunghezza: { ideale: 3, max: 3 } } }
+    const p = provaFrase(l, bozza, 'casa e cuore', voc)
+    expect(p.impostazioni).toEqual(['come nasce una parola'])
+    expect(p.prima.pezzi.map((x) => x.testo)).toEqual([casa.parola, '[e]', 'lebsen'])
+    const nuova = p.allineata.voci[0].parola
+    expect(nuova).not.toBe(casa.parola)
+    expect(p.cambiate).toEqual([{ i: 0, it: 'casa', da: casa.parola, a: nuova, nellaFrase: true }])
+    expect(p.aMano).toEqual(['lebsen'])
+    expect(p.dopo.pezzi[0].testo).toBe(nuova)
+    // le parole fuori dalla frase restano
+    expect(p.daSalvare.voci[2]).toBe(l.voci[2])
+    // una regola sulla parola finale cambia anche le parole fuori dalla frase
+    const r = provaFrase(l, { ...l, grammatica: { ...l.grammatica, ritocchi: [{ da: 'u', a: 'ù', dove: 'fine' }] } }, 'casa', voc)
+    expect(r.cambiate.find((c) => c.it === 'mare')).toMatchObject({ da: 'olu', a: 'olù', nellaFrase: false })
+  })
+
+  it('come si traduce: la finestra fra i due riquadri, «Applica» salva dopo l’anteprima', async () => {
+    const l = nuovaLingua('automatica')
+    l.grammatica = { togliArticoli: true, elisione: false, numeriComposti: true, speciali: [{ tipo: 'prefisso', pezzo: 'de', parole: ['di'] }] }
+    l.voci.push({ it: 'cuore', parola: 'lebsen' }, { it: 'spada', parola: 'kar' })
+    files['.bookoflore/lingue/l8.json'] = scriviLingua(l)
+    render('l8')
+    await aspetta(200)
+    clic('Traduci')
+    const ponte = host.querySelector<HTMLButtonElement>('.lingua-ponte')!
+    expect(ponte.disabled).toBe(true)
+    scrivi(host.querySelector('textarea')!, 'il cuore di spada')
+    act(() => ponte.click())
+    const finestra = (): HTMLElement => host.ownerDocument.querySelector<HTMLElement>('[role=dialog][aria-label="Come si traduce"]')!
+    expect(finestra().querySelector('.ct-frase')!.textContent).toContain('lebsen dekar')
+    expect(finestra().querySelectorAll('.vf-frase .vf-colonna').length).toBe(3)
+    expect(pulsante('Applica…').disabled).toBe(true)
+    // le parole speciali si cambiano nella copia: la frase nuova si vede subito, il file non cambia
+    const pezzo = [...finestra().querySelectorAll<HTMLInputElement>('input')].find((i) => i.value === 'de')!
+    scrivi(pezzo, 'ra')
+    expect(finestra().querySelector('.ct-nuova')!.textContent).toContain('lebsen rakar')
+    await aspetta(500)
+    expect(leggiLingua(files['.bookoflore/lingue/l8.json'])!.grammatica.speciali[0].pezzo).toBe('de')
+    // Applica: prima l'anteprima, poi si salva
+    clic('Applica…')
+    expect(finestra().textContent).toContain('Cambiano le impostazioni: grammatica')
+    clic('Indietro')
+    clic('Applica…')
+    clic('Salva')
+    await aspetta(500)
+    expect(host.ownerDocument.querySelector('[aria-label="Come si traduce"][role=dialog]')).toBeNull()
+    expect(leggiLingua(files['.bookoflore/lingue/l8.json'])!.grammatica.speciali[0].pezzo).toBe('ra')
+    expect(host.querySelector('.lingua-uscita')!.textContent).toBe('lebsen rakar')
+    // Annulla: niente cambia
+    act(() => ponte.click())
+    clic('Annulla')
+    expect(host.ownerDocument.querySelector('[aria-label="Come si traduce"][role=dialog]')).toBeNull()
   })
 
   it('dizionario: la freccetta apre il viaggio della parola; dalle tappe si cambia quella parola sola', async () => {

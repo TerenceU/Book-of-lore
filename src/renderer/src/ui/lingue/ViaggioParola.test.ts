@@ -13,6 +13,7 @@ import { differenza, dividiViaggio, spezzaPezzo, viaggioVoce, type Tappa } from 
 import { Traduttore } from '@shared/lingue/traduttore'
 import type { Ritocco } from '@shared/lingue/ritocchi'
 import { ViaggioParola, type ChiaveTappa } from './ViaggioParola'
+import { italianeDi } from './ViaggioTradotto'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -153,6 +154,22 @@ describe('traduzione disegnata', () => {
     const altra = host.querySelector('details.vg-altra')!
     expect(altra.querySelector('summary')?.textContent).toContain('altra parola')
     expect(altra.querySelector('.viaggio .vg-it')?.textContent).toBe('grande')
+  })
+
+  it('le parole italiane di un pezzo: anche quelle attaccate, nel loro ordine', () => {
+    expect(italianeDi(t.daItaliano('casa è grande').pezzi[0])).toEqual([{ testo: 'casa' }, { testo: 'è', come: 'legame' }, { testo: 'grande' }])
+    expect(italianeDi(t.daItaliano('senza testa').pezzi[0])).toEqual([{ testo: 'testa' }, { testo: 'senza', come: 'suffisso' }])
+  })
+
+  it('le parole che spariscono restano scritte (articoli tolti)', () => {
+    const t2 = new Traduttore(voci, { ...g, togliArticoli: true })
+    const r = t2.daItaliano('la casa e la testa')
+    expect(r.pezzi.map((p) => p.testo)).toEqual(['dom', '[e]', 'hethauds'])
+    expect(r.tolte).toEqual([
+      { prima: 0, testo: 'la', perche: 'la lingua non ha articoli' },
+      { prima: 2, testo: 'la', perche: 'la lingua non ha articoli' }
+    ])
+    expect(t.daItaliano('casa').tolte).toBeUndefined()
   })
 
   it('parola mancante: avvisa', () => {

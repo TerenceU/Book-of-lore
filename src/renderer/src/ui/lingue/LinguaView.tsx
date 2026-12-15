@@ -4,9 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Lingua, Voce } from '@shared/lingue/lingua'
 import { fontiPerForgia, generaMancanti, type Vocabolario } from '@shared/lingue/generatore'
 import type { Generata } from '@shared/lingue/fusione'
-import { testoDi, type Pezzo, type Traduzione } from '@shared/lingue/traduttore'
-import { viaggioVoce } from '@shared/lingue/viaggio'
-import { ViaggioParola } from './ViaggioParola'
+import { testoDi, type Traduzione } from '@shared/lingue/traduttore'
+import { ViaggioFrase, ViaggioTradotto } from './ViaggioTradotto'
+import { ComeSiTraduce } from './ComeSiTraduce'
 import { normIt } from '@shared/lingue/italiano'
 import { salvaLingua, useLingua, useLingueVersione } from '../../lingueStore'
 import { caricaCollegate, lingueCollegate, preparaMadre, strumentiPer, useVocabolario, type Strumenti } from '../../lingue/strumenti'
@@ -178,6 +178,8 @@ function Traduci({
   /** La parola tradotta di cui si guarda il viaggio (posto in r.pezzi), o tutta la frase. */
   const [scelta, setScelta] = useState<number | null>(null)
   const [tutta, setTutta] = useState(false)
+  /** La finestra «Come si traduce» (clic fra i due riquadri). */
+  const [come, setCome] = useState(false)
   useEffect(() => setScelta(null), [testo, versoIt])
   const conViaggio = versoIt ? [] : r.pezzi.filter((p) => p.viaggio?.length)
   const pScelto = scelta !== null ? r.pezzi[scelta] : undefined
@@ -238,6 +240,19 @@ function Traduci({
           placeholder={`Scrivi in ${da.toLowerCase() === 'italiano' ? 'italiano' : da}…`}
           aria-label={da}
         />
+        <button
+          type="button"
+          className="lingua-ponte"
+          title={versoIt ? 'Come si traduce: solo dall’italiano alla lingua' : 'Come si traduce: il viaggio della frase e le impostazioni che la toccano'}
+          aria-label="Come si traduce"
+          disabled={versoIt || !testo.trim()}
+          onClick={() => setCome(true)}
+        >
+          <span className="lingua-ponte-freccia" aria-hidden="true">
+            ⇢
+          </span>
+          <span className="lingua-ponte-scritta">Come si traduce</span>
+        </button>
         <div className={'lingua-uscita' + (versoIt ? ' it' : '')} aria-label={a} aria-live="polite">
           {r.pezzi.map((p, i) => {
             // verso la lingua inventata il clic mostra il viaggio; verso l'italiano apre il dizionario
@@ -284,13 +299,8 @@ function Traduci({
           <ViaggioTradotto ctx={ctx} p={pScelto} onApriVoce={onApriVoce} onChiudi={() => setScelta(null)} />
         </div>
       ) : null}
-      {tutta && conViaggio.length > 0 && (
-        <div className="lingua-viaggio-frase">
-          {conViaggio.map((p, i) => (
-            <ViaggioTradotto key={i} ctx={ctx} p={p} onApriVoce={onApriVoce} />
-          ))}
-        </div>
-      )}
+      {tutta && conViaggio.length > 0 && <ViaggioFrase ctx={ctx} r={r} onApriVoce={onApriVoce} />}
+      {come && <ComeSiTraduce ctx={ctx} testo={testo} onClose={() => setCome(false)} />}
       {r.mancanti.length > 0 && (
         <div className="lingua-riga lingua-mancanti">
           {puoGenerare ? (
@@ -339,64 +349,6 @@ function Traduci({
           {!voc && <span className="muted"> (caricamento del vocabolario…)</span>}
         </label>
       )}
-    </div>
-  )
-}
-
-/** Il viaggio di una parola tradotta: dall'italiano al testo; nella tappa «voce» anche come è nata la parola del dizionario. */
-function ViaggioTradotto({
-  ctx,
-  p,
-  onApriVoce,
-  onChiudi
-}: {
-  ctx: Contesto
-  p: Pezzo
-  onApriVoce: (i: number) => void
-  onChiudi?: () => void
-}): React.JSX.Element {
-  const regole = ctx.lingua.grammatica.ritocchi
-  const primo = p.viaggio?.[0]
-  const it = primo?.tipo === 'italiano' ? primo.testo : ''
-  return (
-    <div className="lingua-viaggio-parola">
-      <div className="lingua-viaggio-titolo">
-        <strong>
-          {it ? `«${it}» → ` : ''}«{p.testo}»
-        </strong>
-        {onChiudi && (
-          <button type="button" className="piccolo" title="Chiudi" onClick={onChiudi}>
-            ✕
-          </button>
-        )}
-      </div>
-      <ViaggioParola
-        tappe={p.viaggio ?? []}
-        regole={regole}
-        pannello={(k) => (k === 'voce' && p.voce !== undefined ? <NascitaVoce ctx={ctx} i={p.voce} onApriVoce={onApriVoce} /> : null)}
-      />
-    </div>
-  )
-}
-
-/** Come è nata una parola del dizionario (dentro la tappa «voce» del viaggio di una traduzione). */
-function NascitaVoce({ ctx, i, onApriVoce }: { ctx: Contesto; i: number; onApriVoce: (i: number) => void }): React.JSX.Element | null {
-  const [aperta, setAperta] = useState(false)
-  const v = ctx.lingua.voci[i]
-  const regole = ctx.lingua.grammatica.ritocchi
-  const tappe = useMemo(() => (v ? viaggioVoce(v, ctx.s.motore, regole) : []), [v, ctx.s.motore, regole])
-  if (!v) return null
-  return (
-    <div className="lingua-viaggio">
-      <div className="lingua-viaggio-azioni">
-        <button type="button" className="piccolo" aria-expanded={aperta} onClick={() => setAperta(!aperta)}>
-          {aperta ? '▾' : '▸'} Come è nata «{v.parola}»
-        </button>
-        <button type="button" className="piccolo" onClick={() => onApriVoce(i)}>
-          Apri nel dizionario
-        </button>
-      </div>
-      {aperta && <ViaggioParola tappe={tappe} regole={regole} />}
     </div>
   )
 }

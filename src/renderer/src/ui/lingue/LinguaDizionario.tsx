@@ -646,7 +646,7 @@ function Importa({
  * Rifà una voce con le regole di adesso: se è fatta a mano, dalle sue scelte; se no dalle sue parole vere se le
  * ricorda, o dal significato. Null se non si può.
  */
-function rifaiVoce(v: Voce, motore: Motore, voc: Vocabolario, usate: Set<string>): Voce | null {
+export function rifaiVoce(v: Voce, motore: Motore, voc: Vocabolario, usate: Set<string>): Voce | null {
   if (v.scelta && v.fonti) {
     const r = motore.componi(v.fonti, v.scelta)
     if (r) return { ...v, parola: r.parola, grezza: undefined, origine: r.origine }

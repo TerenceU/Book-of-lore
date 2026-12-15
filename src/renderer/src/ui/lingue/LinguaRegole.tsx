@@ -13,11 +13,12 @@ import { RitocchiParola } from './RitocchiParola'
 
 const parole = (s: string): string[] => s.split(/[\s,]+/).filter(Boolean)
 
-type Parte = 'grammatica' | 'coniugazioni' | 'finale' | 'sorgenti' | 'fusione' | 'fonti'
+export type Parte = 'grammatica' | 'coniugazioni' | 'finale' | 'sorgenti' | 'fusione' | 'fonti'
 /** L'ultima scheda aperta in «Come funziona», per lingua (dura finché l'app è aperta). */
 const ultimaParte = new Map<string, Parte>()
 
-export function LinguaRegole({ ctx }: { ctx: Contesto }): React.JSX.Element {
+/** `parti`: solo queste parti (nella finestra «Come si traduce»), senza la spiegazione in cima. */
+export function LinguaRegole({ ctx, parti: solo }: { ctx: Contesto; parti?: Parte[] }): React.JSX.Element {
   const { lingua } = ctx
   const auto = lingua.modo === 'automatica'
   const g = lingua.grammatica
@@ -39,15 +40,18 @@ export function LinguaRegole({ ctx }: { ctx: Contesto }): React.JSX.Element {
         ] as [Parte, string][])
       : [])
   ]
-  const attiva = parti.some(([p]) => p === parte) ? parte : 'grammatica'
+  const viste = solo ? parti.filter(([p]) => solo.includes(p)) : parti
+  const attiva = viste.some(([p]) => p === parte) ? parte : viste[0][0]
   return (
     <div className="lingua-regole">
-      <p className="muted">
-        Qui si imposta come lavorano il traduttore{auto ? ' e il generatore' : ''}. Le regole della lingua spiegate a parole (pronuncia,
-        grammatica, storia) scrivile nel testo della scheda.
-      </p>
+      {!solo && (
+        <p className="muted">
+          Qui si imposta come lavorano il traduttore{auto ? ' e il generatore' : ''}. Le regole della lingua spiegate a parole (pronuncia,
+          grammatica, storia) scrivile nel testo della scheda.
+        </p>
+      )}
       <nav className="lingua-tabs lingua-sottotabs" role="tablist" aria-label="Parti di Come funziona">
-        {parti.map(([p, nome]) => (
+        {viste.map(([p, nome]) => (
           <button key={p} type="button" role="tab" aria-selected={attiva === p} className={attiva === p ? 'on' : ''} onClick={() => setParte(p)}>
             {nome}
           </button>

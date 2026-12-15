@@ -37,6 +37,8 @@ export interface Traduzione {
   mancanti: string[]
   /** L'ultima parola se si sta ancora scrivendo (non seguita da spazio o punteggiatura). */
   inCorso: string | null
+  /** Parole italiane sparite nella traduzione (articoli tolti, riflessivi): `prima` è il pezzo davanti a cui stavano. */
+  tolte?: { prima: number; testo: string; perche: string }[]
 }
 
 /** Preposizioni articolate di a e di (quelle di da, in, su, con stanno in ARTICOLATE). */
@@ -244,6 +246,7 @@ export class Traduttore {
     const coda = sep
     const pezzi: Pezzo[] = []
     const mancanti = new Set<string>()
+    const tolte: { prima: number; testo: string; perche: string }[] = []
     /** Prefissi (e articoli attaccati davanti) in attesa della parola dopo; `it`: le parole italiane, per il viaggio. */
     let pref: { p: string[]; it: string[]; tipi: ('prefisso' | 'articolo')[]; sep: string; cap: boolean } | null = null
     let sepRiporto: string | null = null
@@ -371,9 +374,12 @@ export class Traduttore {
           pref.p.push(art.pezzo)
           pref.it.push(parole[i])
           pref.tipi.push('articolo')
-        } else if (!pref) {
-          sepRiporto = sepQui
-          capRiporto = isMaiusc(parole[i])
+        } else {
+          if (!art.pezzo && !art.cambi?.length) tolte.push({ prima: pezzi.length, testo: parole[i], perche: 'articolo della lingua senza parola' })
+          if (!pref) {
+            sepRiporto = sepQui
+            capRiporto = isMaiusc(parole[i])
+          }
         }
         i++
         continue
@@ -385,6 +391,7 @@ export class Traduttore {
         come = { forma: 'forma', spiega: `una forma di «${prima(this.voci[trovato!].it)}»` }
       }
       if (trovato === undefined && (this.articoli.has(w) || RIFLESSIVI.includes(w)) && i + 1 < parole.length) {
+        tolte.push({ prima: pezzi.length, testo: parole[i], perche: this.articoli.has(w) ? 'la lingua non ha articoli' : 'pronome riflessivo: sparisce' })
         if (!pref) {
           sepRiporto = sepQui
           capRiporto = isMaiusc(parole[i])
@@ -528,7 +535,7 @@ export class Traduttore {
       p.testo = r.testo
     }
     const inCorso = coda === '' && parole.length ? normIt(parole[parole.length - 1]) : null
-    return { pezzi, coda, mancanti: [...mancanti], inCorso }
+    return { pezzi, coda, mancanti: [...mancanti], inCorso, ...(tolte.length ? { tolte } : {}) }
   }
 
   /** Dalla lingua inventata all'italiano. */
