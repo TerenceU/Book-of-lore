@@ -173,6 +173,14 @@ Una fase per volta, ognuna in una chat nuova. Ogni fase finisce con test, Releas
     un'altra (scelta tra quelle del dizionario), parole che legano la precedente e la successiva, parti che cambiano
     in base all'articolo (menu con gli articoli creati e il loro effetto sulle parole vicine).
 17. ~~**Altre lingue:** russo, ucraino e polacco, se si trovano i dizionari.~~ fatta: lingue di partenza pronte (Wiktionary e plWordNet tramite Open Multilingual Wordnet; script `scripts/vocabolario-slavo.mjs`).
+18. **Lingue più semplici: il viaggio della parola.** Il motore delle lingue va reso leggibile: si deve vedere da dove parte una parola e come diventa quella finale. Step:
+    - ~~**18a. Il motore racconta.**~~ fatta (src/shared/lingue/viaggio.ts: `viaggioVoce`, `motore.viaggio`, `Pezzo.viaggio` del traduttore). Ogni parola nata e ogni parola tradotta ha il suo *viaggio* a tappe, come dati (non più solo il testo «origine»): parole vere di partenza → come si riscrivono (passo per passo) → pezzi presi da ognuna → unione dei pezzi (vocale d'appoggio, separatore, lettere doppie) → taglio → regole sulla parola finale → parola del dizionario. In traduzione: parola italiana → forma riconosciuta (coniugata, plurale, dedotta) → voce del dizionario → desinenze del verbo → parole speciali attaccate → regole sull'unione → testo. Si ricalcola dalle fonti salvate; test: il viaggio dà sempre la stessa parola del motore.
+    - **18b. Il disegno del viaggio.** Un componente unico che mostra le tappe (le lingue che convergono, le lettere prese e quelle scartate, cosa cambia a ogni tappa), da usare in Come funziona, Traduci e Dizionario.
+    - **18c. Dizionario.** Freccetta ▸ su ogni riga: si apre il viaggio di quella parola, con le alternative e «rifai» lì dentro.
+    - **18d. Traduci.** Clic su una parola tradotta → il suo viaggio dentro la frase; anche tutta la frase, parola per parola.
+    - **18e. La finestra «Come si traduce».** Clic nello spazio tra i due riquadri di Traduci: si apre una finestra con il viaggio di tutta la frase e le impostazioni che la toccano (lingue, pezzi, unione, parole speciali, coniugazioni, parola finale). Cambiandole si vede subito il risultato; «Applica» salva le impostazioni e rifà nel dizionario le parole della frase, dopo un'anteprima.
+    - **18f. Come funziona a passi.** Rifatto come percorso con le stesse tappe del viaggio: 1 da dove vengono le parole, 2 come si riscrivono, 3 quali pezzi prendere, 4 come si uniscono, 5 lunghezza e parole vietate, 6 parola finale, 7 il traduttore (parole speciali, articoli, coniugazioni). A ogni passo poche scelte in vista e le altre sotto «Avanzate»; accanto una parola o frase di prova che mostra il suo viaggio e si aggiorna mentre si cambia qualcosa. Fonti e licenze diventano un collegamento.
+    - **18g. Pulizia.** Via le vecchie schermate, stili comuni, test e scorciatoie aggiornati.
 
 ## Sviluppo
 

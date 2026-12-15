@@ -1,7 +1,8 @@
 // Sistema automatico: ogni parola nuova fonde due parole vere con lo stesso significato.
 // Dalla «radice» si prende l'inizio, dalla «mescola» la fine; le lingue da usare dipendono dal gruppo di significato.
-import { trascrivi } from './trascrivi'
+import { trascrivi, trascriviSpiegato } from './trascrivi'
 import type { Sorgente } from './sorgenti'
+import type { Ruolo as RuoloViaggio, Tappa } from './viaggio'
 
 /** Un gruppo di significati (es. «persone, emozioni») e le lingue da usare, in ordine di preferenza. */
 export interface GruppoCampi {
@@ -194,6 +195,10 @@ export interface Candidato {
   tagliata?: boolean
   /** Parola della lingua madre con i cambi di suono. */
   der?: boolean
+  /** Per il viaggio: i pezzi presi (inizio, mezzo o '', fine), gli stessi dopo il mischiare, la parola prima del taglio. */
+  pezzi?: [string, string, string]
+  mischiati?: [string, string, string]
+  piena?: string
 }
 
 export interface Generata {
@@ -399,35 +404,50 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
   const reTreConsonanti = new RegExp(`(${nonV})\\1\\1+`, 'g')
   const reMorbido = new RegExp(`(${nonV})([rl])$`)
 
-  /** Unisce due pezzi evitando gruppi impronunciabili. */
-  function fondi(a: string, b: string): string {
+  /** Unisce due pezzi evitando gruppi impronunciabili. In `cambi` (se c'è) scrive cosa è successo nel punto di unione. */
+  function fondi(a: string, b: string, cambi?: string[]): string {
     const x = lettere(a)
     const y = lettere(b)
     if (!x.length) return b
     if (!y.length) return a
     const ultima = x[x.length - 1]
     const prima = y[0]
-    if (ultima === prima) y.shift()
-    else if (!vocale(ultima) && !vocale(prima)) {
+    if (ultima === prima) {
+      y.shift()
+      cambi?.push(`«${ultima}» alla fine di un pezzo e all'inizio dell'altro: ne resta una`)
+    } else if (!vocale(ultima) && !vocale(prima)) {
       let fineCons = 0
       for (let i = x.length - 1; i >= 0 && !vocale(x[i]); i--) fineCons++
       let inizioCons = 0
       for (let i = 0; i < y.length && !vocale(y[i]); i++) inizioCons++
-      if (fineCons + inizioCons > 2) x.push(fusione.appoggio)
+      if (fineCons + inizioCons > 2) {
+        x.push(fusione.appoggio)
+        cambi?.push(`troppe consonanti di fila: in mezzo la vocale d'appoggio «${fusione.appoggio}»`)
+      }
     } else if (vocale(ultima) && vocale(prima)) {
-      if (ultima.slice(-1) === prima[0]) y[0] = y[0].slice(1) || ''
-      else if (sep) x.push(sep)
+      if (ultima.slice(-1) === prima[0]) {
+        y[0] = y[0].slice(1) || ''
+        cambi?.push(`due «${prima[0]}» vicine: ne resta una`)
+      } else if (sep) {
+        x.push(sep)
+        cambi?.push(`due vocali diverse vicine: in mezzo il separatore «${sep}»`)
+      }
     }
-    return rifinisci(x.join('') + y.join(''))
+    return rifinisci(x.join('') + y.join(''), Infinity, cambi)
   }
 
   /** Le proprietà della lingua sulla parola unita: segni doppi o ai bordi, tre lettere uguali di fila, finale morbido. */
-  function rifinisci(w: string, max = Infinity): string {
-    if (reSep && reSepInizio && reSepFine) w = w.replace(reSep, sep).replace(reSepInizio, '').replace(reSepFine, '')
-    w = w.replace(reTreVocali, '$1$1').replace(reTreConsonanti, '$1$1')
+  function rifinisci(w: string, max = Infinity, cambi?: string[]): string {
+    const nota = (nuova: string, testo: string): string => {
+      if (nuova !== w) cambi?.push(testo)
+      return nuova
+    }
+    if (reSep && reSepInizio && reSepFine)
+      w = nota(w.replace(reSep, sep).replace(reSepInizio, '').replace(reSepFine, ''), `separatore «${sep}» doppio o ai bordi: tolto`)
+    w = nota(w.replace(reTreVocali, '$1$1').replace(reTreConsonanti, '$1$1'), 'tre lettere uguali di fila: ne restano due')
     if (fusione.finaleMorbido) {
       const m = w.replace(reMorbido, `$1$2${fusione.appoggio}`)
-      if (m.length <= max) w = m
+      if (m.length <= max) w = nota(m, `finale morbido: «${fusione.appoggio}» in fondo`)
     }
     return w
   }
@@ -584,7 +604,10 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
             pm: pb,
             ...(mz ? { z: mz.z, pz: mz.pz } : {}),
             ...(inv ? { inv } : {}),
-            ...(w !== piena ? { tagliata: true } : {})
+            ...(w !== piena ? { tagliata: true } : {}),
+            pezzi: [x0, mz?.pezzo ?? '', y0],
+            mischiati: [x, z, y],
+            piena
           })
       }
       // si taglia solo se serve: se con queste lingue qualche parola sta già nella lunghezza, le tagliate non servono
@@ -657,6 +680,93 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     return s
   }
 
+  /** Dove sta un pezzo nella parola (in lettere, contando da 1): all'inizio, alla fine o dove si trova. */
+  function posizione(pezzo: string, parola: string, dove: RuoloViaggio): { da: number; a: number } {
+    const P = lettere(pezzo)
+    const W = lettere(parola)
+    const qui = (k: number): boolean => k >= 0 && k + P.length <= W.length && W.slice(k, k + P.length).join('') === pezzo
+    let k = dove === 'fine' ? W.length - P.length : 0
+    if (!qui(k)) k = W.findIndex((_, j) => qui(j))
+    return k < 0 ? { da: 0, a: 0 } : { da: k + 1, a: k + P.length }
+  }
+
+  /** Come è stato scelto il pezzo di una lingua, a parole. */
+  function comePezzo(codice: string, ruolo: RuoloViaggio, corto: boolean): string {
+    const p = fusione.pezzi?.[codice]
+    if (p) return `le lettere dalla ${p.da}ª alla ${p.a}ª, come scelto per questa lingua${p.mischia ? ' (da mischiare)' : ''}`
+    const lim = ruolo === 'inizio' ? nascita.lettereRadice : ruolo === 'mezzo' ? nascita.lettereMezzo : nascita.lettereMescola
+    const limiti =
+      lim && (lim.min || lim.max) ? ` · ${lim.min ? `almeno ${lim.min}` : ''}${lim.min && lim.max ? ', ' : ''}${lim.max ? `al massimo ${lim.max}` : ''} lettere` : ''
+    const sill = (n: number): string => `${n} sillab${n === 1 ? 'a' : 'e'}`
+    if (ruolo === 'mezzo') return `${sill(Math.max(1, nascita.sillabeMezzo))} dal centro` + limiti
+    if (ruolo === 'inizio')
+      return (nascita.sillabeRadice ? `le prime ${sill(nascita.sillabeRadice)}` : corto ? "l'inizio, corto (una sillaba)" : "l'inizio, scelto da solo") + limiti
+    return (nascita.sillabeMescola ? `le ultime ${sill(nascita.sillabeMescola)}` : corto ? 'la fine, corta' : "la fine (l'ultima sillaba), scelta da sola") + limiti
+  }
+
+  /** Le tappe della nascita di un candidato (`suffisso`: aggiunto perché le fusioni erano tutte prese). */
+  function tappeDi(c: Candidato, fonti: Fonti, corto: boolean, suffisso = ''): Tappa[] {
+    const T: Tappa[] = []
+    const partenza = (codice: string, parola: string, ruolo: RuoloViaggio) => ({
+      codice,
+      lingua: abbr(codice),
+      parola,
+      ...(glossaDi(fonti[codice]) ? { glossa: glossaDi(fonti[codice]) } : {}),
+      ruolo
+    })
+    const riscrivi = (codice: string, parola: string, cambiDiSuono = false): string => {
+      const so = perCodice.get(codice)
+      const r = so ? trascriviSpiegato(parola, so.passi) : { parola, passi: [] }
+      T.push({ tipo: 'riscrittura', codice, lingua: abbr(codice), da: parola, a: r.parola, passi: r.passi, ...(cambiDiSuono ? { cambiDiSuono } : {}) })
+      return r.parola
+    }
+    if (c.der || !c.pezzi) {
+      // la madre con i cambi di suono, o una lingua sola
+      T.push({ tipo: 'partenza', lingue: [partenza(c.r, c.pr, 'tutta')] })
+      const t = riscrivi(c.r, c.pr, !!c.der)
+      if (c.der) {
+        if (c.tagliata) T.push({ tipo: 'taglio', prima: t, dopo: c.w, come: fusione.taglio === 'fine' ? 'fine' : 'centro' })
+      } else if (t !== c.w)
+        T.push({ tipo: 'pezzo', codice: c.r, lingua: abbr(c.r), ruolo: 'tutta', parola: t, pezzo: c.w, ...posizione(c.w, t, 'inizio'), come: 'le prime 7 lettere: nessuna altra lingua aveva la parola' })
+    } else {
+      const [x0, z0, y0] = c.pezzi
+      const lingue = [partenza(c.r, c.pr, 'inizio'), ...(c.z && c.pz ? [partenza(c.z, c.pz, 'mezzo')] : []), ...(c.m && c.pm ? [partenza(c.m, c.pm, 'fine')] : [])]
+      T.push({ tipo: 'partenza', lingue })
+      const scritte = lingue.map((l) => riscrivi(l.codice, l.parola))
+      const pezzi = [x0, ...(c.z ? [z0] : []), y0]
+      lingue.forEach((l, i) =>
+        T.push({ tipo: 'pezzo', codice: l.codice, lingua: l.lingua, ruolo: l.ruolo, parola: scritte[i], pezzo: pezzi[i], ...posizione(pezzi[i], scritte[i], l.ruolo), come: comePezzo(l.codice, l.ruolo, corto) })
+      )
+      const [x, z, y] = c.mischiati ?? c.pezzi
+      const dopo = [x, ...(c.z ? [z] : []), y]
+      if (dopo.some((p, i) => p !== pezzi[i])) T.push({ tipo: 'mischia', prima: pezzi, dopo })
+      const cambi: string[] = []
+      const piena = c.z ? fondi(fondi(x, z, cambi), y, cambi) : fondi(x, y, cambi)
+      T.push({ tipo: 'unione', pezzi: dopo, parola: piena, cambi })
+      if (c.tagliata) T.push({ tipo: 'taglio', prima: piena, dopo: c.w, come: fusione.taglio === 'fine' ? 'fine' : 'centro' })
+    }
+    if (suffisso) T.push({ tipo: 'allungata', prima: c.w, dopo: c.w + suffisso, suffisso })
+    return T
+  }
+
+  /**
+   * Il viaggio di una parola nata da queste fonti: le tappe dalla parola vera a `parola` (prima delle regole sulla
+   * parola finale). null se con le impostazioni di ora da queste fonti non nasce `parola`.
+   */
+  function viaggio(fonti: Fonti, campo: string, parola: string, corto = false): Tappa[] | null {
+    const w = parola.toLowerCase()
+    for (const k of [corto, !corto]) {
+      const cs = candidati(fonti, campo, k)
+      const c = cs.find((x) => x.w === w)
+      if (c) return tappeDi(c, fonti, k)
+      for (const x of cs) {
+        const suf = fusione.suffissi.find((s) => s && x.w + s === w)
+        if (suf) return tappeDi(x, fonti, k, suf)
+      }
+    }
+    return null
+  }
+
   /**
    * La parola migliore che non sia già presa, con fino a 4 alternative.
    * `usate`: parole già nel dizionario (minuscole). `significato`: in mancanza di glossa, per descrivere l'origine.
@@ -713,7 +823,8 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     mischiaPezzi,
     candidati,
     genera,
-    gruppoDi
+    gruppoDi,
+    viaggio
   }
 }
 

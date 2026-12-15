@@ -1,0 +1,135 @@
+// Il viaggio di una parola: da dove parte e come diventa quella finale, a tappe.
+// Due viaggi: la NASCITA (parole vere → pezzi → unione → parola del dizionario) e la TRADUZIONE
+// (parola italiana → voce del dizionario → desinenze e parole speciali attaccate → testo tradotto).
+// Sono dati: li disegnano Come funziona, Traduci e il Dizionario.
+import type { PassoFatto } from './trascrivi'
+import { ritoccaParolaSpiegata, type RegolaFatta, type Ritocco } from './ritocchi'
+import type { Motore } from './fusione'
+import type { Voce } from './lingua'
+
+/** Una parola vera da cui parte la nascita. */
+export interface Partenza {
+  codice: string
+  /** Il nome corto della lingua (ebr., ingl…). */
+  lingua: string
+  parola: string
+  glossa?: string
+  /** Cosa dà alla parola nuova: l'inizio, il mezzo, la fine, tutta (madre di una lingua figlia, o lingua sola). */
+  ruolo: 'inizio' | 'mezzo' | 'fine' | 'tutta'
+}
+
+export type Ruolo = Partenza['ruolo']
+
+export type Tappa =
+  /** Le parole vere di partenza. */
+  | { tipo: 'partenza'; lingue: Partenza[] }
+  /** Come la parola vera si riscrive nell'alfabeto della lingua (o con i cambi di suono della madre). */
+  | { tipo: 'riscrittura'; codice: string; lingua: string; da: string; a: string; passi: PassoFatto[]; cambiDiSuono?: boolean }
+  /** Il pezzo preso da una parola riscritta: lettere dalla posizione `da` alla `a` (contando da 1, i suoni di più lettere contano uno). */
+  | { tipo: 'pezzo'; codice: string; lingua: string; ruolo: Ruolo; parola: string; pezzo: string; da: number; a: number; come: string }
+  /** Le lettere dei pezzi «mischiati» si rimescolano. */
+  | { tipo: 'mischia'; prima: string[]; dopo: string[] }
+  /** I pezzi si uniscono; `cambi` dice cosa è successo nei punti di unione. */
+  | { tipo: 'unione'; pezzi: string[]; parola: string; cambi: string[] }
+  /** Troppo lunga: tagliata al centro o in fondo. */
+  | { tipo: 'taglio'; prima: string; dopo: string; come: 'centro' | 'fine' }
+  /** Tutte le fusioni erano già prese: si allunga con un suffisso. */
+  | { tipo: 'allungata'; prima: string; dopo: string; suffisso: string }
+  /** Le regole sulla parola finale (indice = posizione nell'elenco delle regole). */
+  | { tipo: 'parolaFinale'; prima: string; dopo: string; regole: RegolaFatta[] }
+  /** Nascita che non si può ricostruire (scritta a mano, o le impostazioni sono cambiate): resta l'origine scritta. */
+  | { tipo: 'origine'; testo: string; perche: 'aMano' | 'cambiata' }
+  /** La parola com'è nel dizionario. */
+  | { tipo: 'dizionario'; parola: string }
+  // ---------- traduzione ----------
+  /**
+   * La parola (o locuzione) italiana e come è stata riconosciuta:
+   * parola, locuzione, forma (coniugata, plurale…), dedotta (da una radice simile: da controllare), numero (composto),
+   * speciale (una parola speciale rimasta da sola), nome (proprio), mancante.
+   */
+  | {
+      tipo: 'italiano'
+      testo: string
+      forma: 'parola' | 'locuzione' | 'forma' | 'dedotta' | 'numero' | 'speciale' | 'nome' | 'mancante'
+      spiega?: string
+    }
+  /** La voce del dizionario usata (si parte dalla parola di prima delle regole: le regole tornano alla fine). */
+  | { tipo: 'voce'; voce?: number; it: string; parola: string; grezza?: string }
+  /** Le desinenze del verbo per il tempo e la persona. */
+  | { tipo: 'coniugazione'; tempo: string; persona?: string; inizio: string; fine: string; prima: string; dopo: string }
+  /** Un articolo della lingua cambia le lettere della parola (o le si attacca dietro). */
+  | { tipo: 'articolo'; italiano: string; prima: string; dopo: string }
+  /**
+   * Una parola speciale si attacca: prefisso, suffisso, legame (con la parola `altra` unita, e il suo viaggio).
+   * `elisione`: il prefisso si è accorciato davanti a vocale.
+   */
+  | {
+      tipo: 'attacco'
+      speciale: 'prefisso' | 'suffisso' | 'legame' | 'articolo'
+      italiano: string
+      pezzo: string
+      prima: string
+      dopo: string
+      elisione?: boolean
+      altra?: Tappa[]
+    }
+
+/** Il nome di ogni tipo di tappa, per i titoli. */
+export const NOMI_TAPPE: Record<Tappa['tipo'], string> = {
+  partenza: 'Parole di partenza',
+  riscrittura: 'Riscrittura',
+  pezzo: 'Pezzo preso',
+  mischia: 'Lettere mischiate',
+  unione: 'Unione',
+  taglio: 'Taglio',
+  allungata: 'Allungata',
+  parolaFinale: 'Parola finale',
+  origine: 'Origine',
+  dizionario: 'Nel dizionario',
+  italiano: 'Italiano',
+  voce: 'Dal dizionario',
+  coniugazione: 'Coniugazione',
+  articolo: 'Articolo',
+  attacco: 'Parola speciale'
+}
+
+/** La parola dopo la tappa (per seguire il filo), se la tappa ne ha una. */
+export function parolaDopo(t: Tappa): string | null {
+  switch (t.tipo) {
+    case 'riscrittura':
+      return t.a
+    case 'pezzo':
+      return t.pezzo
+    case 'unione':
+      return t.parola
+    case 'taglio':
+    case 'allungata':
+    case 'parolaFinale':
+    case 'coniugazione':
+    case 'articolo':
+    case 'attacco':
+      return t.dopo
+    case 'dizionario':
+      return t.parola
+    case 'voce':
+      return t.grezza ?? t.parola
+    default:
+      return null
+  }
+}
+
+/**
+ * Il viaggio di una voce del dizionario: come è nata (ricostruita dalle sue parole di partenza con le impostazioni
+ * di ora; se non si può, resta l'origine scritta), le regole sulla parola finale, la parola nel dizionario.
+ */
+export function viaggioVoce(v: Voce, motore: Motore | null, ritocchi: Ritocco[] | undefined): Tappa[] {
+  const base = v.grezza ?? v.parola
+  const haFonti = !!v.fonti && Object.keys(v.fonti).length > 0
+  const corto = v.lex === 'grammatica' || v.lex === 'noun.quantity'
+  const nascita = motore && haFonti ? motore.viaggio(v.fonti!, v.lex ?? '', base, corto) : null
+  const T: Tappa[] = nascita ?? [{ tipo: 'origine', testo: v.origine ?? '', perche: motore && haFonti ? 'cambiata' : 'aMano' }]
+  const r = ritoccaParolaSpiegata(base, ritocchi ?? [])
+  if (r.fatte.length) T.push({ tipo: 'parolaFinale', prima: base, dopo: r.parola, regole: r.fatte })
+  T.push({ tipo: 'dizionario', parola: v.parola })
+  return T
+}

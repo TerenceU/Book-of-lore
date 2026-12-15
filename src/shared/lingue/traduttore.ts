@@ -5,7 +5,8 @@ import { ARTICOLATE, chiaveIt, eVerbo, formeNome, formeVerbo, normIt, numeroItal
 import { ARTICOLI, RIFLESSIVI } from './italianoDati'
 import { coniugazioneDi, PERSONE, PRONOMI_SOGGETTO, TEMPI, type Tempo } from './coniugazioni'
 import { type CambioLettere, type Grammatica, type ParolaSpeciale, type Voce, latoDi } from './lingua'
-import { GIUNTO, ritocca, senzaGiunti } from './ritocchi'
+import { GIUNTO, ritoccaSpiegato, senzaGiunti } from './ritocchi'
+import type { Tappa } from './viaggio'
 
 const nomeTempo = (t: Tempo): string => TEMPI.find((x) => x.id === t)?.nome.toLowerCase() ?? t
 
@@ -25,6 +26,8 @@ export interface Pezzo {
   titolo: string
   /** Indice della voce del dizionario usata. */
   voce?: number
+  /** Il viaggio della parola nella traduzione (dall'italiano al testo), solo verso la lingua inventata. */
+  viaggio?: Tappa[]
 }
 
 export interface Traduzione {
@@ -241,11 +244,13 @@ export class Traduttore {
     const coda = sep
     const pezzi: Pezzo[] = []
     const mancanti = new Set<string>()
-    let pref: { p: string[]; sep: string; cap: boolean } | null = null
+    /** Prefissi (e articoli attaccati davanti) in attesa della parola dopo; `it`: le parole italiane, per il viaggio. */
+    let pref: { p: string[]; it: string[]; tipi: ('prefisso' | 'articolo')[]; sep: string; cap: boolean } | null = null
     let sepRiporto: string | null = null
     let capRiporto = false
     /** Un legame in attesa: la parola dopo si unirà a quella prima. */
     let legame: ParolaSpeciale | null = null
+    let legameIt = ''
     /** Un articolo in attesa: cambia le parole dopo (portata) e può attaccarsi dietro al nome. */
     let articolo: { p: ParolaSpeciale; resta: number; dietro: string } | null = null
     const soloSpazi = (x: string): boolean => /^[ \t]*$/.test(x)
@@ -267,6 +272,8 @@ export class Traduttore {
     }
     /** Suffissi da mettere alla fine della prossima parola. */
     const suffissiDopo: string[] = []
+    const suffissiDopoIt: string[] = []
+    const pulito = senzaGiunti
     for (let i = 0; i < parole.length;) {
       const sepQui: string = sepRiporto !== null ? sepRiporto : seps[i]
       sepRiporto = null
@@ -286,25 +293,33 @@ export class Traduttore {
           break
         }
       }
+      /** Come è stata riconosciuta la parola italiana (per il viaggio). */
+      let come: { forma: 'parola' | 'locuzione' | 'forma' | 'dedotta' | 'numero'; spiega?: string } = { forma: lung > 1 ? 'locuzione' : 'parola' }
       const w = normIt(parole[i])
       // «tu sei» è il verbo essere, non il numero sei
       if (w === 'sei' && i > 0 && normIt(parole[i - 1]) === 'tu' && this.idxIt.has('essere')) {
         trovato = this.idxIt.get('essere')
         lung = 1
+        come = { forma: 'forma', spiega: '«tu sei»: il verbo essere' }
       }
       // prefisso: all'inizio della parola dopo (o, se scelto, di quella prima)
       const pre = this.speciale(this.prefissi, w, lung, trovato)
       if (pre && latoDi(pre) === 'dopo' && i + 1 < parole.length && this.ammessa(pre, parole[i + 1])) {
-        if (!pref) pref = { p: [], sep: sepQui, cap: isMaiusc(parole[i]) }
+        if (!pref) pref = { p: [], it: [], tipi: [], sep: sepQui, cap: isMaiusc(parole[i]) }
         pref.p.push(pre.pezzo)
+        pref.it.push(parole[i])
+        pref.tipi.push('prefisso')
         i++
         continue
       }
       if (pre && latoDi(pre) === 'prima' && pezzi.length && !pref && soloSpazi(sepQui) && this.ammessa(pre, parole[i - 1])) {
         const ult = pezzi[pezzi.length - 1]
         const big = isMaiusc(ult.testo)
+        const prima = pulito(ult.testo)
+        const elisione = this.grammatica.elisione && /^[aeiou]/i.test(prima)
         ult.testo = this.componi([pre.pezzo], minusc(ult.testo))
         if (big) ult.testo = maiusc(ult.testo)
+        ult.viaggio?.push({ tipo: 'attacco', speciale: 'prefisso', italiano: parole[i], pezzo: pre.pezzo, prima, dopo: pulito(ult.testo), ...(elisione ? { elisione } : {}) })
         ult.titolo += `\n+ ${parole[i]} → ${pre.pezzo}- (prefisso)`
         i++
         continue
@@ -313,13 +328,16 @@ export class Traduttore {
       const suf = this.speciale(this.suffissi, w, lung, trovato)
       if (suf && latoDi(suf) === 'prima' && pezzi.length && !pref && soloSpazi(sepQui) && this.ammessa(suf, parole[i - 1])) {
         const ult = pezzi[pezzi.length - 1]
+        const prima = pulito(ult.testo)
         ult.testo += GIUNTO + suf.pezzo
+        ult.viaggio?.push({ tipo: 'attacco', speciale: 'suffisso', italiano: parole[i], pezzo: suf.pezzo, prima, dopo: pulito(ult.testo) })
         ult.titolo += `\n+ ${parole[i]} → -${suf.pezzo} (suffisso)`
         i++
         continue
       }
       if (suf && latoDi(suf) === 'dopo' && i + 1 < parole.length && this.ammessa(suf, parole[i + 1])) {
         suffissiDopo.push(suf.pezzo)
+        suffissiDopoIt.push(parole[i])
         if (!pref) {
           sepRiporto = sepQui
           capRiporto = isMaiusc(parole[i])
@@ -331,6 +349,7 @@ export class Traduttore {
       const leg = this.speciale(this.legami, w, lung, trovato)
       if (leg && pezzi.length && !pref && i + 1 < parole.length && soloSpazi(sepQui)) {
         legame = leg
+        legameIt = parole[i]
         i++
         continue
       }
@@ -340,10 +359,18 @@ export class Traduttore {
         const pos = art.posizione ?? 'separato'
         articolo = { p: art, resta: art.portata ?? 1, dietro: pos === 'dopo' ? art.pezzo : '' }
         if (pos === 'separato' && art.pezzo) {
-          pezzi.push({ sep: sepQui, testo: isMaiusc(parole[i]) ? maiusc(art.pezzo) : art.pezzo, tipo: 'ok', titolo: `${parole[i]} → ${art.pezzo} (articolo)` })
+          pezzi.push({
+            sep: sepQui,
+            testo: isMaiusc(parole[i]) ? maiusc(art.pezzo) : art.pezzo,
+            tipo: 'ok',
+            titolo: `${parole[i]} → ${art.pezzo} (articolo)`,
+            viaggio: [{ tipo: 'italiano', testo: parole[i], forma: 'speciale', spiega: `articolo della lingua, a sé: «${art.pezzo}»` }]
+          })
         } else if (pos === 'prima' && art.pezzo) {
-          if (!pref) pref = { p: [], sep: sepQui, cap: isMaiusc(parole[i]) }
+          if (!pref) pref = { p: [], it: [], tipi: [], sep: sepQui, cap: isMaiusc(parole[i]) }
           pref.p.push(art.pezzo)
+          pref.it.push(parole[i])
+          pref.tipi.push('articolo')
         } else if (!pref) {
           sepRiporto = sepQui
           capRiporto = isMaiusc(parole[i])
@@ -355,6 +382,7 @@ export class Traduttore {
       if (trovato === undefined && this.idxForme.has(w) && !numeroItaliano(w)) {
         trovato = this.idxForme.get(w)
         lung = 1
+        come = { forma: 'forma', spiega: `una forma di «${prima(this.voci[trovato!].it)}»` }
       }
       if (trovato === undefined && (this.articoli.has(w) || RIFLESSIVI.includes(w)) && i + 1 < parole.length) {
         if (!pref) {
@@ -371,7 +399,10 @@ export class Traduttore {
       const cap = pref ? pref.cap : isMaiusc(parole[i]) || capRiporto
       capRiporto = false
       const prefissi = pref ? pref.p : []
+      const prefissiIt = pref ? pref.it : []
+      const prefissiTipi = pref ? pref.tipi : []
       pref = null
+      let viaggio: Tappa[]
       let numeroComposto: { parola: string; origine: string } | null = null
       if (trovato === undefined) {
         const valore = numeroItaliano(w)
@@ -379,6 +410,7 @@ export class Traduttore {
         if (mg) {
           numeroComposto = { parola: mg, origine: `numero ${valore}, composto con la regola dei numeri` }
           lung = 1
+          come = { forma: 'numero', spiega: `${valore}, composto dai numeri base del dizionario` }
         }
       }
       if (trovato === undefined && !numeroComposto) {
@@ -387,19 +419,49 @@ export class Traduttore {
           trovato = this.idxRad.get(r)
           lung = 1
           tipo = 'approx'
+          come = { forma: 'dedotta', spiega: `sembra della famiglia di «${prima(this.voci[trovato!].it)}»: controlla` }
         }
       }
       const v = trovato !== undefined ? this.voci[trovato] : numeroComposto
       if (v) {
         // dalla forma grezza: le regole sulla parola finale si applicano alla fine, sulla parola intera
-        let base = minusc(('grezza' in v && v.grezza) || v.parola)
+        const grezza = 'grezza' in v ? v.grezza : undefined
+        let base = minusc(grezza || v.parola)
+        viaggio = [
+          { tipo: 'italiano', testo: parole.slice(i, i + lung).join(' '), ...come },
+          trovato !== undefined
+            ? { tipo: 'voce', voce: trovato, it: this.voci[trovato].it, parola: v.parola, ...(grezza ? { grezza } : {}) }
+            : { tipo: 'voce', it: w, parola: v.parola }
+        ]
         if (articolo) {
+          const primaArt = base
           base = applicaCambi(base, articolo.p.cambi ?? []) + (articolo.dietro ? GIUNTO + articolo.dietro : '')
           articolo.dietro = ''
+          if (pulito(base) !== primaArt) viaggio.push({ tipo: 'articolo', italiano: articolo.p.parole[0] ?? '', prima: primaArt, dopo: pulito(base) })
         }
         // verbi: inizio e fine del tempo e della persona, se la lingua li ha
         const coniug = lung === 1 && trovato !== undefined ? this.coniuga(w, trovato, soggetto(i), plurale(i)) : null
-        if (coniug) base = (coniug.inizio ? coniug.inizio + GIUNTO : '') + base + (coniug.fine ? GIUNTO + coniug.fine : '')
+        if (coniug) {
+          const primaC = pulito(base)
+          base = (coniug.inizio ? coniug.inizio + GIUNTO : '') + base + (coniug.fine ? GIUNTO + coniug.fine : '')
+          viaggio.push({
+            tipo: 'coniugazione',
+            tempo: nomeTempo(coniug.tempo),
+            ...(coniug.persona !== undefined ? { persona: PERSONE[coniug.persona] } : {}),
+            inizio: coniug.inizio,
+            fine: coniug.fine,
+            prima: primaC,
+            dopo: pulito(base)
+          })
+        }
+        // i prefissi, dal più vicino alla parola
+        let conPref = base
+        for (let k = prefissi.length - 1; k >= 0; k--) {
+          const primaP = pulito(conPref)
+          const elisione = this.grammatica.elisione && /^[aeiou]/i.test(primaP)
+          conPref = this.componi([prefissi[k]], conPref)
+          viaggio.push({ tipo: 'attacco', speciale: prefissiTipi[k], italiano: prefissiIt[k], pezzo: prefissi[k], prima: primaP, dopo: pulito(conPref), ...(elisione ? { elisione } : {}) })
+        }
         testoOut = this.componi(prefissi, base)
         if (cap) testoOut = maiusc(testoOut)
         titolo =
@@ -414,33 +476,57 @@ export class Traduttore {
         tipo = 'nome'
         testoOut = (prefissi.length ? prefissi.join('') + '-' : '') + parole[i]
         titolo = 'Nome proprio'
+        viaggio = [{ tipo: 'italiano', testo: parole[i], forma: 'nome', spiega: 'nome proprio: resta com’è' }]
         i++
       } else {
         tipo = 'ignoto'
         mancanti.add(w)
         testoOut = (prefissi.length ? prefissi.join('') + '-' : '') + '[' + parole[i] + ']'
         titolo = 'Manca nel dizionario'
+        viaggio = [{ tipo: 'italiano', testo: parole[i], forma: 'mancante', spiega: 'manca nel dizionario' }]
         i++
       }
       if (articolo && --articolo.resta <= 0) articolo = null
       if (suffissiDopo.length) {
-        testoOut += GIUNTO + suffissiDopo.join(GIUNTO)
+        suffissiDopo.forEach((sp, k) => {
+          const primaS = pulito(testoOut)
+          testoOut += GIUNTO + sp
+          viaggio.push({ tipo: 'attacco', speciale: 'suffisso', italiano: suffissiDopoIt[k], pezzo: sp, prima: primaS, dopo: pulito(testoOut) })
+        })
         suffissiDopo.length = 0
+        suffissiDopoIt.length = 0
       }
-      const nuovo: Pezzo = { sep: sepUsato, testo: testoOut, tipo, titolo, ...(trovato !== undefined ? { voce: trovato } : {}) }
+      const nuovo: Pezzo = { sep: sepUsato, testo: testoOut, tipo, titolo, ...(trovato !== undefined ? { voce: trovato } : {}), viaggio }
       if (legame && pezzi.length) {
         // prima + legame + dopo in un pezzo solo (attaccati o col carattere scelto in mezzo)
         const ult = pezzi[pezzi.length - 1]
         const j = legame.inMezzo ?? ''
+        const primaL = pulito(ult.testo)
         ult.testo = ult.testo + GIUNTO + j + legame.pezzo + j + GIUNTO + (j ? nuovo.testo : minusc(nuovo.testo))
+        ult.viaggio?.push({ tipo: 'attacco', speciale: 'legame', italiano: legameIt, pezzo: j + legame.pezzo + j, prima: primaL, dopo: pulito(ult.testo), altra: viaggio })
         ult.titolo += `\n+ ${legame.parole[0] ?? ''} → ${legame.pezzo} (legame)\n+ ${nuovo.titolo}`
         if (nuovo.tipo !== 'ok') ult.tipo = nuovo.tipo
         legame = null
       } else pezzi.push(nuovo)
     }
-    if (pref) pezzi.push({ sep: pref.sep, testo: pref.p.join(GIUNTO), tipo: 'ok', titolo: 'prefisso' })
+    if (pref)
+      pezzi.push({
+        sep: pref.sep,
+        testo: pref.p.join(GIUNTO),
+        tipo: 'ok',
+        titolo: 'prefisso',
+        viaggio: [{ tipo: 'italiano', testo: pref.it.join(' '), forma: 'speciale', spiega: 'parola speciale rimasta senza la parola a cui attaccarsi' }]
+      })
     // le regole sulla parola finale (non sui nomi propri e sulle parole che mancano), poi via i segni di unione
-    for (const p of pezzi) p.testo = p.tipo === 'nome' || p.tipo === 'ignoto' ? senzaGiunti(p.testo) : ritocca(p.testo, this.grammatica.ritocchi)
+    for (const p of pezzi) {
+      if (p.tipo === 'nome' || p.tipo === 'ignoto') {
+        p.testo = senzaGiunti(p.testo)
+        continue
+      }
+      const r = ritoccaSpiegato(p.testo, this.grammatica.ritocchi)
+      if (r.fatte.length) p.viaggio?.push({ tipo: 'parolaFinale', prima: senzaGiunti(p.testo), dopo: r.testo, regole: r.fatte })
+      p.testo = r.testo
+    }
     const inCorso = coda === '' && parole.length ? normIt(parole[parole.length - 1]) : null
     return { pezzi, coda, mancanti: [...mancanti], inCorso }
   }

@@ -56,7 +56,50 @@ export function modelloTesto(da: string, dove?: 'inizio' | 'fine'): string {
 
 export function trascrivi(parola: string, passi: Passo[]): string {
   let w = parola
-  for (const p of passi) {
+  for (const p of passi) w = applicaPasso(w, p, parola)
+  return w
+}
+
+/** Un passo della trascrizione che ha cambiato la parola (indice = posizione nella lista dei passi). */
+export interface PassoFatto {
+  indice: number
+  descrizione: string
+  prima: string
+  dopo: string
+}
+
+/** Come trascrivi, ma dice quali passi hanno cambiato la parola. */
+export function trascriviSpiegato(parola: string, passi: Passo[]): { parola: string; passi: PassoFatto[] } {
+  let w = parola
+  const fatti: PassoFatto[] = []
+  passi.forEach((p, indice) => {
+    const n = applicaPasso(w, p, parola)
+    if (n !== w) fatti.push({ indice, descrizione: descriviPasso(p), prima: w, dopo: n })
+    w = n
+  })
+  return { parola: w, passi: fatti }
+}
+
+/** Il passo a parole, per il viaggio della parola. */
+export function descriviPasso(p: Passo): string {
+  switch (p.tipo) {
+    case 'sostituisci':
+      return `«${p.da}» diventa «${p.a}»${p.dove === 'inizio' ? " all'inizio" : p.dove === 'fine' ? ' alla fine' : ''}`
+    case 'minuscole':
+      return 'tutto in minuscolo'
+    case 'togliAccenti':
+      return 'via gli accenti'
+    case 'mappa':
+      return "lettere riscritte nell'alfabeto della lingua"
+    case 'vocaleTraConsonanti':
+      return `una vocale («${p.vocale}») fra due consonanti`
+    case 'seVuotaOriginale':
+      return 'non restava niente: torna la parola di partenza'
+  }
+}
+
+function applicaPasso(w: string, p: Passo, parola: string): string {
+  {
     switch (p.tipo) {
       case 'sostituisci':
         try {

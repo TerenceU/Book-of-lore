@@ -113,25 +113,50 @@ function applicaUna(p: Segnata, r: Ritocco): Segnata {
   return out
 }
 
-/** Applica le regole a una parola. `giunti`: dove sono attaccati i pezzi (vuoto = una parola sola). */
-export function ritoccaParola(w: string, regole: Ritocco[], giunti: number[] = []): string {
-  let p: Segnata = { w, giunti }
-  for (const r of regole) p = applicaUna(p, r)
-  return p.w
+/** Una regola che ha cambiato la parola (indice = posizione nell'elenco delle regole). */
+export interface RegolaFatta {
+  indice: number
+  prima: string
+  dopo: string
 }
+
+/** Applica le regole a una parola e dice quali l'hanno cambiata. `giunti`: dove sono attaccati i pezzi (vuoto = una parola sola). */
+export function ritoccaParolaSpiegata(w: string, regole: Ritocco[], giunti: number[] = []): { parola: string; fatte: RegolaFatta[] } {
+  let p: Segnata = { w, giunti }
+  const fatte: RegolaFatta[] = []
+  regole.forEach((r, indice) => {
+    const n = applicaUna(p, r)
+    if (n.w !== p.w) fatte.push({ indice, prima: p.w, dopo: n.w })
+    p = n
+  })
+  return { parola: p.w, fatte }
+}
+
+/** Applica le regole a una parola. `giunti`: dove sono attaccati i pezzi (vuoto = una parola sola). */
+export const ritoccaParola = (w: string, regole: Ritocco[], giunti: number[] = []): string => ritoccaParolaSpiegata(w, regole, giunti).parola
 
 /**
  * Applica le regole a un testo tradotto con i segni di unione (GIUNTO) e li toglie. Ogni parola (separata da spazi)
  * è trattata da sola: è «unita» se ha almeno un giunto.
  */
-export function ritocca(testo: string, regole: Ritocco[] | undefined): string {
-  if (!regole?.length) return senzaGiunti(testo)
-  return testo
-    .split(/(\s+)/)
-    .map((parte) => {
-      if (!parte || /^\s+$/.test(parte)) return parte
-      const p = segnata(parte)
-      return ritoccaParola(p.w, regole, p.giunti)
-    })
-    .join('')
+export const ritocca = (testo: string, regole: Ritocco[] | undefined): string => ritoccaSpiegato(testo, regole).testo
+
+/** Come ritocca, ma dice quali regole hanno lavorato (prima e dopo: tutto il testo, senza segni di unione). */
+export function ritoccaSpiegato(testo: string, regole: Ritocco[] | undefined): { testo: string; fatte: RegolaFatta[] } {
+  if (!regole?.length) return { testo: senzaGiunti(testo), fatte: [] }
+  const parti = testo.split(/(\s+)/)
+  const fuori = parti.map((x) => senzaGiunti(x))
+  const fatte: RegolaFatta[] = []
+  parti.forEach((parte, k) => {
+    if (!parte || /^\s+$/.test(parte)) return
+    const p = segnata(parte)
+    const r = ritoccaParolaSpiegata(p.w, regole, p.giunti)
+    for (const x of r.fatte) {
+      const prima = fuori.join('')
+      fuori[k] = x.dopo
+      fatte.push({ indice: x.indice, prima, dopo: fuori.join('') })
+    }
+    fuori[k] = r.parola
+  })
+  return { testo: fuori.join(''), fatte }
 }
