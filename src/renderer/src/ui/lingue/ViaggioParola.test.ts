@@ -12,7 +12,7 @@ import { grammaticaVuota, type Grammatica, type Voce } from '@shared/lingue/ling
 import { differenza, dividiViaggio, spezzaPezzo, viaggioVoce, type Tappa } from '@shared/lingue/viaggio'
 import { Traduttore } from '@shared/lingue/traduttore'
 import type { Ritocco } from '@shared/lingue/ritocchi'
-import { ViaggioParola } from './ViaggioParola'
+import { ViaggioParola, type ChiaveTappa } from './ViaggioParola'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -29,8 +29,8 @@ afterEach(() => {
   act(() => root.unmount())
   document.body.innerHTML = ''
 })
-const disegna = (tappe: Tappa[], regole?: Ritocco[], compatto?: boolean): void =>
-  act(() => root.render(createElement(ViaggioParola, { tappe, regole, compatto })))
+const disegna = (tappe: Tappa[], regole?: Ritocco[], pannello?: (k: ChiaveTappa) => React.ReactNode): void =>
+  act(() => root.render(createElement(ViaggioParola, { tappe, regole, pannello })))
 const tutti = (sel: string): string[] => [...host.querySelectorAll(sel)].map((x) => x.textContent ?? '')
 
 describe('aiuti del disegno', () => {
@@ -49,58 +49,70 @@ describe('aiuti del disegno', () => {
   })
 })
 
+const fermate = (): HTMLButtonElement[] => [...host.querySelectorAll<HTMLButtonElement>('.vg-fermata')]
+const nomi = (): string[] => tutti('.vg-fermata .vg-nome')
+const apri = (nome: string): void => {
+  const b = fermate().find((x) => x.querySelector('.vg-nome')?.textContent === nome)
+  if (!b) throw new Error(`manca la fermata «${nome}»: ${nomi().join(' | ')}`)
+  act(() => b.click())
+}
+
 describe('nascita disegnata', () => {
   const motore = creaMotore(fusionePredefinita(), SORGENTI)
   const [casa] = vocabolarioDiBase(voc, motore, []).filter((x) => x.it === 'casa')
   const T = viaggioVoce(casa, motore, [])
 
-  it('un ramo per lingua, con le lettere prese, che converge nel tronco fino al dizionario', () => {
+  it('in orizzontale: le parole di partenza con le lettere prese, le tappe, la parola del dizionario', () => {
     disegna(T)
-    const { rami, tronco } = dividiViaggio(T)
-    expect(host.querySelectorAll('.vg-ramo').length).toBe(rami.length)
+    const { rami } = dividiViaggio(T)
     expect(rami.length).toBeGreaterThanOrEqual(2)
-    expect(host.querySelector('.vg-convergono')).not.toBeNull()
-    // ogni ramo: la lingua, la parola vera, il pezzo preso in evidenza
-    rami.forEach((r, i) => {
-      const ramo = host.querySelectorAll('.vg-ramo')[i]
-      expect(ramo.querySelector('.vg-sigla')?.textContent).toBe(r.partenza.lingua)
-      expect(ramo.querySelector('.vg-vera b')?.textContent).toBe(r.partenza.parola)
-      expect(ramo.querySelector('.vg-preso')?.textContent).toBe(r.pezzo!.pezzo)
-      // prese + scartate = la parola riscritta
-      expect(ramo.querySelector('.vg-lettere')?.textContent).toBe(r.pezzo!.parola)
-    })
-    // nel tronco niente partenza, riscritture e pezzi già nei rami
-    expect(tronco.some((t) => t.tipo === 'partenza' || t.tipo === 'pezzo')).toBe(false)
-    expect(tutti('.vg-titolo')).toContain('Unione')
-    expect(tutti('.vg-titolo').at(-1)).toBe('Nel dizionario')
-    expect(host.querySelector('.vg-finale')?.textContent).toBe(casa.parola)
-    // i perché dei pezzi si vedono
-    expect(host.querySelectorAll('.vg-ramo .vg-nota').length).toBe(rami.length)
+    expect(nomi()[0]).toBe('Parole di partenza')
+    expect(nomi()).toContain('Unione')
+    expect(nomi().at(-1)).toBe('Nel dizionario')
+    // nella prima fermata, una riga per lingua: la sigla e la parola riscritta con le lettere prese in evidenza
+    const prima = fermate()[0]
+    expect(tutti('.vg-f-lingue .vg-sigla')).toEqual(rami.map((r) => r.partenza.lingua))
+    expect(tutti('.vg-f-lingue .vg-preso')).toEqual(rami.map((r) => r.pezzo!.pezzo))
+    expect(prima.querySelectorAll('.vg-partenza')[0].textContent).toContain(rami[0].pezzo!.parola)
+    expect(host.querySelector('.vg-f-dizionario')!.textContent).toContain(casa.parola)
+    // niente spiegazioni finché non si apre una tappa
+    expect(host.querySelector('.vg-pannello')).toBeNull()
   })
 
-  it('compatto: senza i passi della riscrittura e i perché dei pezzi', () => {
-    disegna(T, undefined, true)
-    expect(host.querySelector('.viaggio-compatto')).not.toBeNull()
-    expect(host.querySelectorAll('.vg-passi').length).toBe(0)
-    expect(host.querySelectorAll('.vg-ramo .vg-nota').length).toBe(0)
-    expect(host.querySelector('.vg-finale')?.textContent).toBe(casa.parola)
+  it('un clic apre il pannellino della tappa, un altro lo chiude', () => {
+    disegna(T, undefined, (k) => (k === 'lingue' ? createElement('span', { className: 'prova-modifica' }, 'si cambia qui') : null))
+    apri('Parole di partenza')
+    const p = host.querySelector('.vg-pannello')!
+    expect(p.querySelectorAll('.vg-ramo').length).toBe(dividiViaggio(T).rami.length)
+    // i perché dei pezzi e le cose da cambiare
+    expect(p.querySelectorAll('.vg-ramo .vg-nota').length).toBe(dividiViaggio(T).rami.length)
+    expect(p.querySelector('.prova-modifica')?.textContent).toBe('si cambia qui')
+    apri('Unione')
+    expect(host.querySelectorAll('.vg-pannello').length).toBe(1)
+    expect(host.querySelector('.vg-pannello strong')!.textContent).toBe('Unione')
+    expect(host.querySelector('.prova-modifica')).toBeNull()
+    apri('Unione')
+    expect(host.querySelector('.vg-pannello')).toBeNull()
   })
 
   it('parola scritta a mano, poi la regola sulla parola finale con il suo nome', () => {
     const regole: Ritocco[] = [{ da: 'ss', a: 'sy', dove: 'fine', quando: 'sola' }]
     const v: Voce = { it: 'mano', parola: 'masy', grezza: 'mass', origine: 'inventata' }
     disegna(viaggioVoce(v, motore, regole), regole)
-    expect(host.querySelectorAll('.vg-ramo').length).toBe(0)
-    expect(host.textContent).toContain('Scritta a mano')
-    expect(host.querySelector('.vg-scritta')?.textContent).toBe('inventata')
-    const finale = host.querySelector('.vg-parolaFinale')!
-    expect(finale.textContent).toContain('ss → sy')
+    expect(nomi()).toEqual(['Origine', 'Parola finale', 'Nel dizionario'])
+    const finale = host.querySelector('.vg-f-parolaFinale')!
     expect(finale.querySelector('del')?.textContent).toBe('s')
     expect(finale.querySelector('ins')?.textContent).toBe('y')
+    apri('Parola finale')
+    expect(host.querySelector('.vg-pannello')!.textContent).toContain('ss → sy')
+    apri('Origine')
+    expect(host.querySelector('.vg-pannello')!.textContent).toContain('Scritta a mano')
+    expect(host.querySelector('.vg-scritta')?.textContent).toBe('inventata')
   })
 
   it('nata con altre impostazioni: lo dice', () => {
     disegna([{ tipo: 'origine', testo: 'x + y', perche: 'cambiata' }, { tipo: 'dizionario', parola: 'kiintja' }])
+    apri('Origine')
     expect(host.textContent).toContain('non nascerebbe più così')
   })
 })
@@ -125,22 +137,27 @@ describe('traduzione disegnata', () => {
 
   it('suffisso attaccato e la regola che toglie la s doppia', () => {
     disegna(viaggio('senza testa'), regole)
-    expect(tutti('.vg-titolo')).toEqual(['Italiano', 'Dal dizionario', 'Parola speciale', 'Parola finale'])
-    expect(host.querySelector('.vg-attacco ins')?.textContent).toBe('slaon')
-    expect(host.querySelector('.vg-attacco')?.textContent).toContain('«senza» = «slaon», si attacca dietro')
-    expect(host.querySelector('.vg-parolaFinale')?.textContent).toContain('dove si uniscono')
-    expect(host.querySelector('.vg-parolaFinale .vg-dopo')?.textContent).toBe('hethaudslaon')
+    expect(nomi()).toEqual(['Italiano', 'Dal dizionario', 'Parola speciale', 'Parola finale'])
+    expect(host.querySelector('.vg-f-attacco ins')?.textContent).toBe('slaon')
+    expect(host.querySelector('.vg-f-parolaFinale')!.textContent).toBe('hethaudsslaonParola finale')
+    apri('Parola speciale')
+    expect(host.querySelector('.vg-pannello')!.textContent).toContain('«senza» = «slaon», si attacca dietro')
+    apri('Parola finale')
+    expect(host.querySelector('.vg-pannello')!.textContent).toContain('dove si uniscono')
+    expect(host.querySelector('.vg-pannello .vg-dopo')?.textContent).toBe('hethaudslaon')
   })
 
   it('legame: il viaggio dell’altra parola sta dentro, da aprire', () => {
     disegna(viaggio('casa è grande'), regole)
+    apri('Parola speciale')
     const altra = host.querySelector('details.vg-altra')!
     expect(altra.querySelector('summary')?.textContent).toContain('altra parola')
-    expect(altra.querySelector('.viaggio-compatto .vg-it')?.textContent).toBe('grande')
+    expect(altra.querySelector('.viaggio .vg-it')?.textContent).toBe('grande')
   })
 
   it('parola mancante: avvisa', () => {
     disegna(viaggio('boh'))
+    apri('Italiano')
     expect(host.querySelector('.vg-attenzione')?.textContent).toContain('manca nel dizionario')
   })
 })

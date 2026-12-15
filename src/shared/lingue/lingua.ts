@@ -1,6 +1,6 @@
 // File di una lingua inventata: .bookoflore/lingue/<id della scheda>.json.
 // Contiene come funziona la lingua e il suo dizionario. Le regole scritte a parole stanno invece nel testo della scheda.
-import { fusionePredefinita, NASCITA_BASE, type Fusione, type GruppoCampi, type Lettere, type Nascita, type Pezzo } from './fusione'
+import { fusionePredefinita, NASCITA_BASE, type Fusione, type GruppoCampi, type Lettere, type Nascita, type Pezzo, type SceltaVoce } from './fusione'
 import { TEMPI, type Coniugazione, type Tempo } from './coniugazioni'
 import { SORGENTI_INIZIALI, type Sorgente } from './sorgenti'
 import { semplifica, type Passo } from './trascrivi'
@@ -26,6 +26,8 @@ export interface Voce {
   /** Campo WordNet (noun.person…) o «grammatica». */
   lex?: string
   note?: string
+  /** Fatta a mano dal suo viaggio: lingue, lettere prese, unione, taglio (vedi SceltaVoce). */
+  scelta?: SceltaVoce
 }
 
 /**
@@ -178,6 +180,23 @@ function pulisciVoce(v: unknown): Voce | null {
     for (const [k, x] of Object.entries(v.fonti)) if (str(x)) f[k] = str(x)
     if (Object.keys(f).length) out.fonti = f
   }
+  const s = pulisciScelta(v.scelta)
+  if (s) out.scelta = s
+  return out
+}
+
+function pulisciScelta(s: unknown): SceltaVoce | null {
+  if (!isObj(s) || !Array.isArray(s.pezzi)) return null
+  const n = (x: unknown): number => Math.max(1, Math.round(Number(x) || 1))
+  const pezzi = s.pezzi
+    .filter(isObj)
+    .filter((p) => str(p.codice))
+    .map((p) => ({ codice: str(p.codice), da: n(p.da), a: n(p.a) }))
+    .slice(0, 3)
+  if (!pezzi.length) return null
+  const out: SceltaVoce = { pezzi }
+  if (s.unione === 'semplice') out.unione = 'semplice'
+  if (isObj(s.taglio)) out.taglio = { da: n(s.taglio.da), a: n(s.taglio.a) }
   return out
 }
 

@@ -4730,26 +4730,6 @@ td.lingua-parola {
   display: grid;
   grid-template-columns: repeat(var(--rami, 1), minmax(0, 1fr));
   gap: 0.6rem;
-  position: relative;
-  padding-bottom: 1.1rem;
-}
-/* le lingue convergono: una linea sotto i rami e una freccia verso l'unione */
-.vg-convergono::after {
-  content: '';
-  position: absolute;
-  left: calc(50% / var(--rami));
-  right: calc(50% / var(--rami));
-  bottom: 0.55rem;
-  border-bottom: 1px solid var(--line-strong);
-}
-.vg-rami::before {
-  content: '↓';
-  position: absolute;
-  left: 50%;
-  bottom: -0.45rem;
-  transform: translateX(-50%);
-  color: var(--ink-faint);
-  line-height: 1;
 }
 .vg-ramo {
   border: 1px solid var(--line);
@@ -4786,44 +4766,6 @@ td.lingua-parola {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--ink-faint);
-}
-.vg-tronco {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0;
-}
-.vg-tappa {
-  display: grid;
-  grid-template-columns: 8.5rem 1fr;
-  gap: 0.6rem;
-  padding: 0.35rem 0 0.35rem 0.9rem;
-  border-left: 2px solid var(--line-strong);
-  position: relative;
-}
-.vg-tappa::before {
-  content: '';
-  position: absolute;
-  left: -0.35rem;
-  top: 0.75rem;
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: var(--page);
-  border: 2px solid var(--gilt);
-}
-.vg-tappa.vg-dizionario::before,
-.vg-tappa.vg-italiano:first-child::before {
-  background: var(--gilt);
-}
-.vg-titolo {
-  color: var(--ink-soft);
-  font-size: 0.85rem;
-  padding-top: 0.1rem;
-}
-.vg-corpo {
-  min-width: 0;
 }
 .vg-cambio {
   display: inline-flex;
@@ -4920,11 +4862,203 @@ td.lingua-parola {
 .vg-altra > .viaggio {
   margin: 0.3rem 0 0 0.4rem;
 }
-.viaggio-compatto .vg-tappa {
-  grid-template-columns: 6.5rem 1fr;
-  padding-top: 0.2rem;
-  padding-bottom: 0.2rem;
+
+
+/* ---- lingue: il viaggio nel dizionario ---- */
+.lingua-apri {
+  width: 1.6rem;
 }
-.viaggio-compatto .vg-tappa::before {
-  top: 0.55rem;
+.lingua-freccia {
+  min-width: 1.4rem;
+  color: var(--ink-soft);
+}
+.lingua-tabella tr.aperta td {
+  background: var(--wash);
+}
+.lingua-tabella tr.lingua-viaggio-riga td {
+  border-top: none;
+  background: var(--wash);
+  padding: 0.3rem 0.6rem 0.7rem 2.2rem;
+}
+.lingua-viaggio {
+  display: grid;
+  gap: 0.45rem;
+}
+.lingua-viaggio-azioni,
+.lingua-alternative {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* il viaggio in orizzontale: fermate con la parola com'è lì, una freccia fra l'una e l'altra */
+.vg-strada {
+  list-style: none;
+  margin: 0;
+  padding: 0.2rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.3rem 0;
+}
+.vg-strada > li {
+  display: flex;
+  align-items: center;
+}
+.vg-strada > li + li::before {
+  content: '→';
+  color: var(--ink-faint);
+  margin: 0 0.45rem;
+  font-size: 1.05rem;
+}
+.vg-fermata {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  height: 100%;
+  min-width: 3.5rem;
+  padding: 0.3rem 0.6rem 0.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.vg-fermata:hover {
+  border-color: var(--line-strong);
+  background: var(--page-2);
+}
+.vg-fermata.aperta {
+  border-color: var(--gilt);
+  background: var(--page-2);
+  box-shadow: inset 0 -2px 0 var(--gilt);
+}
+.vg-parola {
+  font-size: 1.1rem;
+  letter-spacing: 0.02em;
+}
+.vg-parole {
+  display: grid;
+  gap: 0.1rem;
+  justify-items: start;
+}
+.vg-partenza {
+  font-size: 1.02rem;
+}
+.vg-nome {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+.vg-diff del {
+  color: var(--red);
+  text-decoration-thickness: 1px;
+  opacity: 0.75;
+}
+.vg-diff ins {
+  text-decoration: none;
+  background: var(--gilt-wash);
+  border-radius: 2px;
+}
+.vg-ignota {
+  color: var(--ink-faint);
+  font-style: italic;
+}
+.vg-f-dizionario .vg-finale {
+  font-size: 1.25rem;
+}
+.vg-pannello {
+  margin-top: 0.35rem;
+  border: 1px solid var(--line-strong);
+  border-top: 3px solid var(--gilt);
+  border-radius: var(--radius);
+  background: var(--page-2);
+  padding: 0.45rem 0.7rem 0.6rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.vg-pannello-titolo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.vg-modifica {
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 0.45rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.vg-scelte {
+  display: grid;
+  gap: 0.3rem;
+}
+.vg-scelta-riga {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.vg-scelta-riga > .vg-etichetta {
+  min-width: 5.5rem;
+}
+.vg-tessere {
+  display: inline-flex;
+  gap: 2px;
+}
+.vg-tessera {
+  min-width: 1.5rem;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--page);
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 1.02rem;
+  cursor: pointer;
+}
+.vg-tessera.presa {
+  background: var(--gilt-wash);
+  border-color: var(--gilt);
+  color: var(--ink);
+  font-weight: 600;
+}
+.vg-tessera.tolta {
+  background: var(--red-wash);
+  border-color: var(--red);
+  color: var(--red);
+  text-decoration: line-through;
+}
+.vg-tessera.ancora {
+  outline: 2px solid var(--gilt);
+  outline-offset: 1px;
+}
+.vg-sillabe {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.vg-sillabe .attivo,
+.vg-scelta-riga .attivo {
+  border-color: var(--gilt);
+  background: var(--gilt-wash);
+}
+.vg-opzione {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.lingua-tabella td .vg-opzione input,
+.lingua-tabella td .vg-scelte select {
+  width: auto;
+}
+.vg-aiuto {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-faint);
+  font-style: italic;
 }

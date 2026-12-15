@@ -4,8 +4,8 @@ import path from 'node:path'
 import { creaMotore, fusionePredefinita, NASCITA_BASE, type Fusione } from './fusione'
 import { SORGENTI } from './sorgenti'
 import { vocabolarioDiBase, type Vocabolario } from './generatore'
-import { allineaDizionario, grammaticaVuota, nuovaLingua, type Grammatica, type Voce } from './lingua'
-import { parolaDopo, viaggioVoce, type Tappa } from './viaggio'
+import { allineaDizionario, grammaticaVuota, leggiLingua, nuovaLingua, scriviLingua, type Grammatica, type Voce } from './lingua'
+import { parolaDopo, sceltaDaViaggio, viaggioVoce, type Tappa } from './viaggio'
 import { Traduttore } from './traduttore'
 import type { Ritocco } from './ritocchi'
 
@@ -136,5 +136,45 @@ describe('viaggio della traduzione', () => {
     expect(vado.find((x) => x.tipo === 'coniugazione')).toMatchObject({ prima: 'vad', dopo: 'vado', fine: 'o' })
     expect(lorna).toEqual([{ tipo: 'italiano', testo: 'Lorna', forma: 'nome', spiega: 'nome proprio: resta com’è' }])
     expect(boh[0]).toMatchObject({ forma: 'mancante' })
+  })
+})
+
+describe('parola fatta a mano dal suo viaggio', () => {
+  it('le scelte lette dal viaggio rifanno la stessa parola', () => {
+    for (const [nome, extra] of IMPOSTAZIONI.filter(([n]) => !n.includes('mischiati'))) {
+      const motore = creaMotore({ ...fusionePredefinita(), ...extra }, SORGENTI)
+      const voci = vocabolarioDiBase(voc, motore, []).slice(0, 300)
+      let provate = 0
+      for (const v of voci) {
+        const T = viaggioVoce(v, motore, [])
+        if (T[0].tipo === 'origine' || T.some((t) => t.tipo === 'allungata')) continue
+        const s = sceltaDaViaggio(T, motore.lettere)!
+        const r = motore.componi(v.fonti!, s)
+        expect(r?.parola, `${nome} · ${v.it}: ${JSON.stringify(s)}`).toBe(v.parola)
+        provate++
+      }
+      expect(provate).toBeGreaterThan(250)
+    }
+  })
+
+  it('lettere scelte, unione semplice, taglio: il viaggio segue la scelta salvata', () => {
+    const motore = creaMotore(fusionePredefinita(), SORGENTI)
+    const fonti = { it: 'casa', fi: 'talo', fr: 'maison' }
+    const r = motore.componi(fonti, { pezzi: [{ codice: 'fi', da: 1, a: 2 }, { codice: 'fr', da: 4, a: 6 }], unione: 'semplice' })!
+    expect(r.parola).toBe('ta' + motore.pezzoDa(motore.trascrivi('fr', 'maison'), { da: 4, a: 6 }))
+    expect(r.origine).toContain('(fatta a mano)')
+    expect(r.tappe.find((t) => t.tipo === 'unione')).toMatchObject({ cambi: ['attaccati così come sono'] })
+    const tagliata = motore.componi(fonti, { pezzi: [{ codice: 'fi', da: 1, a: 4 }], taglio: { da: 3, a: 3 } })!
+    expect(tagliata.parola).toBe('tao')
+    expect(tagliata.tappe.at(-1)).toMatchObject({ tipo: 'taglio', prima: 'talo', dopo: 'tao', come: 'mano' })
+    // la voce con la scelta: il viaggio è quello della scelta
+    const v: Voce = { it: 'casa', parola: 'tao', fonti, scelta: { pezzi: [{ codice: 'fi', da: 1, a: 4 }], taglio: { da: 3, a: 3 } } }
+    const T = viaggioVoce(v, motore, [])
+    expect(T.map((t) => t.tipo)).toEqual(['partenza', 'riscrittura', 'pezzo', 'taglio', 'dizionario'])
+    // salvata e riletta
+    const l = leggiLingua(scriviLingua({ ...nuovaLingua('automatica'), voci: [v] }))!
+    expect(l.voci[0].scelta).toEqual(v.scelta)
+    // se la parola non è più quella della scelta, resta l'origine
+    expect(viaggioVoce({ ...v, parola: 'altro' }, motore, [])[0]).toMatchObject({ tipo: 'origine', perche: 'cambiata' })
   })
 })

@@ -9,8 +9,11 @@ import { DialogProvider } from '../dialogs'
 import { LinguaPanel } from '../LinguaPanel'
 import { LinguaView } from './LinguaView'
 import { LinguaModo } from './LinguaModo'
-import { nuovaLingua, scriviLingua, leggiLingua } from '@shared/lingue/lingua'
+import { nuovaLingua, scriviLingua, leggiLingua, type Voce } from '@shared/lingue/lingua'
 import { vault } from '../../store'
+import { creaMotore } from '@shared/lingue/fusione'
+import { SORGENTI } from '@shared/lingue/sorgenti'
+import { vocabolarioDiBase, type Vocabolario } from '@shared/lingue/generatore'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -195,6 +198,88 @@ describe('scheda di una lingua', () => {
     )
     expect(ebraico).toContain('ch')
     expect(host.querySelector('.lingua-prove')!.textContent).toContain('bayith')
+  })
+
+  it('dizionario: la freccetta apre il viaggio della parola; dalle tappe si cambia quella parola sola', async () => {
+    const l = nuovaLingua('automatica')
+    const motore = creaMotore(l.fusione!, SORGENTI)
+    const [casa] = vocabolarioDiBase(JSON.parse(vocabolario) as Vocabolario, motore, []).filter((v) => v.it === 'casa')
+    expect(casa.alt?.length).toBeGreaterThan(0)
+    l.voci.push(casa, { it: 'cuore', parola: 'lebsen' })
+    files['.bookoflore/lingue/l9.json'] = scriviLingua(l)
+    render('l9')
+    await aspetta(200)
+    clic('Dizionario')
+    expect(host.querySelectorAll('.lingua-viaggio').length).toBe(0)
+    const freccia = (n: number): HTMLButtonElement => host.querySelectorAll<HTMLButtonElement>('.lingua-freccia')[n]
+    expect(freccia(0).getAttribute('aria-label')).toBe(`Come è nata «${casa.parola}»`)
+    act(() => freccia(0).click())
+    expect(freccia(0).textContent).toBe('▾')
+    const salvata = (): Voce => leggiLingua(files['.bookoflore/lingue/l9.json'])!.voci[0]
+    const viaggio = (): Element => host.querySelector('.lingua-viaggio')!
+    const fermata = (nome: string): HTMLButtonElement =>
+      [...viaggio().querySelectorAll<HTMLButtonElement>('.vg-fermata')].find((x) => x.querySelector('.vg-nome')?.textContent === nome)!
+    // in orizzontale, dalle parole di partenza alla parola del dizionario
+    expect(viaggio().querySelector('.vg-f-lingue .vg-partenza')).not.toBeNull()
+    expect(viaggio().querySelector('.vg-f-dizionario')!.textContent).toContain(casa.parola)
+    // le parole di partenza: per ogni lingua le lettere da prendere
+    act(() => fermata('Parole di partenza').click())
+    const righe = (): Element[] => [...viaggio().querySelectorAll('.vg-modifica .vg-scelta-riga')]
+    expect(righe().length).toBeGreaterThanOrEqual(2)
+    // all'inizio solo la prima lettera: due clic sulla stessa tessera
+    const tessera = (riga: number, k: number): HTMLButtonElement => righe()[riga].querySelectorAll<HTMLButtonElement>('.vg-tessera')[k]
+    act(() => tessera(0, 0).click())
+    await aspetta(300)
+    act(() => tessera(0, 0).click())
+    await aspetta(500)
+    let v = salvata()
+    expect(v.scelta!.pezzi[0]).toMatchObject({ da: 1, a: 1 })
+    expect(v.origine).toContain('(fatta a mano)')
+    expect(v.parola).toBe(motore.componi(casa.fonti!, v.scelta!)!.parola)
+    expect(viaggio().querySelector('.vg-f-dizionario')!.textContent).toContain(v.parola)
+    expect(host.textContent).toContain('fatta a mano')
+    // unione così come sono, poi tolta l'ultima lettera
+    act(() => fermata('Unione').click())
+    const semplice = [...viaggio().querySelectorAll('.vg-opzione')].find((x) => x.textContent?.includes('Attaccati'))!
+    act(() => semplice.querySelector('input')!.click())
+    await aspetta(500)
+    v = salvata()
+    expect(v.scelta!.unione).toBe('semplice')
+    const piena = v.parola
+    const tessereTaglio = (): HTMLButtonElement[] => [...viaggio().querySelectorAll<HTMLButtonElement>('[aria-label^="Lettere da togliere"] .vg-tessera')]
+    const ultima = tessereTaglio().length - 1
+    act(() => tessereTaglio()[ultima].click())
+    await aspetta(300)
+    act(() => tessereTaglio()[ultima].click())
+    await aspetta(500)
+    v = salvata()
+    expect(v.parola).toBe(piena.slice(0, -1))
+    expect(viaggio().querySelector('.vg-f-taglio')).not.toBeNull()
+    // torna automatica: la parola di prima, senza le scelte
+    clic('Torna automatica')
+    await aspetta(500)
+    v = salvata()
+    expect(v.parola).toBe(casa.parola)
+    expect(v.scelta).toBeUndefined()
+    // un'alternativa: diventa la parola, la vecchia va fra le alternative
+    const alt = viaggio().querySelector<HTMLButtonElement>('.lingua-alternative button:not([disabled])')!
+    const nuova = alt.textContent!
+    act(() => alt.click())
+    await aspetta(500)
+    expect(salvata().parola).toBe(nuova)
+    expect(salvata().alt!.map((a) => a.parola)).toContain(casa.parola)
+    // rifai: con le stesse regole torna la prima fusione
+    clic('Rifai')
+    await aspetta(500)
+    expect(salvata().parola).toBe(casa.parola)
+    // una parola scritta a mano: niente da cambiare, lo dice
+    act(() => freccia(1).click())
+    const seconda = host.querySelectorAll('.lingua-viaggio')[1]
+    act(() => seconda.querySelector<HTMLButtonElement>('.vg-fermata')!.click())
+    expect(seconda.textContent).toContain('Scritta a mano')
+    expect(seconda.querySelector('.vg-modifica')).toBeNull()
+    act(() => freccia(0).click())
+    expect(host.querySelectorAll('.lingua-viaggio').length).toBe(1)
   })
 
   it('lingua nuova automatica: anteprima della proposta, poi si crea', async () => {

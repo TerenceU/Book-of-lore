@@ -1,5 +1,5 @@
 // Dizionario di una lingua: tabella modificabile, importazione ed esportazione, vocabolario di base.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Voce } from '@shared/lingue/lingua'
 import { leggiLingua, scriviLingua, type Lingua } from '@shared/lingue/lingua'
 import {
@@ -18,6 +18,10 @@ import { togliAccenti } from '@shared/lingue/trascrivi'
 import { Modal, useDialogs } from '../dialogs'
 import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../../shortcuts'
 import { vociInXlsx } from '@shared/lingue/excel'
+import { sceltaDaViaggio, viaggioVoce } from '@shared/lingue/viaggio'
+import type { Motore, SceltaVoce } from '@shared/lingue/fusione'
+import type { Vocabolario } from '@shared/lingue/generatore'
+import { ViaggioParola, type ChiaveTappa } from './ViaggioParola'
 
 /** In Excel le voci in ordine alfabetico d'italiano. */
 const ordinaPerItaliano = (voci: Voce[]): Voce[] => [...voci].sort((a, b) => a.it.localeCompare(b.it, 'it', { sensitivity: 'base' }))
@@ -54,6 +58,14 @@ export function LinguaDizionario({
   const [sel, setSel] = useState<Set<number>>(new Set())
   const ultimoClic = useRef<number | null>(null)
   useEffect(() => setSel(new Set()), [lingua.voci.length])
+  /** Righe aperte con la freccetta: sotto si vede il viaggio della parola. */
+  const [aperte, setAperte] = useState<Set<number>>(new Set())
+  useEffect(() => setAperte(new Set()), [lingua.voci.length])
+  const apriChiudi = (i: number): void => {
+    const n = new Set(aperte)
+    n.has(i) ? n.delete(i) : n.add(i)
+    setAperte(n)
+  }
 
   const campi = useMemo(() => [...new Set(lingua.voci.map((v) => v.campo).filter((x): x is string => !!x))].sort(), [lingua.voci])
   const righe = useMemo(() => {
@@ -121,7 +133,7 @@ export function LinguaDizionario({
       alt.push(cur)
       cur = a
       if (!usate.has(cerca(a.parola))) {
-        cambia(i, { parola: a.parola, origine: a.origine, alt })
+        cambia(i, { parola: a.parola, grezza: undefined, origine: a.origine, alt, scelta: undefined })
         ctx.toast(`${v.it.split('|')[0]} → ${a.parola}`)
         return
       }
@@ -170,24 +182,15 @@ export function LinguaDizionario({
     const fallite: string[] = []
     for (const i of [...sel].sort((a, b) => a - b)) {
       const v = voci[i]
-      const it = v.it.split('|')[0].trim()
-      let r: { parola: string; origine: string; alt: Voce['alt'] } | null = null
-      if (v.fonti && Object.keys(v.fonti).length) {
-        const g = s.motore.genera({ it, ...v.fonti }, v.lex ?? '', usate, it, v.lex === 'grammatica' || v.lex === 'noun.quantity')
-        if (g) r = { parola: g.parola, origine: g.origine, alt: g.alt }
-      }
-      if (!r) {
-        const g = generaVoce(voc, s.motore, it, usate)
-        if (g) r = { parola: g.voce.parola, origine: g.voce.origine ?? '', alt: g.voce.alt }
-      }
-      if (!r) {
-        fallite.push(it)
+      const nuova = rifaiVoce(v, s.motore, voc, usate)
+      if (!nuova) {
+        fallite.push(v.it.split('|')[0].trim())
         usate.add(v.parola.toLowerCase())
         continue
       }
-      if (r.parola !== v.parola) cambiate++
-      voci[i] = { ...v, parola: r.parola, origine: r.origine, alt: r.alt }
-      usate.add(r.parola.toLowerCase())
+      if ((nuova.grezza ?? nuova.parola) !== (v.grezza ?? v.parola)) cambiate++
+      voci[i] = nuova
+      usate.add(nuova.parola.toLowerCase())
     }
     ctx.salva({ ...lingua, voci })
     ctx.toast(
@@ -198,6 +201,30 @@ export function LinguaDizionario({
         .filter(Boolean)
         .join(' · ')
     )
+  }
+
+  /** Rifà una parola sola (dal viaggio aperto); `automatica`: dimentica le scelte fatte a mano. */
+  const rifaiUna = (i: number, automatica = false): void => {
+    if (!s.motore || !voc) return
+    const v = automatica ? { ...lingua.voci[i], scelta: undefined } : lingua.voci[i]
+    const usate = paroleUsate(
+      lingua.voci.filter((_, j) => j !== i),
+      s.riservate
+    )
+    const nuova = rifaiVoce(v, s.motore, voc, usate)
+    if (!nuova) return ctx.toast(`Non trovo il significato di «${v.it.split('|')[0]}»`)
+    cambia(i, nuova)
+    ctx.toast((nuova.grezza ?? nuova.parola) === (v.grezza ?? v.parola) ? 'Con le regole di adesso nasce uguale' : `${v.parola} → rifatta`)
+  }
+
+  /** Usa un'alternativa della voce: la parola di adesso prende il suo posto fra le alternative. */
+  const usaAlternativa = (i: number, k: number): void => {
+    const v = lingua.voci[i]
+    const a = v.alt?.[k]
+    if (!a) return
+    const alt = [...v.alt!]
+    alt.splice(k, 1, { parola: v.grezza ?? v.parola, origine: v.origine ?? '' })
+    cambia(i, { parola: a.parola, grezza: undefined, origine: a.origine, alt, scelta: undefined })
   }
 
   /** Per ogni voce selezionata, la prima fusione alternativa non ancora usata. */
@@ -217,7 +244,7 @@ export function LinguaDizionario({
         if (!usate.has(cerca(a.parola))) {
           usate.delete(cerca(v.parola))
           usate.add(cerca(a.parola))
-          voci[i] = { ...v, parola: a.parola, origine: a.origine, alt }
+          voci[i] = { ...v, parola: a.parola, grezza: undefined, origine: a.origine, alt, scelta: undefined }
           n++
           break
         }
@@ -362,6 +389,7 @@ export function LinguaDizionario({
           <table>
             <thead>
               <tr>
+                <th className="lingua-apri" />
                 <th className="lingua-sel">
                   <input
                     type="checkbox"
@@ -379,7 +407,20 @@ export function LinguaDizionario({
             </thead>
             <tbody ref={tabRef}>
               {righe.slice(0, quante).map(({ v, i }) => (
-                <tr key={i} data-i={i} className={sel.has(i) ? 'scelta' : undefined}>
+                <Fragment key={i}>
+                <tr data-i={i} className={[sel.has(i) ? 'scelta' : '', aperte.has(i) ? 'aperta' : ''].filter(Boolean).join(' ') || undefined}>
+                  <td className="lingua-apri">
+                    <button
+                      type="button"
+                      className="piccolo lingua-freccia"
+                      aria-expanded={aperte.has(i)}
+                      aria-label={`Come è nata «${v.parola || v.it}»`}
+                      title={aperte.has(i) ? 'Chiudi il viaggio della parola' : 'Come è nata questa parola'}
+                      onClick={() => apriChiudi(i)}
+                    >
+                      {aperte.has(i) ? '▾' : '▸'}
+                    </button>
+                  </td>
                   <td className="lingua-sel">
                     <input
                       type="checkbox"
@@ -439,6 +480,23 @@ export function LinguaDizionario({
                     </button>
                   </td>
                 </tr>
+                {aperte.has(i) && (
+                  <tr className="lingua-viaggio-riga">
+                    <td colSpan={6}>
+                      <ViaggioRiga
+                        v={v}
+                        motore={s.motore}
+                        voc={voc}
+                        ctx={ctx}
+                        usata={(p) => lingua.voci.some((x, j) => j !== i && cerca(x.parola) === cerca(p))}
+                        onRifai={() => rifaiUna(i, true)}
+                        onCambia={(patch) => cambia(i, patch)}
+                        onAlternativa={(k) => usaAlternativa(i, k)}
+                      />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -581,5 +639,314 @@ function Importa({
         </button>
       </div>
     </Modal>
+  )
+}
+
+/**
+ * Rifà una voce con le regole di adesso: se è fatta a mano, dalle sue scelte; se no dalle sue parole vere se le
+ * ricorda, o dal significato. Null se non si può.
+ */
+function rifaiVoce(v: Voce, motore: Motore, voc: Vocabolario, usate: Set<string>): Voce | null {
+  if (v.scelta && v.fonti) {
+    const r = motore.componi(v.fonti, v.scelta)
+    if (r) return { ...v, parola: r.parola, grezza: undefined, origine: r.origine }
+  }
+  const it = v.it.split('|')[0].trim()
+  if (v.fonti && Object.keys(v.fonti).length) {
+    const g = motore.genera({ it, ...v.fonti }, v.lex ?? '', usate, it, v.lex === 'grammatica' || v.lex === 'noun.quantity')
+    if (g) return { ...v, parola: g.parola, grezza: undefined, origine: g.origine, alt: g.alt, scelta: undefined }
+  }
+  const g = generaVoce(voc, motore, it, usate)
+  return g ? { ...v, parola: g.voce.parola, grezza: undefined, origine: g.voce.origine ?? '', alt: g.voce.alt, scelta: undefined } : null
+}
+
+/** Sotto la riga aperta: il viaggio della parola (le tappe si aprono e si cambiano), le alternative e «rifai». */
+function ViaggioRiga({
+  v,
+  motore,
+  voc,
+  ctx,
+  usata,
+  onRifai,
+  onAlternativa,
+  onCambia
+}: {
+  v: Voce
+  motore: Motore | null
+  voc: Vocabolario | null
+  ctx: Contesto
+  usata: (parola: string) => boolean
+  onRifai: () => void
+  onAlternativa: (k: number) => void
+  onCambia: (patch: Partial<Voce>) => void
+}): React.JSX.Element {
+  const regole = ctx.lingua.grammatica.ritocchi
+  const tappe = useMemo(() => viaggioVoce(v, motore, regole), [v, motore, regole])
+  const auto = ctx.lingua.modo === 'automatica'
+  const scelta = useMemo(
+    () => (auto && motore && v.fonti ? (v.scelta ?? sceltaDaViaggio(tappe, motore.lettere)) : null),
+    [auto, motore, v.fonti, v.scelta, tappe]
+  )
+  const applica = (n: SceltaVoce): void => {
+    if (!motore || !v.fonti) return
+    const r = motore.componi(v.fonti, n)
+    if (!r) return ctx.toast('Così non resta nessuna lettera')
+    onCambia({ parola: r.parola, grezza: undefined, origine: r.origine, scelta: n })
+  }
+  const pannello = (k: ChiaveTappa): React.ReactNode => {
+    if (!scelta || !motore || !v.fonti) return null
+    if (k === 'lingue')
+      return (
+        <>
+          <SceltaLingue scelta={scelta} motore={motore} fonti={v.fonti} onScelta={applica} />
+          {scelta.pezzi.length === 1 && <SceltaTaglio scelta={scelta} motore={motore} fonti={v.fonti} onScelta={applica} />}
+        </>
+      )
+    if (k === 'unione' || k === 'taglio' || k === 'mischia')
+      return (
+        <>
+          {scelta.pezzi.length > 1 && <SceltaUnione scelta={scelta} onScelta={applica} />}
+          <SceltaTaglio scelta={scelta} motore={motore} fonti={v.fonti} onScelta={applica} />
+        </>
+      )
+    return null
+  }
+  const doppia = !!v.parola && usata(v.parola)
+  return (
+    <div className="lingua-viaggio">
+      <ViaggioParola tappe={tappe} regole={regole} pannello={scelta ? pannello : undefined} />
+      {scelta && <p className="vg-aiuto">Clicca una tappa per vedere perché è andata così e cambiarla (solo per questa parola).</p>}
+      {doppia && <p className="vg-attenzione">«{v.parola}» c’è già nel dizionario per un’altra parola.</p>}
+      <div className="lingua-viaggio-azioni">
+        {auto && (
+          <button
+            type="button"
+            className="piccolo"
+            disabled={!motore || !voc}
+            title={v.scelta ? 'Dimentica le scelte fatte a mano e rifai la parola da sola' : 'Rifai questa parola con le regole di adesso'}
+            onClick={onRifai}
+          >
+            {v.scelta ? '↺ Torna automatica' : '✦ Rifai'}
+          </button>
+        )}
+        {v.scelta && <span className="vg-nota">fatta a mano</span>}
+        {!!v.alt?.length && (
+          <span className="lingua-alternative">
+            <span className="vg-etichetta">Altre fusioni</span>
+            {v.alt.map((a, k) => {
+              const presa = usata(a.parola)
+              return (
+                <button
+                  type="button"
+                  key={k}
+                  className="piccolo"
+                  disabled={presa}
+                  title={presa ? `«${a.parola}» è già usata da un'altra parola` : a.origine || `Usa «${a.parola}»`}
+                  onClick={() => onAlternativa(k)}
+                >
+                  {a.parola}
+                </button>
+              )
+            })}
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const RUOLI_PEZZI = [['tutta'], ['inizio', 'fine'], ['inizio', 'mezzo', 'fine']] as const
+const NOMI_RUOLI: Record<string, string> = { tutta: 'tutta la parola', inizio: "l'inizio", mezzo: 'il mezzo', fine: 'la fine' }
+
+/**
+ * Lettere da scegliere con due clic (la prima e l'ultima); `scelte` [da, a] contando da 1.
+ * `classe`: come si vedono le scelte (prese o tolte).
+ */
+function Tessere({
+  lettere,
+  scelte,
+  classe,
+  etichetta,
+  onScegli
+}: {
+  lettere: string[]
+  scelte: [number, number] | null
+  classe: 'presa' | 'tolta'
+  etichetta: string
+  onScegli: (da: number, a: number) => void
+}): React.JSX.Element {
+  const [ancora, setAncora] = useState<number | null>(null)
+  return (
+    <span className="vg-tessere" role="group" aria-label={etichetta}>
+      {lettere.map((l, k) => {
+        const n = k + 1
+        const dentro = !!scelte && n >= Math.min(...scelte) && n <= Math.max(...scelte)
+        return (
+          <button
+            type="button"
+            key={k}
+            className={`vg-tessera${dentro ? ` ${classe}` : ''}${ancora === n ? ' ancora' : ''}`}
+            title={ancora === null ? `Dalla ${n}ª lettera…` : `…alla ${n}ª`}
+            onClick={() => {
+              if (ancora === null) {
+                setAncora(n)
+                onScegli(n, n)
+              } else {
+                onScegli(Math.min(ancora, n), Math.max(ancora, n))
+                setAncora(null)
+              }
+            }}
+          >
+            {l}
+          </button>
+        )
+      })}
+    </span>
+  )
+}
+
+/** Le lingue della parola, una riga ciascuna: quale lingua, quali lettere prendere (con un clic o a sillabe). */
+function SceltaLingue({
+  scelta,
+  motore,
+  fonti,
+  onScelta
+}: {
+  scelta: SceltaVoce
+  motore: Motore
+  fonti: Record<string, string>
+  onScelta: (s: SceltaVoce) => void
+}): React.JSX.Element {
+  const lingue = motore.lingueDi(fonti)
+  const ruoli = RUOLI_PEZZI[scelta.pezzi.length - 1]
+  const scritta = (codice: string): string => lingue.find((l) => l.codice === codice)?.scritta ?? ''
+  /** Le prime (o ultime) n sillabe, in lettere contate dal motore. */
+  const sillabe = (w: string, n: number, dalFondo: boolean): [number, number] => {
+    const S = motore.sillabe(w).map((x) => motore.lettere(x).length)
+    const tot = S.reduce((a, b) => a + b, 0)
+    const quante = (dalFondo ? S.slice(-n) : S.slice(0, n)).reduce((a, b) => a + b, 0)
+    return dalFondo ? [tot - quante + 1, tot] : [1, quante]
+  }
+  const cambiaPezzo = (i: number, p: Partial<SceltaVoce['pezzi'][number]>): void =>
+    onScelta({ ...scelta, pezzi: scelta.pezzi.map((x, j) => (j === i ? { ...x, ...p } : x)) })
+  const nuovoPezzo = (codice: string, ruolo: string): SceltaVoce['pezzi'][number] => {
+    const [da, a] = sillabe(scritta(codice), 1, ruolo === 'fine')
+    return { codice, da, a }
+  }
+  const libera = lingue.find((l) => !scelta.pezzi.some((p) => p.codice === l.codice)) ?? lingue[0]
+  return (
+    <div className="vg-scelte">
+      {scelta.pezzi.map((p, i) => {
+        const w = scritta(p.codice)
+        const L = motore.lettere(w)
+        const nS = motore.sillabe(w).length
+        const ruolo = ruoli[i]
+        return (
+          <div className="vg-scelta-riga" key={i}>
+            <span className="vg-etichetta">{NOMI_RUOLI[ruolo]}</span>
+            <select
+              aria-label={`Lingua per ${NOMI_RUOLI[ruolo]}`}
+              value={p.codice}
+              onChange={(e) => onScelta({ ...scelta, pezzi: scelta.pezzi.map((x, j) => (j === i ? nuovoPezzo(e.target.value, ruolo) : x)) })}
+            >
+              {lingue.map((l) => (
+                <option key={l.codice} value={l.codice}>
+                  {l.lingua} {l.parola}
+                </option>
+              ))}
+            </select>
+            <Tessere lettere={L} scelte={[p.da, p.a]} classe="presa" etichetta={`Lettere prese da ${w}`} onScegli={(da, a) => cambiaPezzo(i, { da, a })} />
+            <span className="vg-sillabe">
+              {Array.from({ length: Math.min(3, nS) }, (_, k) => k + 1).map((n) => {
+                const [da, a] = sillabe(w, n, ruolo === 'fine')
+                return (
+                  <button
+                    type="button"
+                    key={n}
+                    className={`piccolo${p.da === da && p.a === a ? ' attivo' : ''}`}
+                    onClick={() => cambiaPezzo(i, { da, a })}
+                  >
+                    {ruolo === 'fine' ? 'ultime' : 'prime'} {n} {n === 1 ? 'sillaba' : 'sillabe'}
+                  </button>
+                )
+              })}
+            </span>
+            {scelta.pezzi.length > 1 && (
+              <button type="button" className="piccolo" title="Togli questa lingua" onClick={() => onScelta({ ...scelta, pezzi: scelta.pezzi.filter((_, j) => j !== i), taglio: undefined })}>
+                ✕
+              </button>
+            )}
+          </div>
+        )
+      })}
+      {scelta.pezzi.length < 3 && libera && (
+        <button
+          type="button"
+          className="piccolo"
+          onClick={() => {
+            // con una lingua sola se ne aggiunge una per la fine; con due, una per il mezzo
+            const pezzi = [...scelta.pezzi]
+            if (pezzi.length === 1) pezzi.push(nuovoPezzo(libera.codice, 'fine'))
+            else pezzi.splice(1, 0, nuovoPezzo(libera.codice, 'mezzo'))
+            onScelta({ ...scelta, pezzi, taglio: undefined })
+          }}
+        >
+          + {scelta.pezzi.length === 1 ? 'Lingua per la fine' : 'Lingua per il mezzo'}
+        </button>
+      )}
+      <p className="vg-aiuto">Clicca la prima e l’ultima lettera da prendere, o scegli quante sillabe.</p>
+    </div>
+  )
+}
+
+/** Come si uniscono i pezzi: come vuole la lingua, o attaccati così come sono. */
+function SceltaUnione({ scelta, onScelta }: { scelta: SceltaVoce; onScelta: (s: SceltaVoce) => void }): React.JSX.Element {
+  const nome = useId()
+  return (
+    <div className="vg-scelte">
+      <span className="vg-etichetta">Come si uniscono</span>
+      <label className="vg-opzione">
+        <input type="radio" name={nome} checked={scelta.unione !== 'semplice'} onChange={() => onScelta({ ...scelta, unione: undefined })} />
+        Come vuole la lingua (vocale d’appoggio, separatore, lettere doppie)
+      </label>
+      <label className="vg-opzione">
+        <input type="radio" name={nome} checked={scelta.unione === 'semplice'} onChange={() => onScelta({ ...scelta, unione: 'semplice' })} />
+        Attaccati così come sono
+      </label>
+    </div>
+  )
+}
+
+/** Le lettere da togliere dalla parola unita, con due clic; o niente taglio. */
+function SceltaTaglio({
+  scelta,
+  motore,
+  fonti,
+  onScelta
+}: {
+  scelta: SceltaVoce
+  motore: Motore
+  fonti: Record<string, string>
+  onScelta: (s: SceltaVoce) => void
+}): React.JSX.Element | null {
+  const piena = motore.componi(fonti, { ...scelta, taglio: undefined })?.parola
+  if (!piena) return null
+  return (
+    <div className="vg-scelte">
+      <span className="vg-etichetta">Lettere da togliere</span>
+      <div className="vg-scelta-riga">
+        <Tessere
+          lettere={motore.lettere(piena)}
+          scelte={scelta.taglio ? [scelta.taglio.da, scelta.taglio.a] : null}
+          classe="tolta"
+          etichetta={`Lettere da togliere da ${piena}`}
+          onScegli={(da, a) => onScelta({ ...scelta, taglio: { da, a } })}
+        />
+        <button type="button" className={`piccolo${scelta.taglio ? '' : ' attivo'}`} onClick={() => onScelta({ ...scelta, taglio: undefined })}>
+          Non tagliare
+        </button>
+      </div>
+      <p className="vg-aiuto">Clicca la prima e l’ultima lettera da togliere.</p>
+    </div>
   )
 }

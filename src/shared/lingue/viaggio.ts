@@ -4,7 +4,7 @@
 // Sono dati: li disegnano Come funziona, Traduci e il Dizionario.
 import type { PassoFatto } from './trascrivi'
 import { ritoccaParolaSpiegata, type RegolaFatta, type Ritocco } from './ritocchi'
-import type { Motore } from './fusione'
+import type { Motore, SceltaVoce } from './fusione'
 import type { Voce } from './lingua'
 
 /** Una parola vera da cui parte la nascita. */
@@ -31,8 +31,8 @@ export type Tappa =
   | { tipo: 'mischia'; prima: string[]; dopo: string[] }
   /** I pezzi si uniscono; `cambi` dice cosa è successo nei punti di unione. */
   | { tipo: 'unione'; pezzi: string[]; parola: string; cambi: string[] }
-  /** Troppo lunga: tagliata al centro o in fondo. */
-  | { tipo: 'taglio'; prima: string; dopo: string; come: 'centro' | 'fine' }
+  /** Troppo lunga: tagliata al centro o in fondo; o lettere tolte a mano. */
+  | { tipo: 'taglio'; prima: string; dopo: string; come: 'centro' | 'fine' | 'mano' }
   /** Tutte le fusioni erano già prese: si allunga con un suffisso. */
   | { tipo: 'allungata'; prima: string; dopo: string; suffisso: string }
   /** Le regole sulla parola finale (indice = posizione nell'elenco delle regole). */
@@ -126,7 +126,14 @@ export function viaggioVoce(v: Voce, motore: Motore | null, ritocchi: Ritocco[] 
   const base = v.grezza ?? v.parola
   const haFonti = !!v.fonti && Object.keys(v.fonti).length > 0
   const corto = v.lex === 'grammatica' || v.lex === 'noun.quantity'
-  const nascita = motore && haFonti ? motore.viaggio(v.fonti!, v.lex ?? '', base, corto) : null
+  const fatta = motore && haFonti && v.scelta ? motore.componi(v.fonti!, v.scelta) : null
+  const nascita = fatta
+    ? fatta.parola === base
+      ? fatta.tappe
+      : null
+    : motore && haFonti
+      ? motore.viaggio(v.fonti!, v.lex ?? '', base, corto)
+      : null
   const T: Tappa[] = nascita ?? [{ tipo: 'origine', testo: v.origine ?? '', perche: motore && haFonti ? 'cambiata' : 'aMano' }]
   const r = ritoccaParolaSpiegata(base, ritocchi ?? [])
   if (r.fatte.length) T.push({ tipo: 'parolaFinale', prima: base, dopo: r.parola, regole: r.fatte })
@@ -166,4 +173,30 @@ export function dividiViaggio(tappe: Tappa[]): {
   }))
   const tronco = tappe.filter((t) => t.tipo !== 'partenza' && !((t.tipo === 'riscrittura' || t.tipo === 'pezzo') && rami.some((r) => r.partenza.codice === t.codice)))
   return { rami, tronco }
+}
+
+/**
+ * Le scelte a mano che rifanno la parola di questo viaggio: le lingue con le lettere prese, e le lettere tagliate.
+ * `lettere`: come il motore divide una parola (i suoni di più lettere contano uno). null se il viaggio non ha lingue.
+ */
+export function sceltaDaViaggio(tappe: Tappa[], lettere: (w: string) => string[]): SceltaVoce | null {
+  const { rami } = dividiViaggio(tappe)
+  if (!rami.length) return null
+  const pezzi = rami.map((r) => {
+    if (r.pezzo && r.pezzo.da > 0) return { codice: r.partenza.codice, da: r.pezzo.da, a: r.pezzo.a }
+    const scritta = r.riscrittura?.a ?? r.partenza.parola
+    return { codice: r.partenza.codice, da: 1, a: Math.max(1, lettere(scritta).length) }
+  })
+  const s: SceltaVoce = { pezzi }
+  const t = tappe.find((x): x is Extract<Tappa, { tipo: 'taglio' }> => x.tipo === 'taglio')
+  if (t) {
+    const P = lettere(t.prima)
+    const D = lettere(t.dopo)
+    let i = 0
+    while (i < D.length && P[i] === D[i]) i++
+    let j = 0
+    while (j < D.length - i && P[P.length - 1 - j] === D[D.length - 1 - j]) j++
+    if (P.length > D.length) s.taglio = { da: i + 1, a: P.length - j }
+  }
+  return s
 }

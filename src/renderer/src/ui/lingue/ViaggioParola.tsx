@@ -1,6 +1,8 @@
-// Il disegno del viaggio di una parola: le parole vere di partenza una accanto all'altra (con le lettere prese e
-// quelle scartate) che convergono nell'unione, poi le tappe in fila con cosa cambia a ognuna, fino alla parola finale.
+// Il disegno del viaggio di una parola: le tappe in fila, da sinistra a destra, dove si vede solo la parola che
+// cambia (le parole vere di partenza con le lettere prese, l'unione, il taglio… fino alla parola finale).
+// Un clic su una tappa apre sotto il suo pannellino: perché è andata così, e (se chi lo usa lo dà) cosa si può cambiare.
 // Lo stesso disegno serve in Come funziona, Traduci e Dizionario.
+import { useState } from 'react'
 import { DOVE_RITOCCO, type Ritocco } from '@shared/lingue/ritocchi'
 import { differenza, dividiViaggio, NOMI_TAPPE, spezzaPezzo, type Ruolo, type Tappa } from '@shared/lingue/viaggio'
 
@@ -53,17 +55,17 @@ function nomeRegola(r: Ritocco | undefined, i: number): string {
 }
 
 /** Una tappa del tronco: titolo, cosa cambia, perché. */
-function Corpo({ t, regole, compatto }: { t: Tappa; regole?: Ritocco[]; compatto?: boolean }): React.JSX.Element | null {
+function Corpo({ t, regole }: { t: Tappa; regole?: Ritocco[] }): React.JSX.Element | null {
   switch (t.tipo) {
     case 'riscrittura':
       return (
         <>
           <Cambio prima={t.da} dopo={t.a} />
-          {!compatto && <Passi passi={t.passi} />}
+          <Passi passi={t.passi} />
         </>
       )
     case 'pezzo':
-      return <Pezzo t={t} compatto={compatto} />
+      return <Pezzo t={t} />
     case 'mischia':
       return (
         <span className="vg-cambio">
@@ -93,7 +95,7 @@ function Corpo({ t, regole, compatto }: { t: Tappa; regole?: Ritocco[]; compatto
       return (
         <>
           <Cambio prima={t.prima} dopo={t.dopo} />
-          <p className="vg-nota">troppo lunga: tagliata {t.come === 'centro' ? 'al centro' : 'in fondo'}</p>
+          <p className="vg-nota">{t.come === 'mano' ? 'lettere tolte a mano' : `troppo lunga: tagliata ${t.come === 'centro' ? 'al centro' : 'in fondo'}`}</p>
         </>
       )
     case 'allungata':
@@ -180,7 +182,7 @@ function Corpo({ t, regole, compatto }: { t: Tappa; regole?: Ritocco[]; compatto
           {t.altra && t.altra.length > 0 && (
             <details className="vg-altra">
               <summary>Il viaggio dell’altra parola</summary>
-              <ViaggioParola tappe={t.altra} regole={regole} compatto />
+              <ViaggioParola tappe={t.altra} regole={regole} />
             </details>
           )}
         </>
@@ -217,7 +219,7 @@ function Pezzi({ pezzi }: { pezzi: string[] }): React.JSX.Element {
 }
 
 /** Il pezzo dentro la sua parola: prese in evidenza, scartate sbiadite. */
-function Pezzo({ t, compatto }: { t: Extract<Tappa, { tipo: 'pezzo' }>; compatto?: boolean }): React.JSX.Element {
+function Pezzo({ t }: { t: Extract<Tappa, { tipo: 'pezzo' }> }): React.JSX.Element {
   const s = spezzaPezzo(t.parola, t.pezzo, t.ruolo)
   return (
     <>
@@ -226,57 +228,175 @@ function Pezzo({ t, compatto }: { t: Extract<Tappa, { tipo: 'pezzo' }>; compatto
         <span className="vg-preso">{s.preso}</span>
         {s.dietro && <span className="vg-scarto">{s.dietro}</span>}
       </span>
-      {!compatto && <p className="vg-nota">{t.come}</p>}
+      <p className="vg-nota">{t.come}</p>
     </>
   )
 }
 
-/**
- * Il viaggio disegnato. `regole`: le regole sulla parola finale della lingua (per dire quale ha cambiato cosa).
- * `compatto`: senza i passi della riscrittura e i perché dei pezzi (per le righe del dizionario e le frasi).
- */
-export function ViaggioParola({ tappe, regole, compatto }: { tappe: Tappa[]; regole?: Ritocco[]; compatto?: boolean }): React.JSX.Element {
-  const { rami, tronco } = dividiViaggio(tappe)
+/** Le lingue di partenza, una scheda ciascuna: parola vera, come si riscrive (passo per passo), il pezzo preso e perché. */
+function Rami({ tappe }: { tappe: Tappa[] }): React.JSX.Element {
+  const { rami } = dividiViaggio(tappe)
   return (
-    <div className={`viaggio${compatto ? ' viaggio-compatto' : ''}`}>
-      {rami.length > 0 && (
-        <div className={`vg-rami${rami.length > 1 ? ' vg-convergono' : ''}`} style={{ ['--rami' as string]: rami.length }}>
-          {rami.map((r, i) => (
-            <div className="vg-ramo" key={i}>
-              <div className="vg-lingua">
-                <span className="vg-sigla">{r.partenza.lingua}</span> <span className="vg-ruolo">{RUOLI[r.partenza.ruolo]}</span>
-              </div>
-              <div className="vg-vera">
-                <b>{r.partenza.parola}</b>
-                {r.partenza.glossa && <span className="vg-glossa"> «{r.partenza.glossa}»</span>}
-              </div>
-              {r.riscrittura && r.riscrittura.a !== r.riscrittura.da && (
-                <div className="vg-passo-ramo">
-                  <span className="vg-etichetta">{r.riscrittura.cambiDiSuono ? 'cambi di suono' : 'si riscrive'}</span>
-                  <Cambio prima={r.riscrittura.da} dopo={r.riscrittura.a} />
-                  {!compatto && <Passi passi={r.riscrittura.passi} />}
-                </div>
-              )}
-              {r.pezzo && (
-                <div className="vg-passo-ramo">
-                  <span className="vg-etichetta">prende</span>
-                  <Pezzo t={r.pezzo} compatto={compatto} />
-                </div>
-              )}
+    <div className="vg-rami" style={{ ['--rami' as string]: rami.length }}>
+      {rami.map((r, i) => (
+        <div className="vg-ramo" key={i}>
+          <div className="vg-lingua">
+            <span className="vg-sigla">{r.partenza.lingua}</span> <span className="vg-ruolo">{RUOLI[r.partenza.ruolo]}</span>
+          </div>
+          <div className="vg-vera">
+            <b>{r.partenza.parola}</b>
+            {r.partenza.glossa && <span className="vg-glossa"> «{r.partenza.glossa}»</span>}
+          </div>
+          {r.riscrittura && r.riscrittura.a !== r.riscrittura.da && (
+            <div className="vg-passo-ramo">
+              <span className="vg-etichetta">{r.riscrittura.cambiDiSuono ? 'cambi di suono' : 'si riscrive'}</span>
+              <Cambio prima={r.riscrittura.da} dopo={r.riscrittura.a} />
+              <Passi passi={r.riscrittura.passi} />
             </div>
-          ))}
+          )}
+          {r.pezzo && (
+            <div className="vg-passo-ramo">
+              <span className="vg-etichetta">prende</span>
+              <Pezzo t={r.pezzo} />
+            </div>
+          )}
         </div>
-      )}
-      <ol className="vg-tronco">
+      ))}
+    </div>
+  )
+}
+
+/** Le lettere che cambiano, in una parola sola: le tolte barrate, le nuove evidenziate. */
+function Diff({ prima, dopo }: { prima: string; dopo: string }): React.JSX.Element {
+  const d = differenza(prima, dopo)
+  return (
+    <span className="vg-diff">
+      {d.inizio}
+      {d.via && <del>{d.via}</del>}
+      {d.nuovo && <ins>{d.nuovo}</ins>}
+      {d.fine}
+    </span>
+  )
+}
+
+/** Cosa si vede in una fermata: solo la parola com'è lì. */
+function Fermata({ t }: { t: Tappa }): React.JSX.Element {
+  switch (t.tipo) {
+    case 'riscrittura':
+      return <Diff prima={t.da} dopo={t.a} />
+    case 'pezzo': {
+      const s = spezzaPezzo(t.parola, t.pezzo, t.ruolo)
+      return (
+        <span className="vg-lettere">
+          {s.avanti && <span className="vg-scarto">{s.avanti}</span>}
+          <span className="vg-preso">{s.preso}</span>
+          {s.dietro && <span className="vg-scarto">{s.dietro}</span>}
+        </span>
+      )
+    }
+    case 'mischia':
+      return <span>{t.dopo.join(' + ')}</span>
+    case 'unione':
+      return <span>{t.parola}</span>
+    case 'taglio':
+    case 'allungata':
+    case 'parolaFinale':
+    case 'coniugazione':
+    case 'articolo':
+    case 'attacco':
+      return <Diff prima={t.prima} dopo={t.dopo} />
+    case 'origine':
+      return <span className="vg-ignota">{t.perche === 'aMano' ? 'a mano' : '?'}</span>
+    case 'dizionario':
+      return <b className="vg-finale">{t.parola}</b>
+    case 'italiano':
+      return <span className="vg-it">{t.testo}</span>
+    case 'voce':
+      return <span>{t.grezza ?? t.parola}</span>
+    default:
+      return <span />
+  }
+}
+
+/** Dove si può cliccare: le lingue di partenza (tutte insieme) o una tappa (con il suo tipo e il posto nel viaggio). */
+export type ChiaveTappa = 'lingue' | Tappa['tipo']
+
+/**
+ * Il viaggio disegnato, in orizzontale. `regole`: le regole sulla parola finale (per dire quale ha cambiato cosa).
+ * `pannello`: cosa si può cambiare in una tappa (va sotto le spiegazioni, quando la tappa è aperta).
+ */
+export function ViaggioParola({
+  tappe,
+  regole,
+  pannello
+}: {
+  tappe: Tappa[]
+  regole?: Ritocco[]
+  pannello?: (k: ChiaveTappa) => React.ReactNode
+}): React.JSX.Element {
+  const { rami, tronco } = dividiViaggio(tappe)
+  /** La fermata aperta: 'lingue', o «tipo:n» (la n-esima tappa di quel tipo: resta la stessa se il viaggio cambia). */
+  const [apertaK, setAperta] = useState<string | null>(null)
+  const chiavi = tronco.map((t, i) => `${t.tipo}:${tronco.slice(0, i).filter((x) => x.tipo === t.tipo).length}`)
+  const aperta: 'lingue' | number | null =
+    apertaK === 'lingue' ? (rami.length ? 'lingue' : null) : apertaK && chiavi.includes(apertaK) ? chiavi.indexOf(apertaK) : null
+  const apri = (k: 'lingue' | number): void => {
+    const s = k === 'lingue' ? k : chiavi[k]
+    setAperta(apertaK === s ? null : s)
+  }
+  const tappaAperta = typeof aperta === 'number' ? tronco[aperta] : null
+  const chiave: ChiaveTappa | null = aperta === 'lingue' ? 'lingue' : (tappaAperta?.tipo ?? null)
+  const extra = chiave && pannello ? pannello(chiave) : null
+  return (
+    <div className="viaggio">
+      <ol className="vg-strada">
+        {rami.length > 0 && (
+          <li>
+            <button type="button" className={`vg-fermata vg-f-lingue${aperta === 'lingue' ? ' aperta' : ''}`} aria-expanded={aperta === 'lingue'} onClick={() => apri('lingue')}>
+              <span className="vg-parole">
+                {rami.map((r, i) => (
+                  <span className="vg-partenza" key={i}>
+                    <span className="vg-sigla">{r.partenza.lingua}</span>{' '}
+                    {r.pezzo ? (
+                      <Fermata t={r.pezzo} />
+                    ) : (
+                      <span className="vg-lettere">{r.riscrittura?.a ?? r.partenza.parola}</span>
+                    )}
+                  </span>
+                ))}
+              </span>
+              <span className="vg-nome">{rami.length > 1 ? 'Parole di partenza' : 'Parola di partenza'}</span>
+            </button>
+          </li>
+        )}
         {tronco.map((t, i) => (
-          <li className={`vg-tappa vg-${t.tipo}`} key={i}>
-            <span className="vg-titolo">{NOMI_TAPPE[t.tipo]}</span>
-            <div className="vg-corpo">
-              <Corpo t={t} regole={regole} compatto={compatto} />
-            </div>
+          <li key={i}>
+            <button
+              type="button"
+              className={`vg-fermata vg-f-${t.tipo}${aperta === i ? ' aperta' : ''}`}
+              aria-expanded={aperta === i}
+              onClick={() => apri(i)}
+            >
+              <span className="vg-parola">
+                <Fermata t={t} />
+              </span>
+              <span className="vg-nome">{NOMI_TAPPE[t.tipo]}</span>
+            </button>
           </li>
         ))}
       </ol>
+      {aperta !== null && (
+        <div className="vg-pannello">
+          <div className="vg-pannello-titolo">
+            <strong>{aperta === 'lingue' ? NOMI_TAPPE.partenza : NOMI_TAPPE[tappaAperta!.tipo]}</strong>
+            <button type="button" className="piccolo" title="Chiudi" onClick={() => setAperta(null)}>
+              ✕
+            </button>
+          </div>
+          {aperta === 'lingue' ? <Rami tappe={tappe} /> : <Corpo t={tappaAperta!} regole={regole} />}
+          {extra && <div className="vg-modifica">{extra}</div>}
+        </div>
+      )}
     </div>
   )
 }

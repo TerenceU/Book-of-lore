@@ -174,6 +174,18 @@ export interface Pezzo {
   mischia?: boolean
 }
 
+/**
+ * Una parola fatta a mano dal suo viaggio: le lingue in ordine (inizio, [mezzo], fine; o una sola) con le lettere
+ * prese da ognuna (dalla `da` alla `a`, contando da 1: i suoni di più lettere contano uno), come si uniscono,
+ * le lettere tolte dalla parola unita. Vale solo per quella parola.
+ */
+export interface SceltaVoce {
+  pezzi: { codice: string; da: number; a: number }[]
+  /** 'semplice': i pezzi si attaccano così come sono (niente vocale d'appoggio, separatore, lettere doppie tolte). */
+  unione?: 'semplice'
+  taglio?: { da: number; a: number }
+}
+
 /** Parola di partenza: solo la parola, o con la glossa (il significato preciso). */
 export type Fonte = string | { parola: string; glossa?: string }
 export type Fonti = Record<string, Fonte | null | undefined>
@@ -753,6 +765,76 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
    * Il viaggio di una parola nata da queste fonti: le tappe dalla parola vera a `parola` (prima delle regole sulla
    * parola finale). null se con le impostazioni di ora da queste fonti non nasce `parola`.
    */
+  /** Le lingue che hanno una parola per queste fonti: la parola vera e come si riscrive. */
+  function lingueDi(fonti: Fonti): { codice: string; lingua: string; parola: string; scritta: string }[] {
+    return sorgenti
+      .map((s) => {
+        const parola = fonteDi(fonti, s.codice)
+        return { codice: s.codice, lingua: abbr(s.codice), parola, scritta: parola ? trascriviIn(s.codice, parola) : '' }
+      })
+      .filter((x) => x.scritta)
+  }
+
+  /** La parola fatta con le scelte a mano, con il suo viaggio. null se manca la parola di una lingua o non resta niente. */
+  function componi(fonti: Fonti, s: SceltaVoce): { parola: string; tappe: Tappa[]; origine: string } | null {
+    if (!s.pezzi.length || s.pezzi.length > 3) return null
+    const ruoli: RuoloViaggio[] = s.pezzi.length === 1 ? ['tutta'] : s.pezzi.length === 2 ? ['inizio', 'fine'] : ['inizio', 'mezzo', 'fine']
+    const vere = s.pezzi.map((p) => fonteDi(fonti, p.codice))
+    if (vere.some((x) => !x)) return null
+    const T: Tappa[] = []
+    T.push({
+      tipo: 'partenza',
+      lingue: s.pezzi.map((p, i) => ({
+        codice: p.codice,
+        lingua: abbr(p.codice),
+        parola: vere[i],
+        ...(glossaDi(fonti[p.codice]) ? { glossa: glossaDi(fonti[p.codice]) } : {}),
+        ruolo: ruoli[i]
+      }))
+    })
+    const scritte = s.pezzi.map((p, i) => {
+      const so = perCodice.get(p.codice)
+      const r = so ? trascriviSpiegato(vere[i], so.passi) : { parola: vere[i], passi: [] }
+      const cambiDiSuono = s.pezzi.length === 1 && fusione.derivata?.codice === p.codice
+      T.push({ tipo: 'riscrittura', codice: p.codice, lingua: abbr(p.codice), da: vere[i], a: r.parola, passi: r.passi, ...(cambiDiSuono ? { cambiDiSuono } : {}) })
+      return r.parola
+    })
+    const pezzi = s.pezzi.map((p, i) => pezzoDa(scritte[i], p))
+    s.pezzi.forEach((p, i) => {
+      const pos = posizione(pezzi[i], scritte[i], ruoli[i])
+      T.push({
+        tipo: 'pezzo',
+        codice: p.codice,
+        lingua: abbr(p.codice),
+        ruolo: ruoli[i],
+        parola: scritte[i],
+        pezzo: pezzi[i],
+        ...pos,
+        come: pos.da === pos.a ? `scelta a mano: la ${pos.da}ª lettera` : `scelte a mano: le lettere dalla ${pos.da}ª alla ${pos.a}ª`
+      })
+    })
+    let piena = pezzi[0]
+    if (pezzi.length > 1) {
+      const cambi: string[] = []
+      piena = s.unione === 'semplice' ? pezzi.join('') : pezzi.slice(1).reduce((a, b) => fondi(a, b, cambi), pezzi[0])
+      if (s.unione === 'semplice') cambi.push('attaccati così come sono')
+      T.push({ tipo: 'unione', pezzi, parola: piena, cambi })
+    }
+    let w = piena
+    if (s.taglio) {
+      const L = lettere(piena)
+      const da = Math.max(1, Math.min(s.taglio.da, s.taglio.a))
+      const a = Math.min(L.length, Math.max(s.taglio.da, s.taglio.a))
+      if (da <= a) L.splice(da - 1, a - da + 1)
+      w = s.unione === 'semplice' ? L.join('') : rifinisci(L.join(''), L.join('').length)
+      if (w !== piena) T.push({ tipo: 'taglio', prima: piena, dopo: w, come: 'mano' })
+    }
+    if (!w) return null
+    const origine =
+      s.pezzi.map((p, i) => `${abbr(p.codice)} ${vere[i]}${glossaDi(fonti[p.codice]) ? ` «${glossaDi(fonti[p.codice])}»` : ''}`).join(' + ') + ' (fatta a mano)'
+    return { parola: w, tappe: T, origine }
+  }
+
   function viaggio(fonti: Fonti, campo: string, parola: string, corto = false): Tappa[] | null {
     const w = parola.toLowerCase()
     for (const k of [corto, !corto]) {
@@ -824,7 +906,9 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     candidati,
     genera,
     gruppoDi,
-    viaggio
+    viaggio,
+    lingueDi,
+    componi
   }
 }
 
