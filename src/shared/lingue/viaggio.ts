@@ -133,3 +133,37 @@ export function viaggioVoce(v: Voce, motore: Motore | null, ritocchi: Ritocco[] 
   T.push({ tipo: 'dizionario', parola: v.parola })
   return T
 }
+
+/**
+ * Il pezzo dentro la sua parola: le lettere prima, quelle prese, quelle dopo (per disegnare le prese e le scartate).
+ * Per la fine si cerca dal fondo; se il pezzo non c'è (non dovrebbe), tutta la parola è «presa».
+ */
+export function spezzaPezzo(parola: string, pezzo: string, ruolo: Ruolo): { avanti: string; preso: string; dietro: string } {
+  const k = ruolo === 'fine' ? parola.lastIndexOf(pezzo) : parola.indexOf(pezzo)
+  if (!pezzo || k < 0) return { avanti: '', preso: parola, dietro: '' }
+  return { avanti: parola.slice(0, k), preso: pezzo, dietro: parola.slice(k + pezzo.length) }
+}
+
+/** Cosa cambia tra due forme: la parte uguale all'inizio e alla fine, e in mezzo le lettere tolte e quelle nuove. */
+export function differenza(prima: string, dopo: string): { inizio: string; via: string; nuovo: string; fine: string } {
+  let i = 0
+  while (i < prima.length && i < dopo.length && prima[i] === dopo[i]) i++
+  let j = 0
+  while (j < prima.length - i && j < dopo.length - i && prima[prima.length - 1 - j] === dopo[dopo.length - 1 - j]) j++
+  return { inizio: prima.slice(0, i), via: prima.slice(i, prima.length - j), nuovo: dopo.slice(i, dopo.length - j), fine: prima.slice(prima.length - j) }
+}
+
+/** Le tappe divise: i rami (una lingua di partenza ciascuno: parola, riscrittura, pezzo) e il tronco (tutto il resto, in ordine). */
+export function dividiViaggio(tappe: Tappa[]): {
+  rami: { partenza: Partenza; riscrittura?: Extract<Tappa, { tipo: 'riscrittura' }>; pezzo?: Extract<Tappa, { tipo: 'pezzo' }> }[]
+  tronco: Tappa[]
+} {
+  const p = tappe.find((t): t is Extract<Tappa, { tipo: 'partenza' }> => t.tipo === 'partenza')
+  const rami = (p?.lingue ?? []).map((partenza) => ({
+    partenza,
+    riscrittura: tappe.find((t): t is Extract<Tappa, { tipo: 'riscrittura' }> => t.tipo === 'riscrittura' && t.codice === partenza.codice),
+    pezzo: tappe.find((t): t is Extract<Tappa, { tipo: 'pezzo' }> => t.tipo === 'pezzo' && t.codice === partenza.codice)
+  }))
+  const tronco = tappe.filter((t) => t.tipo !== 'partenza' && !((t.tipo === 'riscrittura' || t.tipo === 'pezzo') && rami.some((r) => r.partenza.codice === t.codice)))
+  return { rami, tronco }
+}

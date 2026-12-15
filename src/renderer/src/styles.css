@@ -4719,3 +4719,212 @@ td.lingua-parola {
 .export-sep input {
   width: 7rem;
 }
+
+/* ---- lingue: il viaggio della parola ---- */
+.viaggio {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.95rem;
+}
+.vg-rami {
+  display: grid;
+  grid-template-columns: repeat(var(--rami, 1), minmax(0, 1fr));
+  gap: 0.6rem;
+  position: relative;
+  padding-bottom: 1.1rem;
+}
+/* le lingue convergono: una linea sotto i rami e una freccia verso l'unione */
+.vg-convergono::after {
+  content: '';
+  position: absolute;
+  left: calc(50% / var(--rami));
+  right: calc(50% / var(--rami));
+  bottom: 0.55rem;
+  border-bottom: 1px solid var(--line-strong);
+}
+.vg-rami::before {
+  content: '↓';
+  position: absolute;
+  left: 50%;
+  bottom: -0.45rem;
+  transform: translateX(-50%);
+  color: var(--ink-faint);
+  line-height: 1;
+}
+.vg-ramo {
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--gilt);
+  border-radius: var(--radius);
+  background: var(--page-2);
+  padding: 0.4rem 0.55rem;
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+}
+.vg-lingua {
+  font-size: 0.8rem;
+  color: var(--ink-faint);
+}
+.vg-sigla {
+  font-variant: small-caps;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.vg-vera b {
+  font-size: 1.1rem;
+}
+.vg-glossa {
+  color: var(--ink-faint);
+  font-style: italic;
+}
+.vg-passo-ramo {
+  display: grid;
+  gap: 0.15rem;
+}
+.vg-etichetta {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+.vg-tronco {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.vg-tappa {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  gap: 0.6rem;
+  padding: 0.35rem 0 0.35rem 0.9rem;
+  border-left: 2px solid var(--line-strong);
+  position: relative;
+}
+.vg-tappa::before {
+  content: '';
+  position: absolute;
+  left: -0.35rem;
+  top: 0.75rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--page);
+  border: 2px solid var(--gilt);
+}
+.vg-tappa.vg-dizionario::before,
+.vg-tappa.vg-italiano:first-child::before {
+  background: var(--gilt);
+}
+.vg-titolo {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  padding-top: 0.1rem;
+}
+.vg-corpo {
+  min-width: 0;
+}
+.vg-cambio {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+.vg-prima {
+  color: var(--ink-faint);
+}
+.vg-prima del {
+  color: var(--red);
+  text-decoration-thickness: 1px;
+}
+.vg-dopo ins {
+  text-decoration: none;
+  background: var(--gilt-wash);
+  border-radius: 2px;
+}
+.vg-freccia {
+  color: var(--ink-faint);
+}
+.vg-pezzi {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem;
+}
+.vg-pezzo {
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  padding: 0 0.3rem;
+  background: var(--page-3);
+}
+.vg-piu {
+  color: var(--ink-faint);
+  margin: 0 0.15rem;
+}
+.vg-lettere {
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+.vg-preso {
+  background: var(--gilt-wash);
+  border-bottom: 2px solid var(--gilt);
+  font-weight: 600;
+}
+.vg-scarto {
+  color: var(--ink-faint);
+  opacity: 0.55;
+  text-decoration: line-through;
+  text-decoration-color: var(--line-strong);
+}
+.vg-nota,
+.vg-note {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.vg-note {
+  padding-left: 1.1rem;
+}
+.vg-attenzione {
+  color: var(--red);
+}
+.vg-passi {
+  margin: 0.1rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+.vg-passo {
+  color: var(--ink-faint);
+}
+.vg-scritta {
+  margin: 0;
+  font-style: italic;
+}
+.vg-finale {
+  font-size: 1.2rem;
+  font-family: var(--display);
+}
+.vg-it {
+  font-size: 1.05rem;
+}
+.vg-altra {
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+}
+.vg-altra > summary {
+  cursor: pointer;
+  color: var(--link);
+}
+.vg-altra > .viaggio {
+  margin: 0.3rem 0 0 0.4rem;
+}
+.viaggio-compatto .vg-tappa {
+  grid-template-columns: 6.5rem 1fr;
+  padding-top: 0.2rem;
+  padding-bottom: 0.2rem;
+}
+.viaggio-compatto .vg-tappa::before {
+  top: 0.55rem;
+}
