@@ -4487,6 +4487,20 @@ td.lingua-parola {
 .ps-del {
   margin-left: auto;
 }
+.ritocco-row .ps-pezzo {
+  width: 5.5rem;
+}
+.ritocco-ordine {
+  display: inline-flex;
+  gap: 0.15rem;
+}
+.ritocco-prova {
+  width: 100%;
+  max-width: 28rem;
+}
+.ritocco-esito {
+  font-size: 1.05rem;
+}
 .ps-chip {
   display: inline-flex;
   align-items: center;

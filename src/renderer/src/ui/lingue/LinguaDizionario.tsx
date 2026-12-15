@@ -65,6 +65,8 @@ export function LinguaDizionario({
       )
   }, [lingua.voci, q, campo])
 
+  /** La riga della parola che si sta scrivendo: lì si vede la forma grezza, così le regole non la cambiano sotto le dita. */
+  const [inModifica, setInModifica] = useState<number | null>(null)
   const cambia = (i: number, patch: Partial<Voce>): void => {
     const voci = [...lingua.voci]
     voci[i] = { ...voci[i], ...patch }
@@ -393,10 +395,14 @@ export function LinguaDizionario({
                   <td className="lingua-parola">
                     <input
                       data-campo="parola"
-                      value={v.parola}
+                      value={inModifica === i ? (v.grezza ?? v.parola) : v.parola}
                       aria-label="Parola"
-                      onChange={(e) => cambia(i, { parola: e.target.value })}
+                      title={v.grezza ? `Nata come «${v.grezza}», cambiata dalle regole sulla parola finale` : undefined}
+                      onFocus={() => setInModifica(i)}
+                      onBlur={() => setInModifica(null)}
+                      onChange={(e) => cambia(i, { parola: e.target.value, grezza: e.target.value })}
                     />
+                    {v.grezza && <div className="lingua-campo">da {v.grezza}</div>}
                   </td>
                   <td>
                     {auto ? (

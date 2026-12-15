@@ -1,7 +1,7 @@
 // Lingue inventate del mondo aperto: un file per lingua in .bookoflore/lingue/<id>.json, letto quando serve.
 
 import { useEffect, useSyncExternalStore } from 'react'
-import { fileLingua, leggiLingua, scriviLingua, type Lingua } from '@shared/lingue/lingua'
+import { allineaDizionario, fileLingua, leggiLingua, scriviLingua, type Lingua } from '@shared/lingue/lingua'
 import { vault } from './store'
 
 /** undefined = non ancora letto; null = la lingua non ha ancora un file. */
@@ -72,6 +72,9 @@ export function getLingua(id: string): Stato {
 export function salvaLingua(id: string, l: Lingua, onErrore?: (msg: string) => void): void {
   controllaMondo()
   const k = chiave(id)
+  // il dizionario segue sempre le regole sulla parola finale
+  const prima = cache.get(k)
+  l = allineaDizionario(l, prima ? prima.grammatica.ritocchi : l.grammatica.ritocchi)
   cache.set(k, l)
   emit()
   window.clearTimeout(attese.get(k))

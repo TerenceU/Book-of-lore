@@ -102,6 +102,27 @@ describe('scheda di una lingua', () => {
     clic('Come funziona')
     expect(host.textContent).toContain('Parole speciali')
     expect(host.textContent).not.toContain('Come nasce una parola')
+    // Parola finale: una regola e la prova dal vivo
+    clic('Parola finale')
+    clic('+ Regola')
+    const [da, a] = [...host.querySelectorAll<HTMLInputElement>('.ritocco-row input')]
+    scrivi(da, 'om')
+    scrivi(a, 'omm')
+    const dove = host.querySelector<HTMLSelectElement>('.ritocco-row select[aria-label="Dove"]')!
+    act(() => {
+      dove.value = 'fine'
+      dove.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    scrivi(host.querySelector<HTMLInputElement>('.ritocco-prova')!, 'casa')
+    expect(host.querySelector('.ritocco-esito')!.textContent).toBe('dom → domm')
+    await aspetta(500)
+    expect(leggiLingua(files['.bookoflore/lingue/l1.json'])?.grammatica.ritocchi).toEqual([{ da: 'om', a: 'omm', dove: 'fine', quando: 'sempre' }])
+    // anche il dizionario segue la regola
+    clic('Dizionario')
+    expect(host.querySelector<HTMLInputElement>('input[data-campo="parola"]')!.value).toBe('domm')
+    expect(host.textContent).toContain('da dom')
+    clic('Come funziona')
+    clic('Grammatica')
     // dal menu in alto: passa all'automatica, con conferma
     const tipo = host.querySelector<HTMLSelectElement>('select[aria-label="Tipo di lingua"]')!
     expect(tipo.value).toBe('manuale')
@@ -112,7 +133,7 @@ describe('scheda di una lingua', () => {
     await aspetta()
     clic('Passa all’automatica')
     await aspetta(500)
-    expect(leggiLingua(files['.bookoflore/lingue/l1.json'])).toMatchObject({ modo: 'automatica', voci: [{ it: 'casa', parola: 'dom' }] })
+    expect(leggiLingua(files['.bookoflore/lingue/l1.json'])).toMatchObject({ modo: 'automatica', voci: [{ it: 'casa', parola: 'domm', grezza: 'dom' }] })
     expect(host.textContent).toContain('Forgia')
   })
 

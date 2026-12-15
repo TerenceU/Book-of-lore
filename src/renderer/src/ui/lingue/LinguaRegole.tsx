@@ -9,10 +9,11 @@ import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith } from '../../shortcuts'
 import type { Contesto } from './LinguaView'
 import { ParoleSpeciali } from './ParoleSpeciali'
 import { Coniugazioni } from './Coniugazioni'
+import { RitocchiParola } from './RitocchiParola'
 
 const parole = (s: string): string[] => s.split(/[\s,]+/).filter(Boolean)
 
-type Parte = 'grammatica' | 'coniugazioni' | 'sorgenti' | 'fusione' | 'fonti'
+type Parte = 'grammatica' | 'coniugazioni' | 'finale' | 'sorgenti' | 'fusione' | 'fonti'
 /** L'ultima scheda aperta in «Come funziona», per lingua (dura finché l'app è aperta). */
 const ultimaParte = new Map<string, Parte>()
 
@@ -29,6 +30,7 @@ export function LinguaRegole({ ctx }: { ctx: Contesto }): React.JSX.Element {
   const parti: [Parte, string][] = [
     ['grammatica', 'Grammatica'],
     ['coniugazioni', 'Coniugazioni'],
+    ['finale', 'Parola finale'],
     ...(auto
       ? ([
           ['sorgenti', 'Lingue di partenza'],
@@ -78,6 +80,7 @@ export function LinguaRegole({ ctx }: { ctx: Contesto }): React.JSX.Element {
           <Coniugazioni g={g} voci={lingua.voci} setG={setG} />
         </>
       )}
+      {attiva === 'finale' && <RitocchiParola ctx={ctx} />}
       {attiva === 'sorgenti' && <Sorgenti ctx={ctx} />}
       {attiva === 'fusione' && lingua.fusione && <RegoleFusione ctx={ctx} f={lingua.fusione} />}
       {attiva === 'fonti' && (

@@ -4,6 +4,7 @@ import { fusionePredefinita, NASCITA_BASE, type Fusione, type GruppoCampi, type 
 import { TEMPI, type Coniugazione, type Tempo } from './coniugazioni'
 import { SORGENTI_INIZIALI, type Sorgente } from './sorgenti'
 import { semplifica, type Passo } from './trascrivi'
+import { regoleDelDizionario, ritoccaParola, type DoveRitocco, type QuandoRitocco, type Ritocco } from './ritocchi'
 
 /** automatica: le parole nascono fondendo parole vere. manuale: le scrivi tu, una per una. */
 export type ModoLingua = 'automatica' | 'manuale'
@@ -11,8 +12,10 @@ export type ModoLingua = 'automatica' | 'manuale'
 export interface Voce {
   /** Forme italiane separate da |: «io|me|mi». */
   it: string
-  /** La parola nella lingua inventata. */
+  /** La parola nella lingua inventata (già cambiata dalle regole sulla parola finale). */
   parola: string
+  /** La parola com'era prima delle regole sulla parola finale; assente se le regole non la cambiano. */
+  grezza?: string
   origine?: string
   /** Gruppo di significato mostrato nel dizionario (persone, corpo…). */
   campo?: string
@@ -85,6 +88,8 @@ export interface Grammatica {
   numeriComposti: boolean
   /** Come si coniugano i verbi: per ogni tempo, inizio e fine della parola a ogni persona. */
   coniugazioni?: Coniugazione[]
+  /** Regole sulla parola finale (ss → s dove si uniscono due pezzi…), nell'ordine in cui si applicano. */
+  ritocchi?: Ritocco[]
 }
 
 export interface Lingua {
@@ -102,6 +107,27 @@ export const fileLingua = (id: string): string => `${cartellaLingue}/${id.replac
 
 export function grammaticaVuota(): Grammatica {
   return { togliArticoli: false, speciali: [], elisione: false, numeriComposti: false }
+}
+
+/**
+ * Tiene il dizionario allineato alle regole sulla parola finale (quelle che valgono anche per una parola sola).
+ * Ogni parola parte dalla sua forma grezza, se nessuno l'ha cambiata dopo (con le regole di prima `prima`
+ * darebbe ancora la parola scritta); altrimenti la parola scritta è la nuova forma grezza.
+ */
+export function allineaDizionario(l: Lingua, prima: Ritocco[] | undefined): Lingua {
+  const ora = regoleDelDizionario(l.grammatica.ritocchi)
+  const prec = regoleDelDizionario(prima)
+  if (!ora.length && !prec.length && !l.voci.some((v) => v.grezza !== undefined)) return l
+  let cambiate = false
+  const voci = l.voci.map((v) => {
+    const base = v.grezza !== undefined && v.parola === ritoccaParola(v.grezza, prec) ? v.grezza : v.parola
+    const parola = ritoccaParola(base, ora)
+    if (parola === v.parola && (parola === base ? v.grezza === undefined : v.grezza === base)) return v
+    cambiate = true
+    const { grezza: _, ...resto } = v
+    return parola === base ? { ...resto, parola } : { ...resto, parola, grezza: base }
+  })
+  return cambiate ? { ...l, voci } : l
 }
 
 export function nuovaLingua(modo: ModoLingua): Lingua {
@@ -135,6 +161,7 @@ function pulisciVoce(v: unknown): Voce | null {
   const parola = str(v.parola).trim()
   if (!it && !parola) return null
   const out: Voce = { it, parola }
+  if (str(v.grezza).trim() && str(v.grezza).trim() !== parola) out.grezza = str(v.grezza).trim()
   if (str(v.origine)) out.origine = str(v.origine)
   if (str(v.campo)) out.campo = str(v.campo)
   if (str(v.lex)) out.lex = str(v.lex)
@@ -317,8 +344,21 @@ function pulisciGrammatica(v: unknown): Grammatica {
             .map((p) => pulisciSpeciale({ tipo: 'prefisso', pezzo: p.prefisso, parole: p.parole, cedeAlDizionario: true }))
         : [])
     ].filter((p) => p.pezzo || p.tipo === 'articolo'),
-    ...(Array.isArray(v.coniugazioni) && v.coniugazioni.length ? { coniugazioni: pulisciConiugazioni(v.coniugazioni) } : {})
+    ...(Array.isArray(v.coniugazioni) && v.coniugazioni.length ? { coniugazioni: pulisciConiugazioni(v.coniugazioni) } : {}),
+    ...(Array.isArray(v.ritocchi) && v.ritocchi.length ? { ritocchi: pulisciRitocchi(v.ritocchi) } : {})
   }
+}
+
+const DOVE = new Set<string>(['unione', 'inizio', 'fine', 'ovunque'])
+const QUANDO = new Set<string>(['sempre', 'unite', 'sola'])
+
+function pulisciRitocchi(v: unknown[]): Ritocco[] {
+  return v.filter(isObj).map((r) => ({
+    da: str(r.da),
+    a: str(r.a),
+    dove: (DOVE.has(str(r.dove)) ? str(r.dove) : 'ovunque') as DoveRitocco,
+    quando: (QUANDO.has(str(r.quando)) ? str(r.quando) : 'sempre') as QuandoRitocco
+  }))
 }
 
 const ID_TEMPI = new Set<string>(TEMPI.map((t) => t.id))

@@ -5,6 +5,7 @@ import { ARTICOLATE, chiaveIt, eVerbo, formeNome, formeVerbo, normIt, numeroItal
 import { ARTICOLI, RIFLESSIVI } from './italianoDati'
 import { coniugazioneDi, PERSONE, PRONOMI_SOGGETTO, TEMPI, type Tempo } from './coniugazioni'
 import { type CambioLettere, type Grammatica, type ParolaSpeciale, type Voce, latoDi } from './lingua'
+import { GIUNTO, ritocca, senzaGiunti } from './ritocchi'
 
 const nomeTempo = (t: Tempo): string => TEMPI.find((x) => x.id === t)?.nome.toLowerCase() ?? t
 
@@ -117,6 +118,9 @@ export class Traduttore {
       }
       const km = this.chiaveParola(v.parola)
       if (!this.idxParola.has(km)) this.idxParola.set(km, i)
+      // anche la parola com'era prima delle regole sulla parola finale
+      const kr = this.chiaveParola(v.grezza ?? v.parola)
+      if (!this.idxParola.has(kr)) this.idxParola.set(kr, i)
       this.maxParola = Math.max(this.maxParola, km.split(' ').length)
     })
   }
@@ -173,7 +177,7 @@ export class Traduttore {
     if (!prefissi.length) return parola
     const parti = parola.split(' ')
     let w = parti[0]
-    for (const p of [...prefissi].reverse()) w = this.grammatica.elisione && /^[aeiou]/i.test(w) ? p[0] + "'" + w : p + w
+    for (const p of [...prefissi].reverse()) w = this.grammatica.elisione && /^[aeiou]/i.test(w) ? p[0] + "'" + GIUNTO + w : p + GIUNTO + w
     parti[0] = w
     return parti.join(' ')
   }
@@ -309,7 +313,7 @@ export class Traduttore {
       const suf = this.speciale(this.suffissi, w, lung, trovato)
       if (suf && latoDi(suf) === 'prima' && pezzi.length && !pref && soloSpazi(sepQui) && this.ammessa(suf, parole[i - 1])) {
         const ult = pezzi[pezzi.length - 1]
-        ult.testo += suf.pezzo
+        ult.testo += GIUNTO + suf.pezzo
         ult.titolo += `\n+ ${parole[i]} → -${suf.pezzo} (suffisso)`
         i++
         continue
@@ -387,14 +391,15 @@ export class Traduttore {
       }
       const v = trovato !== undefined ? this.voci[trovato] : numeroComposto
       if (v) {
-        let base = minusc(v.parola)
+        // dalla forma grezza: le regole sulla parola finale si applicano alla fine, sulla parola intera
+        let base = minusc(('grezza' in v && v.grezza) || v.parola)
         if (articolo) {
-          base = applicaCambi(base, articolo.p.cambi ?? []) + articolo.dietro
+          base = applicaCambi(base, articolo.p.cambi ?? []) + (articolo.dietro ? GIUNTO + articolo.dietro : '')
           articolo.dietro = ''
         }
         // verbi: inizio e fine del tempo e della persona, se la lingua li ha
         const coniug = lung === 1 && trovato !== undefined ? this.coniuga(w, trovato, soggetto(i), plurale(i)) : null
-        if (coniug) base = coniug.inizio + base + coniug.fine
+        if (coniug) base = (coniug.inizio ? coniug.inizio + GIUNTO : '') + base + (coniug.fine ? GIUNTO + coniug.fine : '')
         testoOut = this.componi(prefissi, base)
         if (cap) testoOut = maiusc(testoOut)
         titolo =
@@ -419,7 +424,7 @@ export class Traduttore {
       }
       if (articolo && --articolo.resta <= 0) articolo = null
       if (suffissiDopo.length) {
-        testoOut += suffissiDopo.join('')
+        testoOut += GIUNTO + suffissiDopo.join(GIUNTO)
         suffissiDopo.length = 0
       }
       const nuovo: Pezzo = { sep: sepUsato, testo: testoOut, tipo, titolo, ...(trovato !== undefined ? { voce: trovato } : {}) }
@@ -427,13 +432,15 @@ export class Traduttore {
         // prima + legame + dopo in un pezzo solo (attaccati o col carattere scelto in mezzo)
         const ult = pezzi[pezzi.length - 1]
         const j = legame.inMezzo ?? ''
-        ult.testo = ult.testo + j + legame.pezzo + j + (j ? nuovo.testo : minusc(nuovo.testo))
+        ult.testo = ult.testo + GIUNTO + j + legame.pezzo + j + GIUNTO + (j ? nuovo.testo : minusc(nuovo.testo))
         ult.titolo += `\n+ ${legame.parole[0] ?? ''} → ${legame.pezzo} (legame)\n+ ${nuovo.titolo}`
         if (nuovo.tipo !== 'ok') ult.tipo = nuovo.tipo
         legame = null
       } else pezzi.push(nuovo)
     }
-    if (pref) pezzi.push({ sep: pref.sep, testo: pref.p.join(''), tipo: 'ok', titolo: 'prefisso' })
+    if (pref) pezzi.push({ sep: pref.sep, testo: pref.p.join(GIUNTO), tipo: 'ok', titolo: 'prefisso' })
+    // le regole sulla parola finale (non sui nomi propri e sulle parole che mancano), poi via i segni di unione
+    for (const p of pezzi) p.testo = p.tipo === 'nome' || p.tipo === 'ignoto' ? senzaGiunti(p.testo) : ritocca(p.testo, this.grammatica.ritocchi)
     const inCorso = coda === '' && parole.length ? normIt(parole[parole.length - 1]) : null
     return { pezzi, coda, mancanti: [...mancanti], inCorso }
   }
