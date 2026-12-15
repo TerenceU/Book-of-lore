@@ -3738,6 +3738,30 @@ body.scrittura-piena .panes.split .pane {
 .lingua-uscita .cliccabile:hover {
   background: var(--wash);
 }
+.lingua-uscita .scelta {
+  background: var(--wash);
+  box-shadow: inset 0 -2px 0 var(--link);
+}
+/* Traduci: il viaggio della parola cliccata, o di tutta la frase */
+.lingua-viaggio-frase {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--wash);
+}
+.lingua-viaggio-parola + .lingua-viaggio-parola {
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+}
+.lingua-viaggio-titolo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
 .lingua-legenda,
 .lingua-campo,
 .lingua-regole > .muted,

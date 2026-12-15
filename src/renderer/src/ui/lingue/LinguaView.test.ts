@@ -200,6 +200,50 @@ describe('scheda di una lingua', () => {
     expect(host.querySelector('.lingua-prove')!.textContent).toContain('bayith')
   })
 
+  it('traduci: clic su una parola tradotta mostra il suo viaggio; anche tutta la frase', async () => {
+    const l = nuovaLingua('automatica')
+    l.grammatica = { togliArticoli: true, elisione: true, numeriComposti: true, speciali: [{ tipo: 'prefisso', pezzo: 'de', parole: ['di'] }] }
+    l.voci.push({ it: 'cuore', parola: 'lebsen', origine: 'scritta a mano' }, { it: 'spada', parola: 'kar' })
+    files['.bookoflore/lingue/l7.json'] = scriviLingua(l)
+    render('l7')
+    await aspetta(200)
+    clic('Traduci')
+    scrivi(host.querySelector('textarea')!, 'il cuore di spada')
+    expect(host.querySelector('.lingua-uscita')!.textContent).toBe('lebsen dekar')
+    expect(host.querySelector('.lingua-viaggio-frase')).toBeNull()
+    const parola = (t: string): HTMLElement => [...host.querySelectorAll<HTMLElement>('.lingua-uscita .cliccabile')].find((x) => x.textContent === t)!
+    act(() => parola('lebsen').click())
+    expect(parola('lebsen').classList.contains('scelta')).toBe(true)
+    const box = host.querySelector('.lingua-viaggio-frase')!
+    expect(box.textContent).toContain('«cuore» → «lebsen»')
+    // la tappa «voce»: come è nata la parola del dizionario
+    act(() => box.querySelector<HTMLButtonElement>('.vg-f-voce')!.click())
+    clic('Come è nata «lebsen»')
+    expect(box.querySelectorAll('.viaggio').length).toBe(2)
+    expect(box.textContent).toContain('a mano')
+    // la parola con il prefisso: «di» si attacca davanti
+    act(() => parola('dekar').click())
+    expect(host.querySelector('.lingua-viaggio-frase')!.textContent).toContain('«spada» → «dekar»')
+    expect(host.querySelector('.lingua-viaggio-frase .vg-f-attacco')).not.toBeNull()
+    // di nuovo clic: si chiude
+    act(() => parola('dekar').click())
+    expect(host.querySelector('.lingua-viaggio-frase')).toBeNull()
+    // tutta la frase, parola per parola
+    clic('Viaggio di tutta la frase')
+    expect(host.querySelectorAll('.lingua-viaggio-parola').length).toBe(2)
+    clic('Nascondi il viaggio della frase')
+    expect(host.querySelector('.lingua-viaggio-frase')).toBeNull()
+    // cambiando il testo la scelta si azzera
+    act(() => parola('lebsen').click())
+    scrivi(host.querySelector('textarea')!, 'il cuore')
+    expect(host.querySelector('.lingua-viaggio-frase')).toBeNull()
+    // dal viaggio si apre la voce nel dizionario
+    act(() => parola('lebsen').click())
+    act(() => host.querySelector<HTMLButtonElement>('.lingua-viaggio-frase .vg-f-voce')!.click())
+    clic('Apri nel dizionario')
+    expect(host.querySelector('.lingua-tabella')).not.toBeNull()
+  })
+
   it('dizionario: la freccetta apre il viaggio della parola; dalle tappe si cambia quella parola sola', async () => {
     const l = nuovaLingua('automatica')
     const motore = creaMotore(l.fusione!, SORGENTI)

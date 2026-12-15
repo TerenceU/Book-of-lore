@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Lingua, Voce } from '@shared/lingue/lingua'
 import { fontiPerForgia, generaMancanti, type Vocabolario } from '@shared/lingue/generatore'
 import type { Generata } from '@shared/lingue/fusione'
-import { testoDi, type Traduzione } from '@shared/lingue/traduttore'
+import { testoDi, type Pezzo, type Traduzione } from '@shared/lingue/traduttore'
+import { viaggioVoce } from '@shared/lingue/viaggio'
+import { ViaggioParola } from './ViaggioParola'
 import { normIt } from '@shared/lingue/italiano'
 import { salvaLingua, useLingua, useLingueVersione } from '../../lingueStore'
 import { caricaCollegate, lingueCollegate, preparaMadre, strumentiPer, useVocabolario, type Strumenti } from '../../lingue/strumenti'
@@ -13,12 +15,12 @@ import { BUTTON_SHORTCUTS as BS, buttonAttrs, titleWith, type Shortcut } from '.
 import { LinguaDizionario } from './LinguaDizionario'
 import { LinguaRegole } from './LinguaRegole'
 import { SceltaLingua } from './LinguaModo'
+import { getPref, setPref } from '../../worldPrefs'
 
 type Tab = 'scheda' | 'traduci' | 'forgia' | 'dizionario' | 'regole'
 
 /** Ultima scheda aperta per lingua (resta finché l'app è aperta). */
 const ultimaTab = new Map<string, Tab>()
-const AUTO_KEY = 'bol-lingue-autogenera'
 
 export interface Contesto {
   id: string
@@ -169,10 +171,16 @@ function Traduci({
   }
   /** Parole che il generatore non ha trovato: si forgiano a mano, ma solo se lo chiedi tu. */
   const [fallite, setFallite] = useState<string[]>([])
-  const [autoGenera, setAutoGenera] = useState(() => localStorage.getItem(AUTO_KEY) === '1')
+  const [autoGenera, setAutoGenera] = useState(() => getPref('lingueAutogenera') === true)
   const tentate = useRef(new Set<string>())
   const r: Traduzione = useMemo(() => (versoIt ? s.traduttore.versoItaliano(testo) : s.traduttore.daItaliano(testo)), [s, testo, versoIt])
   const piano = testoDi(r, versoIt)
+  /** La parola tradotta di cui si guarda il viaggio (posto in r.pezzi), o tutta la frase. */
+  const [scelta, setScelta] = useState<number | null>(null)
+  const [tutta, setTutta] = useState(false)
+  useEffect(() => setScelta(null), [testo, versoIt])
+  const conViaggio = versoIt ? [] : r.pezzi.filter((p) => p.viaggio?.length)
+  const pScelto = scelta !== null ? r.pezzi[scelta] : undefined
   const puoGenerare = !versoIt && !!s.motore && !!voc
 
   const genera = async (parole: string[]): Promise<void> => {
@@ -231,18 +239,23 @@ function Traduci({
           aria-label={da}
         />
         <div className={'lingua-uscita' + (versoIt ? ' it' : '')} aria-label={a} aria-live="polite">
-          {r.pezzi.map((p, i) => (
-            <span key={i}>
-              {versoIt ? p.sep.replace(/-$/, ' ') : p.sep}
-              <span
-                className={'lt-' + p.tipo + (p.voce !== undefined ? ' cliccabile' : '')}
-                title={p.titolo + (p.voce !== undefined ? '\nClic: apri nel dizionario' : '')}
-                onClick={p.voce !== undefined ? () => onApriVoce(p.voce!) : undefined}
-              >
-                {p.testo}
+          {r.pezzi.map((p, i) => {
+            // verso la lingua inventata il clic mostra il viaggio; verso l'italiano apre il dizionario
+            const viaggio = !versoIt && !!p.viaggio?.length
+            const clic = viaggio ? () => setScelta(scelta === i ? null : i) : p.voce !== undefined ? () => onApriVoce(p.voce!) : undefined
+            return (
+              <span key={i}>
+                {versoIt ? p.sep.replace(/-$/, ' ') : p.sep}
+                <span
+                  className={'lt-' + p.tipo + (clic ? ' cliccabile' : '') + (scelta === i ? ' scelta' : '')}
+                  title={p.titolo + (viaggio ? '\nClic: come ci si arriva' : p.voce !== undefined ? '\nClic: apri nel dizionario' : '')}
+                  onClick={clic}
+                >
+                  {p.testo}
+                </span>
               </span>
-            </span>
-          ))}
+            )
+          })}
           {r.coda}
         </div>
       </div>
@@ -256,11 +269,28 @@ function Traduci({
         >
           Copia la traduzione
         </button>
+        {conViaggio.length > 0 && (
+          <button type="button" aria-pressed={tutta} onClick={() => setTutta(!tutta)}>
+            {tutta ? 'Nascondi il viaggio della frase' : 'Viaggio di tutta la frase'}
+          </button>
+        )}
         <span className="lingua-legenda">
           <span className="lt-ok">tradotta</span> · <span className="lt-approx">dedotta (controlla)</span> ·{' '}
           <span className="lt-ignoto">[manca]</span> · <span className="lt-nome">nome proprio</span>
         </span>
       </div>
+      {pScelto?.viaggio?.length && !tutta ? (
+        <div className="lingua-viaggio-frase">
+          <ViaggioTradotto ctx={ctx} p={pScelto} onApriVoce={onApriVoce} onChiudi={() => setScelta(null)} />
+        </div>
+      ) : null}
+      {tutta && conViaggio.length > 0 && (
+        <div className="lingua-viaggio-frase">
+          {conViaggio.map((p, i) => (
+            <ViaggioTradotto key={i} ctx={ctx} p={p} onApriVoce={onApriVoce} />
+          ))}
+        </div>
+      )}
       {r.mancanti.length > 0 && (
         <div className="lingua-riga lingua-mancanti">
           {puoGenerare ? (
@@ -302,13 +332,71 @@ function Traduci({
             checked={autoGenera}
             onChange={(e) => {
               setAutoGenera(e.target.checked)
-              localStorage.setItem(AUTO_KEY, e.target.checked ? '1' : '0')
+              setPref('lingueAutogenera', e.target.checked)
             }}
           />
           Genera da sola le parole che mancano, appena finisci di scriverle
           {!voc && <span className="muted"> (caricamento del vocabolario…)</span>}
         </label>
       )}
+    </div>
+  )
+}
+
+/** Il viaggio di una parola tradotta: dall'italiano al testo; nella tappa «voce» anche come è nata la parola del dizionario. */
+function ViaggioTradotto({
+  ctx,
+  p,
+  onApriVoce,
+  onChiudi
+}: {
+  ctx: Contesto
+  p: Pezzo
+  onApriVoce: (i: number) => void
+  onChiudi?: () => void
+}): React.JSX.Element {
+  const regole = ctx.lingua.grammatica.ritocchi
+  const primo = p.viaggio?.[0]
+  const it = primo?.tipo === 'italiano' ? primo.testo : ''
+  return (
+    <div className="lingua-viaggio-parola">
+      <div className="lingua-viaggio-titolo">
+        <strong>
+          {it ? `«${it}» → ` : ''}«{p.testo}»
+        </strong>
+        {onChiudi && (
+          <button type="button" className="piccolo" title="Chiudi" onClick={onChiudi}>
+            ✕
+          </button>
+        )}
+      </div>
+      <ViaggioParola
+        tappe={p.viaggio ?? []}
+        regole={regole}
+        pannello={(k) => (k === 'voce' && p.voce !== undefined ? <NascitaVoce ctx={ctx} i={p.voce} onApriVoce={onApriVoce} /> : null)}
+      />
+    </div>
+  )
+}
+
+/** Come è nata una parola del dizionario (dentro la tappa «voce» del viaggio di una traduzione). */
+function NascitaVoce({ ctx, i, onApriVoce }: { ctx: Contesto; i: number; onApriVoce: (i: number) => void }): React.JSX.Element | null {
+  const [aperta, setAperta] = useState(false)
+  const v = ctx.lingua.voci[i]
+  const regole = ctx.lingua.grammatica.ritocchi
+  const tappe = useMemo(() => (v ? viaggioVoce(v, ctx.s.motore, regole) : []), [v, ctx.s.motore, regole])
+  if (!v) return null
+  return (
+    <div className="lingua-viaggio">
+      <div className="lingua-viaggio-azioni">
+        <button type="button" className="piccolo" aria-expanded={aperta} onClick={() => setAperta(!aperta)}>
+          {aperta ? '▾' : '▸'} Come è nata «{v.parola}»
+        </button>
+        <button type="button" className="piccolo" onClick={() => onApriVoce(i)}>
+          Apri nel dizionario
+        </button>
+      </div>
+      {aperta && <ViaggioParola tappe={tappe} regole={regole} />}
     </div>
   )
 }
