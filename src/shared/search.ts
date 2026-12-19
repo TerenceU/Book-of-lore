@@ -27,11 +27,60 @@ export interface SearchHit {
   /** Dove ha trovato: titolo, altri nomi, campi o testo. */
   where: 'titolo' | 'nomi' | 'campi' | 'testo'
   snippet: Segment[]
+  /** Le parole e frasi cercate, già senza accenti: per ritrovarle nell'editor. */
+  needles: string[]
+  /** Ogni punto del testo dove compaiono (al massimo MAX_MATCHES), con il suo estratto; `nth` conta da 0. */
+  matches: { nth: number; snippet: Segment[] }[]
+  /** Quante volte compaiono nel testo, anche oltre quelle elencate. */
+  count: number
 }
+
+/** Quanti punti del testo si elencano per ogni scheda. */
+export const MAX_MATCHES = 50
 
 /** Minuscole e senza accenti: "Città" e "citta" sono la stessa parola. */
 export function fold(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/’/g, "'")
+}
+
+/** Il testo passato per fold(), con per ogni carattere la sua posizione nel testo di partenza. */
+export function foldMap(text: string): { folded: string; map: number[] } {
+  let folded = ''
+  const map: number[] = []
+  for (let i = 0; i < text.length; i++) {
+    for (const ch of fold(text[i])) {
+      folded += ch
+      map.push(i)
+    }
+  }
+  return { folded, map }
+}
+
+/**
+ * Dove compaiono le parole o frasi cercate (già passate per fold), in posizioni del testo di partenza:
+ * in ordine, e unite quando si sovrappongono. È lo stesso conto che fa l'editor per arrivare al punto giusto.
+ */
+export function findNeedles(text: string, needles: string[]): [number, number][] {
+  const { folded, map } = foldMap(text)
+  const ranges: [number, number][] = []
+  for (const n of needles) {
+    if (!n) continue
+    let from = 0
+    for (;;) {
+      const i = folded.indexOf(n, from)
+      if (i < 0) break
+      ranges.push([map[i], map[i + n.length - 1] + 1])
+      from = i + n.length
+    }
+  }
+  ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1])
+  const out: [number, number][] = []
+  for (const r of ranges) {
+    const prev = out[out.length - 1]
+    if (prev && r[0] < prev[1]) prev[1] = Math.max(prev[1], r[1])
+    else out.push([r[0], r[1]])
+  }
+  return out
 }
 
 /** Testo leggibile da Markdown: niente simboli di formattazione, i collegamenti diventano il loro testo. */
@@ -160,13 +209,17 @@ export class SearchIndex {
       // un titolo che corrisponde bene vale di più
       const tf = fold(d.title)
       const bonus = needles.every((n) => tf.includes(n)) ? 3 : 1
+      const inBody = findNeedles(d.body, needles)
       hits.push({
         path: d.id,
         title: d.title,
         type: d.type,
         score: c.score * bonus,
         where: label[where ?? 'body'],
-        snippet: snippet(src, needles)
+        snippet: snippet(src, needles),
+        needles,
+        matches: inBody.slice(0, MAX_MATCHES).map((_, nth) => ({ nth, snippet: snippetAt(d.body, inBody, nth, 120) })),
+        count: inBody.length
       })
     }
     hits.sort((a, b) => b.score - a.score)
@@ -178,52 +231,36 @@ export class SearchIndex {
 export function snippet(text: string, needles: string[], size = 180): Segment[] {
   const flat = text.replace(/\s+/g, ' ').trim()
   if (!flat) return []
-  // fold() non cambia la lunghezza per i caratteri latini comuni, ma per sicurezza si mappa carattere per carattere
-  const folded: string[] = []
-  const map: number[] = []
-  for (let i = 0; i < flat.length; i++) {
-    const f = fold(flat[i])
-    for (const ch of f) {
-      folded.push(ch)
-      map.push(i)
-    }
-  }
-  const ftext = folded.join('')
-  const ranges: [number, number][] = []
-  for (const n of needles) {
-    if (!n) continue
-    let from = 0
-    for (;;) {
-      const i = ftext.indexOf(n, from)
-      if (i < 0) break
-      ranges.push([map[i], map[i + n.length - 1] + 1])
-      from = i + n.length
-    }
-  }
-  ranges.sort((a, b) => a[0] - b[0])
-  const first = ranges[0]?.[0] ?? 0
+  return snippetAt(flat, findNeedles(flat, needles), 0, size)
+}
+
+/** Estratto intorno alla corrispondenza numero `k` di `ranges` (posizioni in `text`), con tutte quelle vicine evidenziate. */
+export function snippetAt(text: string, ranges: [number, number][], k: number, size = 180): Segment[] {
+  const first = ranges[k]?.[0] ?? 0
   let start = Math.max(0, first - Math.floor(size / 3))
-  let end = Math.min(flat.length, start + size)
+  let end = Math.min(text.length, start + size)
   if (start > 0) {
-    const sp = flat.indexOf(' ', start)
-    if (sp > 0 && sp < first) start = sp + 1
+    const sp = text.slice(start, first).search(/\s/)
+    if (sp >= 0) start += sp + 1
   }
-  if (end < flat.length) {
-    const sp = flat.lastIndexOf(' ', end)
-    if (sp > start) end = sp
+  if (end < text.length) {
+    const tail = text.slice(Math.max(start, ranges[k]?.[1] ?? start), end)
+    const sp = Math.max(tail.lastIndexOf(' '), tail.lastIndexOf('\n'))
+    if (sp > 0) end = end - tail.length + sp
   }
   const out: Segment[] = []
+  const flat = (t: string): string => t.replace(/\s+/g, ' ')
   if (start > 0) out.push({ text: '… ' })
   let pos = start
   for (const [a, b] of ranges) {
     if (b <= pos || a >= end) continue
     const s = Math.max(a, pos)
-    if (s > pos) out.push({ text: flat.slice(pos, s) })
-    out.push({ text: flat.slice(s, Math.min(b, end)), mark: true })
+    if (s > pos) out.push({ text: flat(text.slice(pos, s)) })
+    out.push({ text: flat(text.slice(s, Math.min(b, end))), mark: true })
     pos = Math.min(b, end)
   }
-  if (pos < end) out.push({ text: flat.slice(pos, end) })
-  if (end < flat.length) out.push({ text: ' …' })
+  if (pos < end) out.push({ text: flat(text.slice(pos, end)) })
+  if (end < text.length) out.push({ text: ' …' })
   return out
 }
 

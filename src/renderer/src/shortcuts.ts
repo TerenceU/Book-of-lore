@@ -54,7 +54,8 @@ export const EDITOR_SHORTCUTS = {
   alignRight: { id: 'alignRight', combo: c('Digit3', '3', { alt: true }), label: 'Allinea a destra', group: 'testo' },
   alignJustify: { id: 'alignJustify', combo: c('Digit4', '4', { alt: true }), label: 'Giustifica', group: 'testo' },
   undo: { id: 'undo', combo: k('Z'), label: 'Annulla', group: 'testo' },
-  redo: { id: 'redo', combo: k('Y'), label: 'Ripeti', group: 'testo' }
+  redo: { id: 'redo', combo: k('Y'), label: 'Ripeti', group: 'testo' },
+  find: { id: 'find', combo: k('F'), label: 'Trova e sostituisci', group: 'testo' }
 } satisfies Record<string, Shortcut>
 
 export type EditorShortcutId = keyof typeof EDITOR_SHORTCUTS

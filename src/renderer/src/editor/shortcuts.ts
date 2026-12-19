@@ -4,6 +4,7 @@
 
 import { Extension, type Editor } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { openFind } from './findReplace'
 import { EDITOR_SHORTCUTS, type EditorShortcutId, matches } from '../shortcuts'
 
 /** Cosa fa ogni scorciatoia. */
@@ -25,7 +26,8 @@ export const EDITOR_ACTIONS: Record<EditorShortcutId, (ed: Editor) => boolean> =
   alignRight: (ed) => ed.chain().focus().toggleTextAlign('right').run(),
   alignJustify: (ed) => ed.chain().focus().toggleTextAlign('justify').run(),
   undo: (ed) => ed.chain().focus().undo().run(),
-  redo: (ed) => ed.chain().focus().redo().run()
+  redo: (ed) => ed.chain().focus().redo().run(),
+  find: (ed) => openFind(ed)
 }
 
 const ids = Object.keys(EDITOR_SHORTCUTS) as EditorShortcutId[]
