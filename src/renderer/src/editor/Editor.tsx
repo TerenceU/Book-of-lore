@@ -31,7 +31,9 @@ import { type MenuItem, useDialogs } from '../ui/dialogs'
 import { TYPES, type TypeDef } from '@shared/schema'
 import { dirName } from '@shared/links'
 import { ticMatcherFor } from '../ticsStore'
-import { onTicReveal, takeTicReveal } from '../ticReport'
+import { onReveal, takeReveal } from './reveal'
+import { FindReplace } from './findReplace'
+import { FindBar } from './FindBar'
 import { draggedNote, droppedItem, isTreeDrag } from '../ui/drag'
 import { insertItems } from '../ui/insertMenu'
 import { TextSelection } from '@tiptap/pm/state'
@@ -92,6 +94,7 @@ export function Editor({
       WikiSuggest,
       LinguaMark,
       Shortcuts,
+      FindReplace,
       Autocorrect.configure({
         prefs: getEditorPrefs,
         typo: (w) => (isKnown(w) === false ? autoFixFor(w, suggestions(w, 1)[0]) : null)
@@ -177,24 +180,25 @@ export function Editor({
     editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
   }, [editor, value])
 
-  // un tic scelto nel rapporto: si seleziona nel testo
+  // un punto da mostrare (un tic scelto nel rapporto, una parola trovata con «Cerca nel mondo»): si seleziona nel testo
+  const revealPath = path ?? notePath
   useEffect(() => {
-    if (!editor || !path) return
+    if (!editor || !revealPath) return
     const show = (): void => {
-      const r = takeTicReveal(path)
-      if (!r || editor.isDestroyed) return
-      const { from, to } = r.locate(editor.state.doc)
+      const locate = takeReveal(revealPath)
+      if (!locate || editor.isDestroyed) return
+      const { from, to } = locate(editor.state.doc)
       if (from < 0) return
       editor.chain().focus().setTextSelection({ from, to }).scrollIntoView().run()
     }
     // l'editor appena aperto: si aspetta che il testo sia al suo posto
     const t = window.setTimeout(show, 60)
-    const off = onTicReveal(show)
+    const off = onReveal(show)
     return () => {
       window.clearTimeout(t)
       off()
     }
-  }, [editor, path])
+  }, [editor, revealPath])
 
   // opzioni cambiate (controlli accesi o spenti, nomi del Mondo): si ricontrolla, senza ridisegnare l'editor
   useEffect(() => {
@@ -414,7 +418,12 @@ export function Editor({
 
   return (
     <div className="editor-wrap" onContextMenu={onMenu}>
-      {editor && <Toolbar editor={editor} worldNames={worldNames} path={path} />}
+      {editor && (
+        <div className="editor-top">
+          <Toolbar editor={editor} worldNames={worldNames} path={path} />
+          <FindBar editor={editor} apos={aposText} />
+        </div>
+      )}
       <EditorContent editor={editor} className="editor" />
       {editor && HOVER_DEVICE && (
         <HoverCard
@@ -523,6 +532,7 @@ const Toolbar = memo(function Toolbar({ editor, worldNames, path }: { editor: Ed
       <span className="sep" />
       {b('↶', 'undo', false)}
       {b('↷', 'redo', false)}
+      {b('⌕', 'find', false)}
       <span className="sep" />
       <button
         type="button"

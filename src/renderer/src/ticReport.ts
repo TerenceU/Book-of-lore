@@ -6,6 +6,7 @@ import type { Node as PmNode } from '@tiptap/pm/model'
 import { tokenize } from '@shared/proofing'
 import { type Tic, TicMatcher } from '@shared/tics'
 import { blockText } from './editor/proofing'
+import { revealIn } from './editor/reveal'
 
 // ---- pannello aperto ----
 
@@ -35,33 +36,9 @@ export function useTicReport(): ReportTarget | null {
 
 // ---- un punto del testo da mostrare ----
 
-interface Reveal {
-  path: string
-  tic: Tic
-  /** Quale volta, nella scena (da 0). */
-  nth: number
-}
-
-let reveal: Reveal | null = null
-const revealListeners = new Set<() => void>()
-
 /** Chiede all'editor della scena di selezionare la volta n del tic (la scena va aperta a parte). */
 export function revealTic(path: string, tic: Tic, nth: number): void {
-  reveal = { path, tic, nth }
-  revealListeners.forEach((fn) => fn())
-}
-
-export function onTicReveal(fn: () => void): () => void {
-  revealListeners.add(fn)
-  return () => revealListeners.delete(fn)
-}
-
-/** Il punto da mostrare in questa scena, se c'è (e lo si consuma). */
-export function takeTicReveal(path: string): { locate: (doc: PmNode) => { from: number; to: number } } | null {
-  if (!reveal || reveal.path !== path) return null
-  const r = reveal
-  reveal = null
-  return { locate: (doc) => locateTic(doc, r.tic, r.nth) }
+  revealIn(path, (doc) => locateTic(doc, tic, nth))
 }
 
 /** Le posizioni della volta n di un tic nel documento dell'editor (-1 se non c'è più; se sono meno, l'ultima). */

@@ -3,6 +3,8 @@ import { SearchIndex, SearchHit } from '@shared/search'
 import { TYPES, TYPE_BY_ID } from '@shared/schema'
 import { vault } from '../store'
 import { Modal } from './dialogs'
+import { revealIn } from '../editor/reveal'
+import { locateNeedles } from '../editor/findReplace'
 
 // Un solo indice per tutta l'app, aggiornato solo per le schede cambiate.
 let index = new SearchIndex()
@@ -31,6 +33,8 @@ export function SearchDialog({
   const [query, setQuery] = useState(() => sessionStorage.getItem(LAST_QUERY) ?? '')
   const [type, setType] = useState('')
   const [sel, setSel] = useState(0)
+  /** Le schede di cui si vedono tutti i punti del testo. */
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
 
@@ -44,16 +48,29 @@ export function SearchDialog({
   useEffect(() => {
     sessionStorage.setItem(LAST_QUERY, query)
     setSel(0)
+    setExpanded(new Set())
   }, [query, type])
   useEffect(() => {
     list.current?.querySelector<HTMLElement>(`[data-i="${sel}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [sel])
 
-  const open = (h: SearchHit | undefined, newTab: boolean): void => {
+  /** Apre la scheda e, se la parola è nel testo, ci porta il cursore (la volta `nth`, da 0). */
+  const open = (h: SearchHit | undefined, newTab: boolean, nth = 0): void => {
     if (!h) return
     onOpen(h.path, newTab)
     onClose()
+    if (!h.count) return
+    const needles = h.needles
+    // dopo che la finestra si è chiusa, così il cursore resta nel testo
+    window.setTimeout(() => revealIn(h.path, (doc) => locateNeedles(doc, needles, nth)))
   }
+  const toggle = (path: string): void =>
+    setExpanded((s) => {
+      const n = new Set(s)
+      if (n.has(path)) n.delete(path)
+      else n.add(path)
+      return n
+    })
 
   return (
     <Modal title="Cerca nel mondo" onClose={onClose} wide>
@@ -64,8 +81,11 @@ export function SearchDialog({
           else if (e.key === 'ArrowUp') setSel((s) => Math.max(s - 1, 0))
           else if (e.key === 'PageDown') setSel((s) => Math.min(s + 8, hits.length - 1))
           else if (e.key === 'PageUp') setSel((s) => Math.max(s - 8, 0))
-          else if (e.key === 'Enter') open(hits[sel], e.ctrlKey || e.metaKey)
-          else return
+          else if (e.key === 'Enter' && !(e.target as HTMLElement).closest('.hit-more, .hit-matches')) open(hits[sel], e.ctrlKey || e.metaKey)
+          else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && caretAtEnd(e.target) && hits[sel]?.count > 1) {
+            const p = hits[sel].path
+            if (expanded.has(p) !== (e.key === 'ArrowRight')) toggle(p)
+          } else return
           e.preventDefault()
         }}
       >
@@ -109,14 +129,56 @@ export function SearchDialog({
               </div>
               {h.snippet.length > 0 && (
                 <div className="hit-snippet">
-                  {h.snippet.map((s, j) => (s.mark ? <mark key={j}>{s.text}</mark> : <span key={j}>{s.text}</span>))}
+                  <Snippet segs={h.snippet} />
                 </div>
+              )}
+              {h.count > 1 && (
+                <button
+                  type="button"
+                  className="hit-more"
+                  aria-expanded={expanded.has(h.path)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    toggle(h.path)
+                  }}
+                >
+                  {expanded.has(h.path) ? '▾' : '▸'} {h.count} volte nel testo
+                </button>
+              )}
+              {expanded.has(h.path) && (
+                <ol className="hit-matches">
+                  {h.matches.map((m) => (
+                    <li key={m.nth}>
+                      <button
+                        type="button"
+                        title="Vai a questo punto (Ctrl+clic: in una nuova scheda)"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          open(h, e.ctrlKey || e.metaKey, m.nth)
+                        }}
+                      >
+                        <Snippet segs={m.snippet} />
+                      </button>
+                    </li>
+                  ))}
+                  {h.count > h.matches.length && <li className="hit-matches-more">… e altre {h.count - h.matches.length}</li>}
+                </ol>
               )}
             </li>
           ))}
         </ul>
-        <p className="hint">↑↓ per scegliere · Invio apre · Ctrl+Invio apre in una nuova scheda · Esc chiude</p>
+        <p className="hint">↑↓ per scegliere · Invio porta alla parola · Ctrl+Invio in una nuova scheda · → mostra tutti i punti · Esc chiude</p>
       </div>
     </Modal>
   )
+}
+
+function Snippet({ segs }: { segs: SearchHit['snippet'] }): React.JSX.Element {
+  return <>{segs.map((s, j) => (s.mark ? <mark key={j}>{s.text}</mark> : <span key={j}>{s.text}</span>))}</>
+}
+
+/** Le frecce ← → aprono e chiudono l'elenco dei punti solo se non servono a muovere il cursore nella casella. */
+function caretAtEnd(t: EventTarget): boolean {
+  if (!(t instanceof HTMLInputElement)) return true
+  return t.selectionStart === t.value.length && t.selectionEnd === t.value.length
 }
