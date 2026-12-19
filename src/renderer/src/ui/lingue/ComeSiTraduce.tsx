@@ -9,7 +9,7 @@ import type { Tappa } from '@shared/lingue/viaggio'
 import { strumentiPer } from '../../lingue/strumenti'
 import { Modal } from '../dialogs'
 import { rifaiVoce } from './LinguaDizionario'
-import { LinguaRegole, type Parte } from './LinguaRegole'
+import { LinguaRegole } from './LinguaRegole'
 import { ViaggioFrase } from './ViaggioTradotto'
 import type { Contesto } from './LinguaView'
 
@@ -93,7 +93,6 @@ export function ComeSiTraduce({ ctx, testo, onClose }: { ctx: Contesto; testo: s
   const [anteprima, setAnteprima] = useState(false)
   const prova = useMemo(() => provaFrase(ctx.lingua, bozza, testo, ctx.voc), [ctx.lingua, bozza, testo, ctx.voc])
   const auto = bozza.modo === 'automatica'
-  const parti: Parte[] = auto ? ['sorgenti', 'fusione', 'grammatica', 'coniugazioni', 'finale'] : ['grammatica', 'coniugazioni', 'finale']
   // le impostazioni lavorano sulla copia: niente si salva finché non si applica
   const ctxBozza: Contesto = { ...ctx, lingua: bozza, s: strumentiPer(bozza), salva: setBozza, toast: ctx.toast }
   const ctxDopo: Contesto = { ...ctx, lingua: prova.allineata, s: strumentiPer(prova.allineata) }
@@ -134,7 +133,7 @@ export function ComeSiTraduce({ ctx, testo, onClose }: { ctx: Contesto; testo: s
               Cambiandole la frase qui sopra si aggiorna subito. Non si salva niente finché non premi «Applica».
               {auto && ' Le parole della frase nate dal generatore si rifanno con le impostazioni nuove.'}
             </p>
-            <LinguaRegole ctx={ctxBozza} parti={parti} />
+            <LinguaRegole ctx={ctxBozza} conProva={false} />
           </>
         )}
       </div>

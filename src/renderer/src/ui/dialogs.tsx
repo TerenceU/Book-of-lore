@@ -131,17 +131,23 @@ export function Modal({
   title,
   onClose,
   children,
-  wide
+  wide,
+  className,
+  style
 }: {
   title: string
   onClose: () => void
   children: React.ReactNode
   wide?: boolean
+  /** Classi in più per la finestra (es. un'animazione d'apertura). */
+  className?: string
+  style?: React.CSSProperties
 }): React.JSX.Element {
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
-        className={'modal' + (wide ? ' wide' : '')}
+        className={'modal' + (wide ? ' wide' : '') + (className ? ' ' + className : '')}
+        style={style}
         role="dialog"
         aria-modal="true"
         aria-label={title}

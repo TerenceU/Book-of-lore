@@ -146,6 +146,8 @@ export interface Fusione {
    * se più lingue della stessa parola le hanno mischiate, si mescolano anche fra loro.
    */
   pezzi?: Record<string, Pezzo>
+  /** Come prendere il pezzo da ogni lingua (per codice) in ogni ruolo: vince su `pezzi` e sulle sillabe di `nascita`. */
+  prese?: Record<string, PreseLingua>
   /** Lingua figlia: le parole vengono dalla lingua madre (una lingua di partenza collegata) e da come la si usa. */
   derivata?: Derivata
 }
@@ -167,7 +169,53 @@ export const MODI_DERIVATA: { id: Derivata['modo']; nome: string; spiega: string
   { id: 'misto', nome: 'Tutte e due', spiega: "di solito la madre con i cambi di suono, circa una parola su tre fusa con un'altra lingua" }
 ]
 
-/** Le lettere da prendere dalla parola di una lingua. */
+/**
+ * Come si prende il pezzo dalla parola di una lingua, in un ruolo: dall'inizio, dal centro o dalla fine, quante lettere
+ * o sillabe e da quale partire (contando dal lato scelto: 1 = la prima, o l'ultima; il centro non ha partenza).
+ * Sillabe con `quante` 0: scelte da sole (solo dall'inizio per l'inizio, dalla fine per la fine).
+ */
+export interface Presa {
+  da: 'inizio' | 'centro' | 'fine'
+  unita: 'lettere' | 'sillabe'
+  quante: number
+  parti?: number
+}
+
+/** Le prese di una lingua per ogni suo ruolo, e se le lettere prese si mischiano. */
+export interface PreseLingua {
+  inizio?: Presa
+  mezzo?: Presa
+  fine?: Presa
+  mischia?: boolean
+}
+
+/** La presa che vale quando una lingua non ne ha una sua (come faceva il motore da solo). */
+export const presaDiBase = (ruolo: 'inizio' | 'mezzo' | 'fine', n?: Nascita): Presa =>
+  ruolo === 'inizio'
+    ? { da: 'inizio', unita: 'sillabe', quante: n?.sillabeRadice ?? 0 }
+    : ruolo === 'fine'
+      ? { da: 'fine', unita: 'sillabe', quante: n?.sillabeMescola ?? 0 }
+      : { da: 'centro', unita: 'sillabe', quante: Math.max(1, n?.sillabeMezzo ?? 1) }
+
+/** Dove sta il pezzo di una presa in una parola di `lunga` lettere (o sillabe): [da, a) contando da 0. */
+export function indiciPresa(lunga: number, p: Presa): [number, number] {
+  const n = Math.min(lunga, Math.max(1, p.quante))
+  const salta = Math.max(0, (p.parti ?? 1) - 1)
+  const i = p.da === 'centro' ? Math.floor((lunga - n) / 2) : p.da === 'inizio' ? Math.max(0, Math.min(salta, lunga - n)) : Math.max(0, lunga - salta - n)
+  return [i, i + n]
+}
+
+/** Una presa a parole: «le ultime 3 lettere», «2 sillabe dal centro», «3 lettere dall'inizio, partendo dalla 2ª». */
+export function descriviPresa(p: Presa): string {
+  const u = p.unita === 'sillabe' ? (p.quante === 1 ? 'sillaba' : 'sillabe') : p.quante === 1 ? 'lettera' : 'lettere'
+  if (p.unita === 'sillabe' && p.quante === 0) return p.da === 'inizio' ? "l'inizio, scelto da solo" : p.da === 'fine' ? 'la fine, scelta da sola' : '1 sillaba dal centro'
+  if (p.da === 'centro') return `${p.quante} ${u} dal centro`
+  const k = p.parti ?? 1
+  if (k > 1) return p.da === 'inizio' ? `${p.quante} ${u} dalla ${k}ª` : `${p.quante} ${u} che finiscono alla ${k}ª dalla fine`
+  return p.da === 'inizio' ? `le prime ${p.quante} ${u}` : `le ultime ${p.quante} ${u}`
+}
+
+/** Le lettere da prendere dalla parola di una lingua (il vecchio modo: dalla posizione `da` alla `a`). */
 export interface Pezzo {
   da: number
   a: number
@@ -478,6 +526,26 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     return out
   }
 
+  /** Il pezzo di una parola secondo una presa (lettere o sillabe, dall'inizio, dal centro o dalla fine). */
+  function prendi(t: string, p: Presa): string {
+    const U = p.unita === 'sillabe' ? sillabe(t) : lettere(t)
+    const [i, j] = indiciPresa(U.length, p)
+    return U.slice(i, j).join('')
+  }
+
+  /** La presa scelta per una lingua in un ruolo; null se non ce n'è o se lascia scegliere al motore. */
+  function presaFissa(codice: string | undefined, ruolo: 'inizio' | 'mezzo' | 'fine'): Presa | null {
+    const p = codice ? fusione.prese?.[codice]?.[ruolo] : undefined
+    if (!p) return null
+    const libera = p.unita === 'sillabe' && p.quante === 0 && ruolo !== 'mezzo' && p.da === ruolo
+    return libera ? null : p
+  }
+  /** La lingua ha una presa «sillabe scelte da sole» per questo ruolo (allora non valgono le sillabe generali). */
+  const libera = (codice: string, ruolo: 'inizio' | 'fine'): boolean => {
+    const p = fusione.prese?.[codice]?.[ruolo]
+    return !!p && p.unita === 'sillabe' && p.quante === 0 && p.da === ruolo
+  }
+
   /** Le lettere dalla posizione da alla a (se la parola è più corta, le ultime che ci stanno). */
   function pezzoDa(t: string, p: Pezzo): string {
     const L = lettere(t)
@@ -554,26 +622,34 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
       const pz = fonteDi(fonti, z)
       const tz = pz ? trascriviIn(z, pz) : ''
       if (tz) {
+        const presa = presaFissa(z, 'mezzo')
         const scelto = fusione.pezzi?.[z]
         mezzo = {
           z,
           pz,
-          pezzo: scelto ? pezzoDa(tz, scelto) : limita(centro(tz, Math.max(1, nascita.sillabeMezzo)), tz, 'centro', nascita.lettereMezzo)
+          pezzo: presa
+            ? prendi(tz, presa)
+            : scelto
+              ? pezzoDa(tz, scelto)
+              : limita(centro(tz, Math.max(1, nascita.sillabeMezzo)), tz, 'centro', nascita.lettereMezzo)
         }
         break
       }
     }
     /** Le coppie [inizio, fine] da provare: come sempre, o con il numero di sillabe scelto. */
     const coppie = (a: string, ta: string, b: string, tb: string): [string, string][] => {
-      const pa = fusione.pezzi?.[a]
-      const pb = fusione.pezzi?.[b]
-      const tutte = coppieGrezze(ta, tb).map(([x, y]): [string, string] => [
-        pa ? pezzoDa(ta, pa) : limita(x, ta, 'inizio', nascita.lettereRadice),
-        pb ? pezzoDa(tb, pb) : limita(y, tb, 'fine', nascita.lettereMescola)
+      const fa = presaFissa(a, 'inizio')
+      const fb = presaFissa(b, 'fine')
+      // con una presa sua la lingua non usa i vecchi limiti
+      const pa = fusione.prese?.[a]?.inizio ? undefined : fusione.pezzi?.[a]
+      const pb = fusione.prese?.[b]?.fine ? undefined : fusione.pezzi?.[b]
+      const tutte = coppieGrezze(ta, tb, libera(a, 'inizio') ? 0 : sR, libera(b, 'fine') ? 0 : sM).map(([x, y]): [string, string] => [
+        fa ? prendi(ta, fa) : pa ? pezzoDa(ta, pa) : fusione.prese?.[a]?.inizio ? x : limita(x, ta, 'inizio', nascita.lettereRadice),
+        fb ? prendi(tb, fb) : pb ? pezzoDa(tb, pb) : fusione.prese?.[b]?.fine ? y : limita(y, tb, 'fine', nascita.lettereMescola)
       ])
       return tutte.filter(([x, y], i) => tutte.findIndex(([p, q]) => p === x && q === y) === i)
     }
-    const coppieGrezze = (ta: string, tb: string): [string, string][] => {
+    const coppieGrezze = (ta: string, tb: string, sR: number, sM: number): [string, string][] => {
       if (!sR && !sM)
         return corto
           ? [
@@ -599,7 +675,7 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
       const mz = mezzo
       for (const [x0, y0] of coppie(a, ta, b, tb)) {
         // le lettere delle lingue «mischiate» si rimescolano (insieme, se sono più d'una)
-        const mis = (c: string | undefined): boolean => !!(c && fusione.pezzi?.[c]?.mischia)
+        const mis = (c: string | undefined): boolean => !!(c && (fusione.prese?.[c]?.mischia ?? fusione.pezzi?.[c]?.mischia))
         const [x, z, y] = mischiaPezzi([x0, mz?.pezzo ?? '', y0], [mis(a), mis(mz?.z), mis(b)], chiave)
         // prima si mescola (inizio + mezzo + fine, con le proprietà della lingua), poi se serve si taglia
         const piena = mz ? fondi(fondi(x, z), y) : fondi(x, y)
@@ -704,6 +780,10 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
 
   /** Come è stato scelto il pezzo di una lingua, a parole. */
   function comePezzo(codice: string, ruolo: RuoloViaggio, corto: boolean): string {
+    const r = ruolo === 'tutta' ? null : ruolo
+    const pr = r ? fusione.prese?.[codice]?.[r] : undefined
+    if (pr && presaFissa(codice, r!)) return descriviPresa(pr) + (fusione.prese?.[codice]?.mischia ? ' (da mischiare)' : '')
+    if (pr) return (r === 'inizio' ? "l'inizio, scelto da solo" : 'la fine, scelta da sola') + (fusione.prese?.[codice]?.mischia ? ' (da mischiare)' : '')
     const p = fusione.pezzi?.[codice]
     if (p) return `le lettere dalla ${p.da}ª alla ${p.a}ª, come scelto per questa lingua${p.mischia ? ' (da mischiare)' : ''}`
     const lim = ruolo === 'inizio' ? nascita.lettereRadice : ruolo === 'mezzo' ? nascita.lettereMezzo : nascita.lettereMescola
@@ -902,6 +982,7 @@ export function creaMotore(fusione: Fusione, sorgenti: Sorgente[]) {
     fondi,
     taglia,
     pezzoDa,
+    prendi,
     mischiaPezzi,
     candidati,
     genera,

@@ -1,6 +1,6 @@
 // File di una lingua inventata: .bookoflore/lingue/<id della scheda>.json.
 // Contiene come funziona la lingua e il suo dizionario. Le regole scritte a parole stanno invece nel testo della scheda.
-import { fusionePredefinita, NASCITA_BASE, type Fusione, type GruppoCampi, type Lettere, type Nascita, type Pezzo, type SceltaVoce } from './fusione'
+import { fusionePredefinita, NASCITA_BASE, type Fusione, type GruppoCampi, type Lettere, type Nascita, type Pezzo, type Presa, type PreseLingua, type SceltaVoce } from './fusione'
 import { TEMPI, type Coniugazione, type Tempo } from './coniugazioni'
 import { SORGENTI_INIZIALI, type Sorgente } from './sorgenti'
 import { semplifica, type Passo } from './trascrivi'
@@ -280,6 +280,7 @@ function pulisciFusione(v: unknown): Fusione {
     ...(isObj(v.nascita) ? { nascita: pulisciNascita(v.nascita) } : {}),
     ...(v.taglio === 'fine' || v.taglio === 'centro' || v.taglio === 'scarta' ? { taglio: v.taglio } : {}),
     ...(isObj(v.pezzi) ? { pezzi: pulisciPezzi(v.pezzi) } : {}),
+    ...(isObj(v.prese) ? { prese: pulisciPrese(v.prese) } : {}),
     ...(isObj(v.derivata) && str(v.derivata.codice)
       ? {
           derivata: {
@@ -306,6 +307,30 @@ function pulisciPesi(v: unknown): { pesi?: GruppoCampi['pesi'] } {
 }
 
 /** Le posizioni per lingua: da 1 a 30, «da» non dopo «a». */
+/** Le prese di ogni lingua: solo valori noti, numeri interi entro i limiti. */
+function pulisciPrese(v: Record<string, unknown>): Record<string, PreseLingua> {
+  const out: Record<string, PreseLingua> = {}
+  const presa = (p: unknown): Presa | undefined => {
+    if (!isObj(p)) return undefined
+    const da = p.da === 'centro' || p.da === 'fine' ? p.da : 'inizio'
+    const unita = p.unita === 'sillabe' ? 'sillabe' : 'lettere'
+    const quante = Math.min(unita === 'sillabe' ? 5 : 20, Math.max(unita === 'sillabe' ? 0 : 1, Math.round(Number(p.quante)) || 0))
+    const parti = Math.min(20, Math.max(1, Math.round(Number(p.parti)) || 1))
+    return { da, unita, quante, ...(da !== 'centro' && parti > 1 ? { parti } : {}) }
+  }
+  for (const [c, x] of Object.entries(v)) {
+    if (!isObj(x)) continue
+    const n: PreseLingua = {}
+    for (const r of ['inizio', 'mezzo', 'fine'] as const) {
+      const p = presa(x[r])
+      if (p) n[r] = p
+    }
+    if (x.mischia === true) n.mischia = true
+    if (Object.keys(n).length) out[c] = n
+  }
+  return out
+}
+
 function pulisciPezzi(v: Record<string, unknown>): Record<string, Pezzo> {
   const out: Record<string, Pezzo> = {}
   for (const [c, p] of Object.entries(v)) {

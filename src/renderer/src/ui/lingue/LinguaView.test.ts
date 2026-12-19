@@ -11,7 +11,7 @@ import { LinguaView } from './LinguaView'
 import { LinguaModo } from './LinguaModo'
 import { nuovaLingua, scriviLingua, leggiLingua, type Voce } from '@shared/lingue/lingua'
 import { vault } from '../../store'
-import { creaMotore } from '@shared/lingue/fusione'
+import { creaMotore, type GruppoCampi } from '@shared/lingue/fusione'
 import { SORGENTI } from '@shared/lingue/sorgenti'
 import { vocabolarioDiBase, type Vocabolario } from '@shared/lingue/generatore'
 import { provaFrase } from './ComeSiTraduce'
@@ -104,8 +104,16 @@ describe('scheda di una lingua', () => {
     clic('Traduci')
     expect(host.querySelector('textarea')!.value).toBe('la casa di Lorna')
     clic('Come funziona')
+    // lingua manuale: solo i due passi del traduttore
+    expect([...host.querySelectorAll('.lingua-percorso button')].map((b) => b.textContent)).toEqual(['1Parola finale', '2Traduttore'])
+    clic('Traduttore')
     expect(host.textContent).toContain('Parole speciali')
-    expect(host.textContent).not.toContain('Come nasce una parola')
+    expect(host.textContent).not.toContain('Da dove vengono le parole')
+    // in cima, la frase di prova → come diventa; il viaggio a richiesta
+    scrivi(host.querySelector<HTMLInputElement>('.lingua-barra input')!, 'la casa')
+    expect(host.querySelector('.lingua-barra-esito')!.textContent).toBe('[la] dom')
+    clic('Tutto il viaggio')
+    expect(host.querySelector('.lingua-barra-viaggio .vf-frase')!.textContent).toContain('dom')
     // Parola finale: una regola e la prova dal vivo
     clic('Parola finale')
     clic('+ Regola')
@@ -126,7 +134,7 @@ describe('scheda di una lingua', () => {
     expect(host.querySelector<HTMLInputElement>('input[data-campo="parola"]')!.value).toBe('domm')
     expect(host.textContent).toContain('da dom')
     clic('Come funziona')
-    clic('Grammatica')
+    clic('Traduttore')
     // dal menu in alto: passa all'automatica, con conferma
     const tipo = host.querySelector<HTMLSelectElement>('select[aria-label="Tipo di lingua"]')!
     expect(tipo.value).toBe('manuale')
@@ -141,7 +149,7 @@ describe('scheda di una lingua', () => {
     expect(host.textContent).toContain('Forgia')
   })
 
-  it('lingua automatica: traduce, genera, forgia', async () => {
+  it('lingua automatica: traduce, genera, forgia', { timeout: 20000 }, async () => {
     const l = nuovaLingua('automatica')
     l.grammatica = { togliArticoli: true, elisione: true, numeriComposti: true, speciali: [{ tipo: 'prefisso', pezzo: 'de', parole: ['di'] }] }
     l.voci.push({ it: 'cuore', parola: 'lebsen' })
@@ -184,21 +192,130 @@ describe('scheda di una lingua', () => {
     act(() => host.querySelectorAll<HTMLInputElement>('tbody input[type=checkbox]')[1].click())
     expect(host.textContent).toContain(`${salvata.voci.length - 1} selezionate`)
     clic('Come funziona')
-    expect(host.textContent).toContain('Come nasce una parola')
-    // le coniugazioni: un tempo aggiunto mostra le sei persone
-    clic('Coniugazioni')
+    // sette passi, come le tappe del viaggio; si parte da dove vengono le parole
+    expect(host.querySelectorAll('.lingua-percorso button').length).toBe(7)
+    expect(host.querySelector('.lingua-passo h3')!.textContent).toBe('1. Da dove vengono le parole')
+    // le lingue a card: le sette di partenza sono scelte, le altre pronte no
+    const carta = (nome: string): HTMLElement =>
+      [...host.querySelectorAll<HTMLElement>('.passo-origine > .lc-griglia > .lc-carta')].find((c) => c.querySelector('.lc-nome')?.textContent === nome)!
+    expect(host.querySelectorAll('.passo-origine > .lc-griglia > .lc-carta.scelta').length).toBe(7)
+    expect(carta('Russo').classList.contains('scelta')).toBe(false)
+    const ruolo = (nome: string, r: string): HTMLButtonElement => [...carta(nome).querySelectorAll<HTMLButtonElement>('.lc-ruoli button')].find((x) => x.textContent === r)!
+    expect(ruolo('Islandese', 'Inizio').getAttribute('aria-pressed')).toBe('true')
+    expect(ruolo('Islandese', 'Fine').getAttribute('aria-pressed')).toBe('false')
+    const lingua = (): ReturnType<typeof leggiLingua> => leggiLingua(files['.bookoflore/lingue/l2.json'])
+    const base = (): GruppoCampi => lingua()!.fusione!.gruppiCampi.find((g) => g.nome === lingua()!.fusione!.gruppoPredefinito)!
+    // un clic sceglie il russo: si colora e sopra compaiono i ruoli
+    act(() => carta('Russo').querySelector<HTMLButtonElement>('.lc-corpo')!.click())
+    await aspetta(500)
+    expect(carta('Russo').classList.contains('scelta')).toBe(true)
+    expect(lingua()!.sorgenti!.some((x) => x.codice === 'ru')).toBe(true)
+    act(() => ruolo('Russo', 'Inizio').click())
+    await aspetta(500)
+    // quattro lingue per l'inizio: la percentuale compare, in parti uguali
+    expect(base().radice).toEqual(['is', 'fi', 'he', 'ru'])
+    expect(base().pesi?.radice).toEqual({ is: 25, fi: 25, he: 25, ru: 25 })
+    expect(carta('Russo').querySelector<HTMLInputElement>('.lc-peso input')!.value).toBe('25')
+    scrivi(carta('Russo').querySelector<HTMLInputElement>('.lc-peso input')!, '40')
+    await aspetta(500)
+    expect(base().pesi?.radice?.ru).toBe(40)
+    expect(host.textContent).toContain('non fanno 100')
+    // di nuovo clic: il russo si toglie, anche dall'inizio
+    act(() => carta('Russo').querySelector<HTMLButtonElement>('.lc-corpo')!.click())
+    await aspetta(500)
+    expect(lingua()!.sorgenti!.some((x) => x.codice === 'ru')).toBe(false)
+    expect(base().radice).toEqual(['is', 'fi', 'he'])
+    // i gruppi di parole: si cercano con una parola qualsiasi
+    scrivi(host.querySelector<HTMLInputElement>('input[aria-label="Cerca un gruppo di parole"]')!, 'spada')
+    const trovato = host.querySelector<HTMLButtonElement>('.lg-trovato')!
+    expect(trovato.textContent).toContain('«spada» è qui')
+    const quanti = lingua()!.fusione!.gruppiCampi.length
+    act(() => trovato.click())
+    clic('Crea il gruppo (1)')
+    await aspetta(500)
+    const gruppi = lingua()!.fusione!.gruppiCampi
+    expect(gruppi.length).toBe(quanti + 1)
+    const nuovo = gruppi[gruppi.length - 1]
+    expect(nuovo.campi).toEqual(['noun.artifact'])
+    expect(gruppi.filter((g) => g.campi.includes('noun.artifact')).length).toBe(1)
+    // la card del gruppo: le sue parole e le card delle lingue scelte, con i ruoli solo per lui
+    const carteGruppo = [...host.querySelectorAll('.lg-gruppo')].pop()!
+    expect(carteGruppo.querySelector('.lg-parola')!.textContent).toContain('oggetti')
+    expect(carteGruppo.querySelectorAll('.lc-carta').length).toBe(7)
+    act(() => [...carteGruppo.querySelectorAll<HTMLButtonElement>('.lc-carta')[0].querySelectorAll<HTMLButtonElement>('.lc-ruoli button')].find((x) => x.textContent === 'Metà')!.click())
+    await aspetta(500)
+    expect(lingua()!.fusione!.gruppiCampi.at(-1)!.mezzo).toEqual([lingua()!.sorgenti![0].codice])
+    expect(base().mezzo).toBeUndefined()
+    // cercandolo di nuovo, il gruppo è già preso
+    scrivi(host.querySelector<HTMLInputElement>('input[aria-label="Cerca un gruppo di parole"]')!, 'spada')
+    expect(host.querySelector<HTMLButtonElement>('.lg-trovato')!.disabled).toBe(true)
+    // in cima: la parola di prova → come nasce adesso; la freccia porta al passo dopo
+    expect(host.querySelector<HTMLInputElement>('.lingua-barra input')!.value).toBe('casa')
+    expect(host.querySelector('.lingua-barra-esito')!.textContent!.length).toBeGreaterThan(1)
+    // passo per passo: al passo 1 prima c'è l'italiano, dopo le parole vere delle lingue
+    expect(host.querySelector('.lingua-barra-prima')!.textContent).toBe('Italianocasa')
+    expect(host.querySelectorAll('.lingua-barra-esito .bp-lingua').length).toBeGreaterThan(0)
+    const dopo1 = host.querySelector('.lingua-barra-esito')!.textContent
+    act(() => host.querySelector<HTMLButtonElement>('.lingua-barra-freccia')!.click())
+    // al passo 2 il risultato del passo 1 è passato a sinistra
+    expect(host.querySelector('.lingua-barra-prima .bp-parziali')!.textContent).toBe(dopo1)
+    expect(host.querySelector('.lingua-barra-riga')!.classList.contains('avanti')).toBe(true)
+    expect(host.querySelector('.lingua-barra-dopo .bp-nome')!.textContent).toBe('dopo «Riscrittura»')
+    expect(host.querySelector('.lingua-passo h3')!.textContent).toBe('2. Come si riscrivono')
+    // passo 2: le card delle sole lingue scelte; aprendone una, una finestra con le sue impostazioni
+    expect(host.querySelectorAll('.lc-apri').length).toBe(7)
+    act(() => [...host.querySelectorAll<HTMLButtonElement>('.lc-apri')].find((c) => c.textContent?.includes('Ebraico'))!.click())
+    const finestra = host.ownerDocument.querySelector('[role=dialog][aria-label="Ebraico"]')!
+    expect(finestra.classList.contains('da-card')).toBe(true)
+    expect(finestra.querySelectorAll('.lingua-regola').length).toBeGreaterThan(10)
+    const ebraico = [...finestra.querySelectorAll<HTMLInputElement>('.lingua-lettere')].map((i) => i.value)
+    expect(ebraico).toContain('ch')
+    expect(finestra.querySelector('.lingua-prove')!.textContent).toContain('bayith')
+    clic('Fatto')
+    expect(host.ownerDocument.querySelector('[role=dialog][aria-label="Ebraico"]')).toBeNull()
+    // passo 3: una card per lingua; per ogni ruolo da dove prendere, quanto e da dove partire
+    clic('Pezzi')
+    const cartaPezzi = (nome: string): HTMLElement => [...host.querySelectorAll<HTMLElement>('.pp-carta')].find((c) => c.querySelector('.lc-nome')?.textContent === nome)!
+    expect(host.querySelectorAll('.pp-carta').length).toBe(7)
+    const ebr = (): HTMLElement => cartaPezzi('Ebraico')
+    expect([...ebr().querySelectorAll('.pp-ruolo-testa strong')].map((x) => x.textContent)).toEqual(['Inizio', 'Metà'])
+    const scelta = (aria: string, nome: string): HTMLButtonElement =>
+      [...ebr().querySelectorAll<HTMLButtonElement>(`[aria-label="${aria}"] button`)].find((b) => b.textContent === nome)!
+    expect(scelta('Inizio: quante sillabe', 'da sole').getAttribute('aria-checked')).toBe('true')
+    act(() => scelta('Inizio: lettere o sillabe', 'lettere').click())
+    await aspetta(500)
+    expect(lingua()!.fusione!.prese!.he.inizio).toEqual({ da: 'inizio', unita: 'lettere', quante: 3 })
+    scrivi(ebr().querySelector<HTMLInputElement>('input[aria-label="Inizio: da quale lettera partire"]')!, '2')
+    await aspetta(500)
+    expect(lingua()!.fusione!.prese!.he.inizio).toEqual({ da: 'inizio', unita: 'lettere', quante: 3, parti: 2 })
+    expect(ebr().querySelector('.pp-ruolo-testa .muted')!.textContent).toBe('3 lettere dalla 2ª')
+    // l'anteprima: «casa» in ebraico, con le tre lettere prese in evidenza
+    expect(ebr().querySelector('.pp-preso')!.textContent!.length).toBeGreaterThan(0)
+    act(() => scelta('Inizio: da dove', 'centro').click())
+    await aspetta(500)
+    expect(lingua()!.fusione!.prese!.he.inizio).toEqual({ da: 'centro', unita: 'lettere', quante: 3 })
+    expect(ebr().querySelector('input[aria-label="Inizio: da quale lettera partire"]')).toBeNull()
+    act(() => ebr().querySelector<HTMLInputElement>('.pp-mischia input')!.click())
+    await aspetta(500)
+    expect(lingua()!.fusione!.prese!.he.mischia).toBe(true)
+    // ↺: torna come sceglie il motore
+    act(() => ebr().querySelector<HTMLButtonElement>('.pp-ruolo-testa button')!.click())
+    await aspetta(500)
+    expect(lingua()!.fusione!.prese!.he).toEqual({ mischia: true })
+    // passo 5: una lunghezza massima più corta cambia subito la parola di prova
+    clic('Lunghezza')
+    const primaProva = host.querySelector('.lingua-barra-esito')!.textContent
+    scrivi(host.querySelector<HTMLInputElement>('input[aria-label="Lunghezza massima"]')!, '3')
+    expect(host.querySelector('.lingua-barra-esito')!.textContent).not.toBe(primaProva)
+    expect(host.querySelector('.lingua-barra-esito')!.textContent!.length).toBeLessThanOrEqual(3)
+    // le coniugazioni stanno nel passo del traduttore: un tempo aggiunto mostra le sei persone
+    clic('Traduttore')
     clic('+ Passato remoto')
     expect(host.querySelectorAll('.cg-table tbody tr').length).toBe(6)
-    clic('Lingue di partenza')
-    expect(host.querySelectorAll('.lingua-sorgente').length).toBe(7)
-    // regole a righe semplici, con esempi veri
-    expect(host.textContent).toContain("parole già dentro l'app")
-    expect(host.querySelectorAll('.lingua-regola').length).toBeGreaterThan(20)
-    const ebraico = [...host.querySelectorAll<HTMLInputElement>('.lingua-sorgente')[0].querySelectorAll('.lingua-lettere')].map(
-      (i) => i.value
-    )
-    expect(ebraico).toContain('ch')
-    expect(host.querySelector('.lingua-prove')!.textContent).toContain('bayith')
+    // fonti e licenze: un collegamento
+    clic('Fonti e licenze')
+    expect(host.ownerDocument.querySelector('[role=dialog][aria-label="Fonti e licenze"]')).not.toBeNull()
+    clic('Chiudi')
   })
 
   it('traduci: clic su una parola tradotta mostra il suo viaggio; anche tutta la frase', async () => {
@@ -299,6 +416,8 @@ describe('scheda di una lingua', () => {
     expect(finestra().querySelectorAll('.vf-frase .vf-colonna').length).toBe(3)
     expect(pulsante('Applica…').disabled).toBe(true)
     // le parole speciali si cambiano nella copia: la frase nuova si vede subito, il file non cambia
+    act(() => [...finestra().querySelectorAll<HTMLButtonElement>('.lingua-percorso button')].find((b) => b.textContent?.includes('Traduttore'))!.click())
+    expect(finestra().querySelector('.lingua-prova-accanto')).toBeNull()
     const pezzo = [...finestra().querySelectorAll<HTMLInputElement>('input')].find((i) => i.value === 'de')!
     scrivi(pezzo, 'ra')
     expect(finestra().querySelector('.ct-nuova')!.textContent).toContain('lebsen rakar')

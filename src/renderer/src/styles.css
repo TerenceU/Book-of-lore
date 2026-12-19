@@ -5255,3 +5255,659 @@ button.vf-colonna:hover,
   border-top: 1px solid var(--line);
   padding-top: 0.5rem;
 }
+
+/* Come funziona a passi: una linea con i passi numerati, sotto il passo aperto e accanto la prova */
+.lingua-percorso {
+  display: flex;
+  align-items: flex-start;
+  margin: 0.2rem 0 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+.lingua-percorso button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.2rem;
+  border: none;
+  background: none;
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+/* il filo che unisce i numeri */
+.lingua-percorso button + button::before {
+  content: '';
+  position: absolute;
+  top: calc(0.1rem + 0.8rem);
+  right: calc(50% + 1rem);
+  width: calc(100% - 2rem);
+  height: 2px;
+  background: var(--line-strong);
+}
+.lingua-percorso button.fatto::before,
+.lingua-percorso button.on::before {
+  background: var(--leather);
+}
+.lingua-percorso button:hover {
+  background: none;
+  color: var(--ink);
+}
+.lingua-passo-num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: var(--page);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.lingua-percorso button.fatto .lingua-passo-num {
+  border-color: var(--leather);
+  color: var(--leather);
+}
+.lingua-percorso button.on {
+  color: var(--ink);
+  font-weight: 600;
+}
+.lingua-percorso button.on .lingua-passo-num {
+  border-color: var(--leather);
+  background: var(--leather);
+  color: var(--gilt-bright);
+}
+.lingua-passo-corpo {
+  display: grid;
+  gap: 1.2rem;
+}
+.lingua-passo > h3 {
+  margin-top: 0;
+}
+.lingua-passo-giu {
+  margin-top: 1.2rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.lingua-licenze-link {
+  margin-left: auto;
+  border: none;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+  font-size: 0.85rem;
+}
+.lingua-prova-parola + .lingua-prova-parola {
+  border-top: 1px solid var(--line);
+  padding-top: 0.4rem;
+}
+
+/* passo 1: la spiegazione lunga si apre a richiesta */
+details.lingua-spiega > summary {
+  cursor: pointer;
+  color: var(--ink-faint);
+  padding: 0.2rem 0;
+}
+details.lingua-spiega:not([open]) {
+  background: none;
+  border: none;
+  padding: 0;
+}
+/* passo 1: un gruppo di significato per scheda */
+.lg-gruppi {
+  display: grid;
+  gap: 0.6rem;
+}
+.lg-gruppo {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+  background: var(--page-2);
+}
+.lg-testa {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+}
+.lg-testa .muted {
+  font-size: 0.85em;
+}
+.lg-testa button {
+  margin-left: auto;
+}
+.lg-nome {
+  font-weight: 700;
+  border: none;
+  border-bottom: 1px dashed transparent;
+  background: none;
+  padding: 0.1rem 0;
+  min-width: 0;
+  width: 14rem;
+}
+.lg-nome:hover,
+.lg-nome:focus {
+  border-bottom-color: var(--line-strong);
+}
+.lg-ruoli {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem 1rem;
+}
+@media (max-width: 1200px) {
+  .lg-ruoli {
+    grid-template-columns: 1fr;
+  }
+}
+.lg-ruolo {
+  display: grid;
+  gap: 0.2rem;
+  align-content: start;
+  min-width: 0;
+}
+.lg-etichetta {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+.lg-gruppo .lingua-avanzate {
+  margin-top: 0.4rem;
+}
+
+/* in cima a ogni passo, ferma mentre si scorre: i passi e la prova (parola → come diventa) */
+.lingua-testa-fissa {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--page);
+  padding-top: 0.3rem;
+  margin-bottom: 0.8rem;
+  box-shadow: 0 6px 6px -6px rgba(60, 40, 20, 0.25);
+}
+.lingua-testa-fissa .lingua-percorso {
+  margin-bottom: 0.4rem;
+}
+.lingua-barra {
+  padding: 0 0 0.6rem;
+}
+.lingua-barra-riga {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+/* sopra: la parola o frase di partenza, sempre modificabile */
+.lingua-barra-origine {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.45rem;
+}
+.lingua-barra-origine > input {
+  flex: 0 1 26rem;
+  min-width: 8rem;
+  font-size: 1.05em;
+}
+/* sotto: dopo il passo prima → dopo questo passo; cambiando passo il risultato scorre a sinistra */
+.lingua-barra-prima,
+.lingua-barra-dopo {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.lingua-barra-prima {
+  flex: 0 1 40%;
+  color: var(--ink-faint);
+}
+.lingua-barra-dopo {
+  flex: 1 1 auto;
+}
+.bp-nome {
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.lingua-barra-prima .bp-parziali {
+  font-size: 1.05em;
+}
+.bp-parziali {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.7rem;
+  overflow-wrap: anywhere;
+}
+.bp-testo.manca {
+  opacity: 0.5;
+}
+.bp-lingue,
+.bp-pezzi {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.45rem;
+}
+.bp-lingua {
+  white-space: nowrap;
+}
+.bp-sigla {
+  font-size: 0.7em;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+.bp-pezzo {
+  padding: 0 0.2rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--gilt) 22%, transparent);
+}
+.bp-piu {
+  margin: 0 0.15rem;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+.lingua-barra-riga.avanti .lingua-barra-prima {
+  animation: bp-da-destra 0.35s ease-out;
+}
+.lingua-barra-riga.avanti .lingua-barra-dopo {
+  animation: bp-compare 0.35s ease-out;
+}
+.lingua-barra-riga.indietro .lingua-barra-dopo {
+  animation: bp-da-sinistra 0.35s ease-out;
+}
+.lingua-barra-riga.indietro .lingua-barra-prima {
+  animation: bp-compare 0.35s ease-out;
+}
+@keyframes bp-da-destra {
+  from {
+    transform: translateX(45%);
+    opacity: 0.3;
+  }
+}
+@keyframes bp-da-sinistra {
+  from {
+    transform: translateX(-45%);
+    opacity: 0.3;
+  }
+}
+@keyframes bp-compare {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lingua-barra-riga .lingua-barra-prima,
+  .lingua-barra-riga .lingua-barra-dopo {
+    animation: none !important;
+  }
+}
+.lingua-barra-freccia {
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--leather);
+  border-color: var(--leather);
+  color: var(--gilt-bright);
+  font-size: 1.2rem;
+  transition: transform 0.15s;
+}
+.lingua-barra-freccia:hover:not(:disabled) {
+  background: var(--leather);
+  transform: translateX(3px);
+}
+.lingua-barra-freccia:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.lingua-barra-esito {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 1.35em;
+  font-weight: 700;
+  color: var(--link);
+  overflow-wrap: anywhere;
+}
+.lingua-barra-viaggio {
+  max-height: 40vh;
+  overflow: auto;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--page-2);
+}
+
+/* le lingue a card: un clic le sceglie (si colorano), sopra il ruolo */
+.lc-griglia {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.7rem;
+  margin: 0.5rem 0 0.8rem;
+}
+.lc-griglia.piccola {
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+.lc-carta {
+  --c: var(--leather);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--page-2);
+  overflow: hidden;
+  transition: box-shadow 0.15s, transform 0.15s, background 0.15s, border-color 0.15s;
+}
+.lc-carta:hover {
+  box-shadow: 0 3px 10px rgba(60, 40, 20, 0.18);
+  transform: translateY(-1px);
+}
+.lc-carta.scelta {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, var(--page-2));
+}
+.lc-carta.scelta.attiva {
+  background: color-mix(in srgb, var(--c) 24%, var(--page-2));
+}
+.lc-corpo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.7rem 0.5rem 0.6rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  text-align: center;
+}
+button.lc-corpo:hover {
+  background: none;
+}
+.lc-sigla {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.6rem;
+  height: 2.6rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--wash);
+  color: var(--ink-faint);
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.lc-carta.scelta .lc-sigla {
+  background: var(--c);
+  color: #fff8ea;
+}
+.lc-nome {
+  font-weight: 600;
+}
+.lc-tag {
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+}
+/* i tre ruoli, attaccati sopra la card */
+.lc-ruoli {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+}
+.lc-ruoli button {
+  padding: 0.25rem 0.1rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+.lc-ruoli button + button {
+  border-left: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+}
+.lc-ruoli button:hover {
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+}
+.lc-ruoli button.on {
+  background: var(--c);
+  color: #fff8ea;
+  font-weight: 600;
+}
+.lc-peso {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0 0.5rem 0.45rem;
+  font-size: 0.8rem;
+}
+.lc-peso span {
+  color: var(--ink-faint);
+}
+.lc-peso input {
+  width: 3.4rem;
+  padding: 0.05rem 0.25rem;
+  text-align: right;
+}
+.lc-carta.piccola .lc-corpo {
+  flex-direction: row;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.4rem;
+}
+.lc-carta.piccola .lc-sigla {
+  min-width: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.7rem;
+}
+.lc-altra {
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.7rem 0.5rem;
+  border-style: dashed;
+  background: none;
+  color: var(--ink-faint);
+}
+.lc-apri {
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.8rem 0.5rem;
+  color: var(--ink);
+  text-align: center;
+}
+.lc-esempi {
+  display: grid;
+  font-size: 0.8rem;
+  color: var(--ink-faint);
+}
+/* la card che si allarga e diventa la finestra */
+.modal.da-card {
+  animation: da-card 0.32s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes da-card {
+  from {
+    opacity: 0.2;
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.18);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal.da-card {
+    animation: none;
+  }
+}
+
+/* i gruppi di parole: ricerca e card */
+.lg-cerca {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.lg-cerca input {
+  flex: 0 1 22rem;
+}
+.lg-trovati {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}
+.lg-trovato {
+  border-radius: 999px;
+  font-size: 0.85rem;
+  padding: 0.15rem 0.7rem;
+}
+.lg-trovato.on {
+  background: var(--leather);
+  border-color: var(--leather);
+  color: var(--gilt-bright);
+}
+.lg-trovato small {
+  opacity: 0.75;
+}
+.lg-gruppi {
+  margin-top: 0.6rem;
+}
+.lg-parole {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+.lg-parola {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.15rem 0.1rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--page);
+  font-size: 0.85rem;
+}
+.lg-parola button {
+  border: none;
+  background: none;
+  padding: 0 0.3rem;
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+
+/* passo 3: una card per lingua, una sezione per ruolo */
+.pp-griglia {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.8rem;
+  margin-top: 0.5rem;
+}
+.pp-carta {
+  padding-bottom: 0.4rem;
+}
+.pp-carta:hover {
+  transform: none;
+}
+.pp-testa {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+}
+.pp-testa .lc-sigla {
+  min-width: 2rem;
+  height: 2rem;
+  font-size: 0.75rem;
+}
+.pp-ruolo {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.5rem 0.7rem;
+}
+.pp-ruolo + .pp-ruolo {
+  border-top: 1px dashed color-mix(in srgb, var(--c) 35%, transparent);
+}
+.pp-ruolo-testa {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.pp-ruolo-testa strong {
+  color: var(--c);
+}
+.pp-ruolo-testa .muted {
+  font-size: 0.8rem;
+}
+.pp-ruolo-testa button {
+  margin-left: auto;
+}
+.pp-riga {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+.pp-etichetta {
+  min-width: 4.6rem;
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+}
+.pp-scelte {
+  display: inline-flex;
+  border: 1px solid color-mix(in srgb, var(--c) 50%, var(--line-strong));
+  border-radius: 999px;
+  overflow: hidden;
+}
+.pp-scelte button {
+  border: none;
+  border-radius: 0;
+  padding: 0.1rem 0.55rem;
+  background: var(--page);
+  font-size: 0.8rem;
+}
+.pp-scelte button + button {
+  border-left: 1px solid color-mix(in srgb, var(--c) 30%, var(--line));
+}
+.pp-scelte button.on {
+  background: var(--c);
+  color: #fff8ea;
+}
+.pp-num {
+  width: 3.4rem;
+  padding: 0.05rem 0.3rem;
+  text-align: right;
+}
+.pp-anteprima {
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+.pp-via {
+  color: var(--ink-faint);
+  opacity: 0.7;
+}
+.pp-preso {
+  padding: 0 0.1rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 25%, transparent);
+  color: var(--ink);
+}
+.pp-mischia {
+  margin: 0.2rem 0.7rem 0;
+  font-size: 0.85rem;
+}
+.pp-vuota {
+  padding: 0.5rem 0.7rem;
+}

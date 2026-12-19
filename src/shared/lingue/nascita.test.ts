@@ -275,3 +275,60 @@ describe('come tagliare le parole: posizioni per lingua e mischia', () => {
     expect(letta.fusione!.pezzi).toEqual({ he: { da: 2, a: 4, mischia: true }, fi: { da: 1, a: 30 } })
   })
 })
+
+describe('prese: da dove, quanto e da dove partire, per lingua e ruolo', () => {
+  const conPrese = (prese: Fusione['prese'], pezzi?: Fusione['pezzi']) => {
+    const f: Fusione = { ...fusionePredefinita(), finaleMorbido: false, lunghezza: { ideale: 6, max: 14 }, prese, ...(pezzi ? { pezzi } : {}) }
+    f.gruppiCampi = [{ nome: 'Tutto', campi: [], radice: ['fi'], mezzo: ['is'], mescola: ['fr'] }]
+    f.gruppoPredefinito = 'Tutto'
+    return creaMotore(f, SORGENTI)
+  }
+  const m = conPrese(undefined)
+
+  it('lettere dall’inizio, dalla fine e dal centro; da quale partire', () => {
+    expect(m.prendi('talonen', { da: 'inizio', unita: 'lettere', quante: 3 })).toBe('tal')
+    expect(m.prendi('talonen', { da: 'inizio', unita: 'lettere', quante: 3, parti: 2 })).toBe('alo')
+    expect(m.prendi('talonen', { da: 'fine', unita: 'lettere', quante: 3 })).toBe('nen')
+    expect(m.prendi('talonen', { da: 'fine', unita: 'lettere', quante: 3, parti: 2 })).toBe('one')
+    expect(m.prendi('talonen', { da: 'centro', unita: 'lettere', quante: 3 })).toBe('lon')
+    // parola più corta: quello che c'è
+    expect(m.prendi('moi', { da: 'inizio', unita: 'lettere', quante: 3, parti: 3 })).toBe('moi')
+  })
+
+  it('sillabe', () => {
+    expect(m.prendi('talonen', { da: 'inizio', unita: 'sillabe', quante: 1 })).toBe('ta')
+    expect(m.prendi('talonen', { da: 'fine', unita: 'sillabe', quante: 1 })).toBe('nen')
+    expect(m.prendi('talonen', { da: 'centro', unita: 'sillabe', quante: 1 })).toBe('lo')
+    expect(m.prendi('talonen', { da: 'fine', unita: 'sillabe', quante: 1, parti: 2 })).toBe('lo')
+  })
+
+  it('la parola nasce dai pezzi scelti, e le prese vincono sulle vecchie posizioni', () => {
+    const fonti = { fi: 'talonen', fr: 'maisonette' }
+    const p = conPrese({ fi: { inizio: { da: 'inizio', unita: 'lettere', quante: 3 } }, fr: { fine: { da: 'fine', unita: 'lettere', quante: 2 } } }, { fi: { da: 4, a: 7 } })
+    const r = p.genera(fonti, 'x', new Set())!
+    expect(r.parola).toBe(p.fondi('tal', 'te'))
+    expect(r.origine).toContain('talonen')
+    // la metà dal centro della sua lingua
+    const z = conPrese({ fi: { inizio: { da: 'inizio', unita: 'lettere', quante: 2 } }, is: { mezzo: { da: 'centro', unita: 'lettere', quante: 1 } }, fr: { fine: { da: 'fine', unita: 'lettere', quante: 2 } } })
+    expect(z.genera({ ...fonti, is: 'minae' }, 'x', new Set())!.parola).toBe(z.fondi(z.fondi('ta', 'n'), 'te'))
+    // «da sole» = come sceglie il motore
+    const libera = conPrese({ fi: { inizio: { da: 'inizio', unita: 'sillabe', quante: 0 } } })
+    expect(libera.genera(fonti, 'x', new Set())!.parola).toBe(m.genera(fonti, 'x', new Set())!.parola)
+  })
+
+  it('si salva e si rilegge (solo valori buoni)', () => {
+    const letta = leggiLingua(
+      JSON.stringify({
+        nome: 'X',
+        modo: 'automatica',
+        voci: [],
+        fusione: { prese: { he: { inizio: { da: 'fine', unita: 'lettere', quante: 99, parti: 2 }, mischia: true, boh: 1 }, fi: { mezzo: { da: 'centro', unita: 'sillabe', quante: 2, parti: 3 } }, x: 4 } }
+      })
+    )!
+    expect(letta.fusione!.prese).toEqual({
+      he: { inizio: { da: 'fine', unita: 'lettere', quante: 20, parti: 2 }, mischia: true },
+      fi: { mezzo: { da: 'centro', unita: 'sillabe', quante: 2 } }
+    })
+    expect(JSON.parse(scriviLingua(letta)).fusione.prese.he.mischia).toBe(true)
+  })
+})
